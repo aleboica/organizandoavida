@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Mic,
+  MicOff,
   Pencil,
   Repeat,
   Trash2,
@@ -97,6 +99,7 @@ export function AgendaPage() {
   const [quickAiText, setQuickAiText] = useState('')
   const [quickAiLoading, setQuickAiLoading] = useState(false)
   const [quickAiError, setQuickAiError] = useState('')
+  const [isListening, setIsListening] = useState(false)
   const [alarmEnabled, setAlarmEnabled] = useState(false)
   const [alarmTime, setAlarmTime] = useState('09:00')
   const [activeAlarmTitle, setActiveAlarmTitle] = useState<string | null>(null)
@@ -297,15 +300,16 @@ export function AgendaPage() {
     setDuplicateDateTime(toLocalInput(new Date(item.start_at)))
   }
 
-  async function handleQuickAiFill() {
-    if (!quickAiText.trim()) return
+  async function handleQuickAiFill(overrideText?: string) {
+    const textToParse = (overrideText ?? quickAiText).trim()
+    if (!textToParse) return
     setQuickAiLoading(true)
     setQuickAiError('')
     try {
       const res = await fetch('/api/extrair-documento', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tipo: 'agenda', texto: quickAiText.trim() }),
+        body: JSON.stringify({ tipo: 'agenda', texto: textToParse }),
       })
       if (!res.ok) throw new Error('Falha ao interpretar texto.')
       const data = await res.json()
@@ -320,11 +324,60 @@ export function AgendaPage() {
         }
       }
       if (typeof data.all_day === 'boolean') setAllDay(data.all_day)
+      if (data.is_todo || data.all_day) {
+        const todoFolder = folders.find((f) => f.name.toUpperCase() === 'TO DO')
+        if (todoFolder) {
+          setFolderId(todoFolder.id)
+        } else {
+          await addFolder('TO DO', '#52525B')
+        }
+      }
       setQuickAiText('')
     } catch {
       setQuickAiError('Não foi possível interpretar o texto agora. Preencha manualmente.')
     } finally {
       setQuickAiLoading(false)
+    }
+  }
+
+  function handleVoiceInput() {
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition
+
+    if (!SpeechRec) {
+      setQuickAiError('Seu navegador não suporta reconhecimento de voz. Digite o texto.')
+      return
+    }
+
+    try {
+      const recognition = new SpeechRec()
+      recognition.lang = 'pt-BR'
+      recognition.interimResults = false
+      recognition.maxAlternatives = 1
+
+      setIsListening(true)
+      setQuickAiError('')
+
+      recognition.onresult = (event: any) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || ''
+        if (transcript) {
+          setQuickAiText(transcript)
+          handleQuickAiFill(transcript)
+        }
+      }
+      recognition.onerror = () => {
+        setQuickAiError('Não foi possível acessar o microfone. Verifique a permissão.')
+        setIsListening(false)
+      }
+      recognition.onend = () => {
+        setIsListening(false)
+      }
+      recognition.start()
+    } catch {
+      setQuickAiError('Erro ao iniciar o microfone.')
+      setIsListening(false)
     }
   }
 
@@ -1098,6 +1151,9 @@ export function AgendaPage() {
                           const sharedCount = (participantsMap[item.id] || []).length
 
                           if (item.all_day) {
+                            const origD = new Date(item.start_at)
+                            const origDay = new Date(origD.getFullYear(), origD.getMonth(), origD.getDate())
+                            const isRolledOver = !item.is_completed && origDay < startOfToday
                             return (
                               <div
                                 key={item.id}
@@ -1105,13 +1161,18 @@ export function AgendaPage() {
                                   e.stopPropagation()
                                   handleToggleComplete(item)
                                 }}
-                                className={`truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${
+                                className={`flex items-center justify-between gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${
                                   item.is_completed || isOverdue ? 'opacity-50' : ''
                                 } ${item.is_completed ? 'line-through' : ''}`}
                                 style={{ backgroundColor: color }}
                                 title={item.title}
                               >
-                                {item.title}
+                                <span className="truncate">{item.title}</span>
+                                {isRolledOver && (
+                                  <span className="shrink-0 rounded bg-white/25 px-1 text-[9px]">
+                                    {origD.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                                  </span>
+                                )}
                               </div>
                             )
                           }
@@ -1790,12 +1851,28 @@ export function AgendaPage() {
                       type="text"
                       value={quickAiText}
                       onChange={(e) => setQuickAiText(e.target.value)}
-                      placeholder='Ex: "Dentista sexta às 10h, levar raio-x"'
+                      placeholder={
+                        isListening
+                          ? 'Ouvindo... fale sua tarefa ou compromisso'
+                          : 'Ex: "ligar mae" ou "Dentista sexta às 10h"'
+                      }
                       className="flex-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs"
                     />
                     <button
                       type="button"
-                      onClick={handleQuickAiFill}
+                      onClick={handleVoiceInput}
+                      title="Falar tarefa ou compromisso"
+                      className={`inline-flex items-center justify-center rounded-md border px-2.5 py-1.5 text-xs cursor-pointer ${
+                        isListening
+                          ? 'border-rose-500 bg-rose-50 text-rose-700 animate-pulse'
+                          : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      }`}
+                    >
+                      {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickAiFill()}
                       disabled={quickAiLoading}
                       className="rounded-md bg-[#1E3A2F] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 cursor-pointer"
                     >
@@ -1820,28 +1897,46 @@ export function AgendaPage() {
                 rows={2}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {allDay ? (
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Início</label>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Data</label>
                   <input
-                    type="datetime-local"
+                    type="date"
                     required
-                    value={startAt}
-                    onChange={(e) => handleStartAtChange(e.target.value)}
+                    value={startAt.slice(0, 10)}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setStartAt(`${e.target.value}T09:00`)
+                        setEndAt(`${e.target.value}T10:00`)
+                      }
+                    }}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Fim (1h padrão)</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={endAt}
-                    onChange={(e) => setEndAt(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Início</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={startAt}
+                      onChange={(e) => handleStartAtChange(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Fim (1h padrão)</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={endAt}
+                      onChange={(e) => setEndAt(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
               <div>
                 <div>
                   <div className="flex items-center justify-between mb-1">

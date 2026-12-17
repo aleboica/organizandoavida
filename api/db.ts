@@ -99,6 +99,31 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { ok: true } }
     }
 
+    if (action === 'load_medications') {
+      const rows = await sql`
+        SELECT * FROM public.health_medications
+        WHERE user_id = ${userId}
+        ORDER BY created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_medication') {
+      const [row] = await sql`
+        INSERT INTO public.health_medications (
+          user_id, family_member_id, folder_id, name, dosage, schedule_times,
+          is_continuous, start_date, end_date, tapering_notes, active
+        ) VALUES (
+          ${userId}, ${payload.family_member_id || null}, ${payload.folder_id || null},
+          ${payload.name}, ${payload.dosage || '-'}, ${payload.schedule_times || ['Manhã']},
+          ${Boolean(payload.is_continuous)}, ${payload.start_date}, ${payload.end_date || null},
+          ${payload.tapering_notes || null}, true
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

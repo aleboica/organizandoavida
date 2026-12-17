@@ -72,17 +72,17 @@ export function SaudePage() {
   const loadAll = useCallback(async () => {
     if (!user) return
     setLoading(true)
-    const [{ data: a }, { data: m }, { data: r }, { data: d }] = await Promise.all([
+    const [{ data: a }, medsRes, { data: r }, { data: d }] = await Promise.all([
       neon
         .from('health_appointments')
         .select('*')
         .eq('user_id', user.id)
         .order('appointment_at', { ascending: true }),
-      neon
-        .from('health_medications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false }),
+      fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_medications', userId: user.id }),
+      }).then((res) => res.json()),
       neon
         .from('health_records')
         .select('*')
@@ -95,7 +95,7 @@ export function SaudePage() {
         .order('name', { ascending: true }),
     ])
     if (a) setAppointments(a as HealthAppointment[])
-    if (m) setMedications(m as HealthMedication[])
+    if (medsRes?.rows) setMedications(medsRes.rows as HealthMedication[])
     if (r) setRecords(r as HealthRecord[])
     if (d) setDoctors(d as HealthDoctor[])
     setLoading(false)
@@ -336,15 +336,16 @@ export function SaudePage() {
   async function handleCreateMedication(e: FormEvent) {
     e.preventDefault()
     if (!user || !medName.trim()) return
-    const targetMember = medMemberId || defaultMemberId || user.id
     const times = selectedMedPeriods.length > 0 ? selectedMedPeriods : ['Manhã']
 
-    const { data: created, error } = await neon
-      .from('health_medications')
-      .insert([
-        {
-          user_id: user.id,
-          family_member_id: targetMember,
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_medication',
+        userId: user.id,
+        payload: {
+          family_member_id: null,
           folder_id: healthFolder?.id || null,
           name: medName.trim(),
           dosage: dosage.trim() || '-',
@@ -353,15 +354,12 @@ export function SaudePage() {
           start_date: startDate || new Date().toISOString().slice(0, 10),
           end_date: endDate || null,
           tapering_notes: taperingNotes.trim() || null,
-          active: true,
         },
-      ])
-      .select()
-      .single()
-
-    if (!error && created) {
-      const med = created as HealthMedication
-      setMedications((prev) => [med, ...prev])
+      }),
+    })
+    const resJson = await res.json()
+    if (res.ok && resJson.row) {
+      setMedications((prev) => [resJson.row as HealthMedication, ...prev])
       setMedName('')
       setDosage('')
       setSelectedMedPeriods(['Manhã'])

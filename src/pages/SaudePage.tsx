@@ -60,6 +60,7 @@ export function SaudePage() {
   const [recDesc, setRecDesc] = useState('')
   const [recFileUrl, setRecFileUrl] = useState('')
   const [recDate, setRecDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [recordSearch, setRecordSearch] = useState('')
 
   const loadAll = useCallback(async () => {
     if (!user) return
@@ -113,8 +114,19 @@ export function SaudePage() {
 
   const filteredRecords = useMemo(
     () =>
-      records.filter((r) => selectedMemberId === 'all' || r.family_member_id === selectedMemberId),
-    [records, selectedMemberId]
+      records.filter((r) => {
+        if (selectedMemberId !== 'all' && r.family_member_id !== selectedMemberId) return false
+        if (recordSearch.trim()) {
+          const q = recordSearch.toLowerCase()
+          const match =
+            r.title.toLowerCase().includes(q) ||
+            (r.description || '').toLowerCase().includes(q) ||
+            r.record_type.toLowerCase().includes(q)
+          if (!match) return false
+        }
+        return true
+      }),
+    [records, selectedMemberId, recordSearch]
   )
 
   async function handleExtractAppointmentEmail(e: FormEvent) {
@@ -571,13 +583,20 @@ export function SaudePage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="search"
+              value={recordSearch}
+              onChange={(e) => setRecordSearch(e.target.value)}
+              placeholder="Buscar em receitas, exames e histórico..."
+              className="w-full sm:w-80 h-9 rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:border-zinc-400 focus:outline-none"
+            />
             <button
               type="button"
               onClick={() => setShowRecordModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>Novo Registro</span>
             </button>
           </div>

@@ -12,7 +12,8 @@ export default async function handler(req: any, res: any) {
 
   try {
     const { tipo, texto, imageBase64, mimeType } = req.body || {}
-    if ((!texto && !imageBase64) || (tipo !== 'boleto' && tipo !== 'consulta')) {
+    const validTypes = ['boleto', 'consulta', 'receita', 'agenda']
+    if ((!texto && !imageBase64) || !validTypes.includes(tipo)) {
       return res.status(400).json({ error: 'Parâmetros inválidos.' })
     }
 
@@ -55,10 +56,63 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json(JSON.parse(response.text || '{}'))
     }
 
+    if (tipo === 'consulta') {
+      parts.push({
+        text: `Extraia os dados desta consulta ou exame médico (médico/profissional, especialidade, local/endereço, data/hora ISO 8601 e preparo/observações):${
+          texto ? `\n\n${texto}` : ''
+        }`,
+      })
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              doctor_name: { type: Type.STRING },
+              specialty: { type: Type.STRING },
+              location: { type: Type.STRING },
+              appointment_at: { type: Type.STRING },
+              preparation_notes: { type: Type.STRING },
+            },
+            required: ['doctor_name', 'appointment_at'],
+          },
+        },
+      })
+      return res.status(200).json(JSON.parse(response.text || '{}'))
+    }
+
+    if (tipo === 'receita') {
+      parts.push({
+        text: `Extraia os dados desta receita médica (nome do medicamento, dosagem, horários sugeridos separados por vírgula ex: "08:00, 20:00", se é uso contínuo boolean, e observações/duração):${
+          texto ? `\n\n${texto}` : ''
+        }`,
+      })
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              dosage: { type: Type.STRING },
+              schedule_times: { type: Type.STRING },
+              is_continuous: { type: Type.BOOLEAN },
+              tapering_notes: { type: Type.STRING },
+            },
+            required: ['name', 'dosage'],
+          },
+        },
+      })
+      return res.status(200).json(JSON.parse(response.text || '{}'))
+    }
+
+    // tipo === 'agenda'
     parts.push({
-      text: `Extraia os dados desta consulta ou exame médico (médico/profissional, especialidade, local/endereço, data/hora ISO 8601 e preparo/observações):${
-        texto ? `\n\n${texto}` : ''
-      }`,
+      text: `Data/hora atual de referência: ${new Date().toISOString()}. Converta esta frase em um compromisso de agenda (title, description, start_at ISO 8601, end_at ISO 8601 com 1h padrão se não informado, all_day boolean):\n\n${texto}`,
     })
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
@@ -68,13 +122,13 @@ export default async function handler(req: any, res: any) {
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            doctor_name: { type: Type.STRING },
-            specialty: { type: Type.STRING },
-            location: { type: Type.STRING },
-            appointment_at: { type: Type.STRING },
-            preparation_notes: { type: Type.STRING },
+            title: { type: Type.STRING },
+            description: { type: Type.STRING },
+            start_at: { type: Type.STRING },
+            end_at: { type: Type.STRING },
+            all_day: { type: Type.BOOLEAN },
           },
-          required: ['doctor_name', 'appointment_at'],
+          required: ['title', 'start_at'],
         },
       },
     })

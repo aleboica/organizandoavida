@@ -91,6 +91,9 @@ export function AgendaPage() {
   const [recurrenceCount, setRecurrenceCount] = useState('10')
   const [duplicateTargetItem, setDuplicateTargetItem] = useState<AgendaItem | null>(null)
   const [duplicateDateTime, setDuplicateDateTime] = useState('')
+  const [quickAiText, setQuickAiText] = useState('')
+  const [quickAiLoading, setQuickAiLoading] = useState(false)
+  const [quickAiError, setQuickAiError] = useState('')
   const [alarmEnabled, setAlarmEnabled] = useState(false)
   const [alarmTime, setAlarmTime] = useState('09:00')
   const [activeAlarmTitle, setActiveAlarmTitle] = useState<string | null>(null)
@@ -298,6 +301,37 @@ export function AgendaPage() {
   function openDuplicateModal(item: AgendaItem) {
     setDuplicateTargetItem(item)
     setDuplicateDateTime(toLocalInput(new Date(item.start_at)))
+  }
+
+  async function handleQuickAiFill() {
+    if (!quickAiText.trim()) return
+    setQuickAiLoading(true)
+    setQuickAiError('')
+    try {
+      const res = await fetch('/api/extrair-documento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo: 'agenda', texto: quickAiText.trim() }),
+      })
+      if (!res.ok) throw new Error('Falha ao interpretar texto.')
+      const data = await res.json()
+      if (data.title) setTitle(data.title)
+      if (data.description) setDescription(data.description)
+      if (data.start_at) {
+        const d = new Date(data.start_at)
+        if (!isNaN(d.getTime())) {
+          setStartAt(toLocalInput(d))
+          const end = data.end_at ? new Date(data.end_at) : new Date(d.getTime() + 3600000)
+          if (!isNaN(end.getTime())) setEndAt(toLocalInput(end))
+        }
+      }
+      if (typeof data.all_day === 'boolean') setAllDay(data.all_day)
+      setQuickAiText('')
+    } catch {
+      setQuickAiError('Não foi possível interpretar o texto agora. Preencha manualmente.')
+    } finally {
+      setQuickAiLoading(false)
+    }
   }
 
   async function handleConfirmDuplicate(e: FormEvent) {
@@ -1587,6 +1621,31 @@ export function AgendaPage() {
               </div>
             )}
             <form onSubmit={handleCreateItem} className="space-y-3">
+              {!editingItemId && (
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-2.5 space-y-1.5">
+                  <label className="block text-[11px] font-medium text-zinc-600">
+                    Preencher com texto (IA)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={quickAiText}
+                      onChange={(e) => setQuickAiText(e.target.value)}
+                      placeholder='Ex: "Dentista sexta às 10h, levar raio-x"'
+                      className="flex-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleQuickAiFill}
+                      disabled={quickAiLoading}
+                      className="rounded-md bg-[#1E3A2F] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 cursor-pointer"
+                    >
+                      {quickAiLoading ? 'Lendo...' : 'Preencher'}
+                    </button>
+                  </div>
+                  {quickAiError && <p className="text-[11px] text-rose-700">{quickAiError}</p>}
+                </div>
+              )}
               <input
                 type="text"
                 required

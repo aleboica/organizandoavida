@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import type {
   HealthAppointment,
+  HealthDoctor,
   HealthMedication,
   HealthRecord,
   HealthRecordType,
@@ -20,6 +21,7 @@ export function SaudePage() {
   const [appointments, setAppointments] = useState<HealthAppointment[]>([])
   const [medications, setMedications] = useState<HealthMedication[]>([])
   const [records, setRecords] = useState<HealthRecord[]>([])
+  const [doctors, setDoctors] = useState<HealthDoctor[]>([])
   const [loading, setLoading] = useState(true)
 
   // Modals
@@ -42,6 +44,11 @@ export function SaudePage() {
     new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   )
   const [prepNotes, setPrepNotes] = useState('')
+  const [reimbEligible, setReimbEligible] = useState(false)
+  const [reimbAmount, setReimbAmount] = useState('')
+  const [reimbStatus, setReimbStatus] = useState<'pending' | 'requested' | 'reimbursed'>('pending')
+  const [reimbReceiptUrl, setReimbReceiptUrl] = useState('')
+  const [quickSymptomNote, setQuickSymptomNote] = useState('')
 
   // Medication form
   const [medMemberId, setMedMemberId] = useState('')
@@ -65,7 +72,7 @@ export function SaudePage() {
   const loadAll = useCallback(async () => {
     if (!user) return
     setLoading(true)
-    const [{ data: a }, { data: m }, { data: r }] = await Promise.all([
+    const [{ data: a }, { data: m }, { data: r }, { data: d }] = await Promise.all([
       neon
         .from('health_appointments')
         .select('*')
@@ -81,10 +88,16 @@ export function SaudePage() {
         .select('*')
         .eq('user_id', user.id)
         .order('record_date', { ascending: false }),
+      neon
+        .from('health_doctors')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('name', { ascending: true }),
     ])
     if (a) setAppointments(a as HealthAppointment[])
     if (m) setMedications(m as HealthMedication[])
     if (r) setRecords(r as HealthRecord[])
+    if (d) setDoctors(d as HealthDoctor[])
     setLoading(false)
   }, [user])
 
@@ -228,6 +241,10 @@ export function SaudePage() {
           appointment_at: new Date(appointmentAt).toISOString(),
           preparation_notes: prepNotes.trim() || null,
           status: 'scheduled',
+          reimbursement_eligible: reimbEligible,
+          reimbursement_amount: reimbEligible && reimbAmount ? Number(reimbAmount) : null,
+          reimbursement_status: reimbEligible ? reimbStatus : 'pending',
+          reimbursement_receipt_url: reimbEligible && reimbReceiptUrl.trim() ? reimbReceiptUrl.trim() : null,
           source_email_raw: emailRaw.trim() || null,
         },
       ])
@@ -267,8 +284,35 @@ export function SaudePage() {
       setSpecialty('')
       setLocation('')
       setPrepNotes('')
+      setReimbEligible(false)
+      setReimbAmount('')
+      setReimbReceiptUrl('')
       setEmailRaw('')
       setShowApptModal(false)
+    }
+  }
+
+  async function handleQuickSymptomSubmit(e: FormEvent) {
+    e.preventDefault()
+    const targetMember = defaultMemberId || user?.id
+    if (!user || !targetMember || !quickSymptomNote.trim()) return
+    const { data: created } = await neon
+      .from('health_records')
+      .insert([
+        {
+          user_id: user.id,
+          family_member_id: targetMember,
+          record_type: 'clinical_note',
+          title: 'Observação / Sintoma',
+          description: quickSymptomNote.trim(),
+          record_date: new Date().toISOString().slice(0, 10),
+        },
+      ])
+      .select()
+      .single()
+    if (created) {
+      setRecords((prev) => [created as HealthRecord, ...prev])
+      setQuickSymptomNote('')
     }
   }
 
@@ -511,7 +555,15 @@ export function SaudePage() {
                       {a.location ? ` • ${a.location}` : ''}
                     </p>
                     {a.preparation_notes && (
-                      <p className="mt-1 text-xs text-amber-700">Preparo: {a.preparation_notes}</p>
+                      <p className="mt-1 text-xs font-medium text-amber-800 bg-amber-50 rounded px-2 py-1 inline-block">
+                        O que levar / Preparo: {a.preparation_notes}
+                      </p>
+                    )}
+                    {a.reimbursement_eligible && (
+                      <p className="mt-1 text-xs text-emerald-800">
+                        Reembolso: {a.reimbursement_status === 'reimbursed' ? 'Reembolsado' : a.reimbursement_status === 'requested' ? 'Solicitado' : 'Pendente'}
+                        {a.reimbursement_amount ? ` (R$ ${Number(a.reimbursement_amount).toFixed(2)})` : ''}
+                      </p>
                     )}
                   </div>
                   <button
@@ -572,6 +624,14 @@ export function SaudePage() {
                     <p className="mt-1 text-xs text-slate-600">
                       Horários: {m.schedule_times.join(', ')}
                     </p>
+                    {!m.is_continuous &&
+                      m.end_date &&
+                      (new Date(m.end_date + 'T12:00:00').getTime() - Date.now()) / 86400000 <= 7 && (
+                        <p className="mt-1 text-xs font-medium text-amber-800">
+                          Renovar / Repor em breve (término:{' '}
+                          {new Date(m.end_date + 'T12:00:00').toLocaleDateString('pt-BR')})
+                        </p>
+                      )}
                     {m.tapering_notes && (
                       <p className="mt-1 text-xs text-slate-500">{m.tapering_notes}</p>
                     )}
@@ -583,6 +643,21 @@ export function SaudePage() {
         </div>
       ) : (
         <div className="space-y-3">
+          <form onSubmit={handleQuickSymptomSubmit} className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={quickSymptomNote}
+              onChange={(e) => setQuickSymptomNote(e.target.value)}
+              placeholder="Registrar observação rápida ou sintoma de hoje..."
+              className="flex-1 min-w-[220px] h-9 rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900"
+            />
+            <button
+              type="submit"
+              className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+            >
+              Anotar
+            </button>
+          </form>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <input
               type="search"
@@ -703,6 +778,27 @@ export function SaudePage() {
                   </option>
                 ))}
               </select>
+              {doctors.length > 0 && (
+                <select
+                  onChange={(e) => {
+                    const doc = doctors.find((d) => d.id === e.target.value)
+                    if (doc) {
+                      setDoctorName(doc.name)
+                      setSpecialty(doc.specialty || '')
+                      setLocation(doc.phone_or_location || '')
+                    }
+                  }}
+                  defaultValue=""
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="">Preencher de médico frequente (opcional)</option>
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} {d.specialty ? `(${d.specialty})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 type="text"
                 required
@@ -736,11 +832,51 @@ export function SaudePage() {
               />
               <textarea
                 rows={2}
-                placeholder="Preparo (ex: jejum 8h, levar exames)"
+                placeholder="O que levar / Preparo (ex: jejum 8h, levar exames anteriores)"
                 value={prepNotes}
                 onChange={(e) => setPrepNotes(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
+              <div className="rounded-lg border border-zinc-200 p-3 space-y-2">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reimbEligible}
+                    onChange={(e) => setReimbEligible(e.target.checked)}
+                  />
+                  <span>Passível de reembolso</span>
+                </label>
+                {reimbEligible && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="Valor pago (R$)"
+                      value={reimbAmount}
+                      onChange={(e) => setReimbAmount(e.target.value)}
+                      className="rounded border border-zinc-300 px-2.5 py-1.5 text-xs"
+                    />
+                    <select
+                      value={reimbStatus}
+                      onChange={(e) =>
+                        setReimbStatus(e.target.value as 'pending' | 'requested' | 'reimbursed')
+                      }
+                      className="rounded border border-zinc-300 px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="pending">Pendente</option>
+                      <option value="requested">Solicitado</option>
+                      <option value="reimbursed">Reembolsado</option>
+                    </select>
+                    <input
+                      type="url"
+                      placeholder="Link da nota/recibo (opcional)"
+                      value={reimbReceiptUrl}
+                      onChange={(e) => setReimbReceiptUrl(e.target.value)}
+                      className="col-span-2 rounded border border-zinc-300 px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                )}
+              </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

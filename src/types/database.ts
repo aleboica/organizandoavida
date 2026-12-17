@@ -116,7 +116,22 @@ export interface HealthAppointment {
   appointment_at: string
   preparation_notes: string | null
   status: AppointmentStatus
+  reimbursement_eligible?: boolean
+  reimbursement_amount?: number | null
+  reimbursement_status?: 'pending' | 'requested' | 'reimbursed' | null
+  reimbursement_receipt_url?: string | null
   source_email_raw: string | null
+  created_at: string
+}
+
+export interface HealthDoctor {
+  id: string
+  user_id: string
+  name: string
+  specialty: string | null
+  phone_or_location: string | null
+  insurance_info: string | null
+  notes: string | null
   created_at: string
 }
 

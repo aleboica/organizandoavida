@@ -72,6 +72,7 @@ export function AgendaPage() {
   // Form state
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [location, setLocation] = useState('')
   const [startAt, setStartAt] = useState(() => {
     const d = new Date()
     d.setMinutes(0, 0, 0)
@@ -265,6 +266,7 @@ export function AgendaPage() {
     setEditingSharedFrom(null)
     setTitle('')
     setDescription('')
+    setLocation('')
     setAllDay(false)
     setAlarmEnabled(false)
     const d = new Date(date)
@@ -280,6 +282,7 @@ export function AgendaPage() {
     setEditingSharedFrom(item.shared_from_label || null)
     setTitle(item.title)
     setDescription(item.description || '')
+    setLocation(item.location || '')
     const d = new Date(item.start_at)
     const end = item.end_at ? new Date(item.end_at) : new Date(d.getTime() + 3600000)
     setStartAt(toLocalInput(d))
@@ -315,6 +318,7 @@ export function AgendaPage() {
       const data = await res.json()
       if (data.title) setTitle(data.title)
       if (data.description) setDescription(data.description)
+      if (data.location) setLocation(data.location)
       if (data.start_at) {
         const d = new Date(data.start_at)
         if (!isNaN(d.getTime())) {
@@ -543,6 +547,7 @@ export function AgendaPage() {
       user_id: user.id,
       title: title.trim(),
       description: description.trim() || null,
+      location: location.trim() || null,
       start_at: new Date(startAt).toISOString(),
       end_at: endAt ? new Date(endAt).toISOString() : new Date(new Date(startAt).getTime() + 3600000).toISOString(),
       all_day: allDay,
@@ -567,6 +572,7 @@ export function AgendaPage() {
       const updatedFields = {
         title: payload.title,
         description: payload.description,
+        location: payload.location,
         start_at: payload.start_at,
         end_at: payload.end_at,
         all_day: payload.all_day,
@@ -802,6 +808,11 @@ export function AgendaPage() {
       await loadItems()
     }
     setPendingRequests((prev) => prev.filter((r) => r.id !== req.id))
+  }
+
+  function buildWazeUrl(loc: string) {
+    if (loc.startsWith('http')) return loc
+    return `https://waze.com/ul?q=${encodeURIComponent(loc)}&navigate=yes`
   }
 
   function buildGoogleCalendarUrl(item: AgendaItem) {
@@ -1401,6 +1412,17 @@ export function AgendaPage() {
                                         De: {item.shared_from_label}
                                       </span>
                                     )}
+                                    {item.location && (
+                                      <a
+                                        href={buildWazeUrl(item.location)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-medium text-sky-700"
+                                      >
+                                        Waze
+                                      </a>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -1888,6 +1910,13 @@ export function AgendaPage() {
                 placeholder="Adicionar título"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Local ou link do Waze/Maps (opcional)"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
               <textarea

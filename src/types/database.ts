@@ -28,6 +28,7 @@ export interface AgendaItem {
   family_member_id: string | null
   title: string
   description: string | null
+  location?: string | null
   start_at: string
   end_at: string | null
   all_day: boolean
@@ -67,6 +68,7 @@ export interface EventShareRequest {
   recipient_user_id: string
   title: string
   description: string | null
+  location?: string | null
   start_at: string
   end_at: string | null
   all_day: boolean

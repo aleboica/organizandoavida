@@ -150,7 +150,7 @@ export default async function handler(req: any, res: any) {
     // tipo === 'agenda'
     parts.push({
       text: `Data/hora atual de referência: ${new Date().toISOString()}. Converta esta frase em um compromisso de agenda.
-Regra importante: se for apenas uma tarefa/lembrete simples sem horário específico (ex: "ligar mae", "comprar pão", "pagar condomínio"), defina all_day: true, is_todo: true e start_at para a data de hoje (ou a data mencionada). Se tiver horário explícito (ex: "médico amanhã às 14h"), defina all_day: false, is_todo: false e end_at 1h depois:\n\n${texto}`,
+Regra importante: considere o compromisso principal como "title". Se mencionar hora, preencha start_at e end_at (1h padrão). Se mencionar local/endereço, preencha "location". Se for apenas uma tarefa simples sem horário específico (ex: "ligar mae", "comprar pão"), defina all_day: true, is_todo: true e start_at para hoje:\n\n${texto}`,
     })
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
@@ -162,6 +162,7 @@ Regra importante: se for apenas uma tarefa/lembrete simples sem horário especí
           properties: {
             title: { type: Type.STRING },
             description: { type: Type.STRING },
+            location: { type: Type.STRING },
             start_at: { type: Type.STRING },
             end_at: { type: Type.STRING },
             all_day: { type: Type.BOOLEAN },

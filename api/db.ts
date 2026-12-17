@@ -59,12 +59,12 @@ export async function handleDbRequest(body: any) {
     if (action === 'create_agenda') {
       const [row] = await sql`
         INSERT INTO public.agenda_items (
-          user_id, folder_id, title, description, start_at, end_at, all_day,
+          user_id, folder_id, title, description, location, start_at, end_at, all_day,
           recurrence_rule, recurrence_interval, recurrence_end_type, recurrence_end_date,
           recurrence_count, alarm_minutes_before, source_type
         ) VALUES (
           ${userId}, ${payload.folder_id || null}, ${payload.title}, ${payload.description || null},
-          ${payload.start_at}, ${payload.end_at || null}, ${Boolean(payload.all_day)},
+          ${payload.location || null}, ${payload.start_at}, ${payload.end_at || null}, ${Boolean(payload.all_day)},
           ${payload.recurrence_rule || 'none'}, ${payload.recurrence_interval || null},
           ${payload.recurrence_end_type || 'never'}, ${payload.recurrence_end_date || null},
           ${payload.recurrence_count || null}, ${payload.alarm_minutes_before ?? null},
@@ -81,6 +81,7 @@ export async function handleDbRequest(body: any) {
         SET
           title = COALESCE(${payload.title ?? null}, title),
           description = COALESCE(${payload.description ?? null}, description),
+          location = COALESCE(${payload.location ?? null}, location),
           start_at = COALESCE(${payload.start_at ?? null}, start_at),
           end_at = COALESCE(${payload.end_at ?? null}, end_at),
           all_day = COALESCE(${payload.all_day ?? null}, all_day),

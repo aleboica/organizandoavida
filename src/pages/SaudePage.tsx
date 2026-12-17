@@ -54,7 +54,7 @@ export function SaudePage() {
   const [medMemberId, setMedMemberId] = useState('')
   const [medName, setMedName] = useState('')
   const [dosage, setDosage] = useState('')
-  const [scheduleTimes, setScheduleTimes] = useState('08:00, 20:00')
+  const [selectedMedPeriods, setSelectedMedPeriods] = useState<string[]>(['Manhã'])
   const [isContinuous, setIsContinuous] = useState(true)
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [endDate, setEndDate] = useState('')
@@ -335,13 +335,9 @@ export function SaudePage() {
 
   async function handleCreateMedication(e: FormEvent) {
     e.preventDefault()
-    const targetMember = medMemberId || defaultMemberId
-    if (!user || !targetMember || !medName.trim()) return
-
-    const times = scheduleTimes
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
+    if (!user || !medName.trim()) return
+    const targetMember = medMemberId || defaultMemberId || user.id
+    const times = selectedMedPeriods.length > 0 ? selectedMedPeriods : ['Manhã']
 
     const { data: created, error } = await neon
       .from('health_medications')
@@ -351,11 +347,11 @@ export function SaudePage() {
           family_member_id: targetMember,
           folder_id: healthFolder?.id || null,
           name: medName.trim(),
-          dosage: dosage.trim(),
+          dosage: dosage.trim() || '-',
           schedule_times: times,
           is_continuous: isContinuous,
-          start_date: startDate,
-          end_date: !isContinuous && endDate ? endDate : null,
+          start_date: startDate || new Date().toISOString().slice(0, 10),
+          end_date: endDate || null,
           tapering_notes: taperingNotes.trim() || null,
           active: true,
         },
@@ -365,26 +361,11 @@ export function SaudePage() {
 
     if (!error && created) {
       const med = created as HealthMedication
-      const agendaPayloads = times.map((time) => ({
-        user_id: user.id,
-        folder_id: healthFolder?.id || null,
-        family_member_id: targetMember,
-        title: `Remédio: ${med.name} (${med.dosage})`,
-        description: med.tapering_notes || null,
-        start_at: new Date(`${startDate}T${time.length === 5 ? time : '08:00'}:00`).toISOString(),
-        recurrence_rule: 'daily',
-        alarm_minutes_before: 10,
-        source_type: 'health_medication',
-        source_id: med.id,
-      }))
-
-      if (agendaPayloads.length > 0) {
-        await neon.from('agenda_items').insert(agendaPayloads)
-      }
-
       setMedications((prev) => [med, ...prev])
       setMedName('')
       setDosage('')
+      setSelectedMedPeriods(['Manhã'])
+      setEndDate('')
       setTaperingNotes('')
       setShowMedModal(false)
     }
@@ -903,17 +884,6 @@ export function SaudePage() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900 mb-4">Nova Medicação</h3>
             <form onSubmit={handleCreateMedication} className="space-y-3">
-              <select
-                value={medMemberId || defaultMemberId}
-                onChange={(e) => setMedMemberId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
               <div className="grid grid-cols-2 gap-3">
                 <input
                   type="text"
@@ -926,20 +896,40 @@ export function SaudePage() {
                 <input
                   type="text"
                   required
-                  placeholder="Dosagem (ex: 50mg)"
+                  placeholder="Dosagem (ex: 500mg)"
                   value={dosage}
                   onChange={(e) => setDosage(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
-              <input
-                type="text"
-                required
-                placeholder="Horários separados por vírgula (ex: 08:00, 20:00)"
-                value={scheduleTimes}
-                onChange={(e) => setScheduleTimes(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                  Horários / Frequência (pode escolher mais de um)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {['Manhã', 'Tarde', 'Noite', '8h/8h', '12h/12h'].map((opt) => {
+                    const active = selectedMedPeriods.includes(opt)
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() =>
+                          setSelectedMedPeriods((prev) =>
+                            active ? prev.filter((p) => p !== opt) : [...prev, opt]
+                          )
+                        }
+                        className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#1E3A2F] bg-[#1E3A2F] text-white'
+                            : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
               <label className="inline-flex items-center gap-2 text-sm text-slate-700">
                 <input
                   type="checkbox"
@@ -949,21 +939,28 @@ export function SaudePage() {
                 Uso contínuo
               </label>
               <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="date"
-                  required
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                {!isContinuous && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Início (opcional)
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Término (opcional)
+                  </label>
                   <input
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
-                )}
+                </div>
               </div>
               <textarea
                 rows={2}

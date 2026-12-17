@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CheckCircle2, FileText, Plus, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, FileText, Plus, Trash2 } from 'lucide-react'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
@@ -24,6 +24,8 @@ export function FinanceiroPage() {
   const [memberId, setMemberId] = useState('')
   const [barcode, setBarcode] = useState('')
   const [recurrenceMonthly, setRecurrenceMonthly] = useState(false)
+  const [scanningBoleto, setScanningBoleto] = useState(false)
+  const [scanError, setScanError] = useState('')
 
   const loadEntries = useCallback(async () => {
     if (!user) return
@@ -173,6 +175,44 @@ export function FinanceiroPage() {
     }
   }
 
+  async function handleScanBoletoFile(file: File) {
+    setScanningBoleto(true)
+    setScanError('')
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => {
+          const result = String(reader.result || '')
+          resolve(result.split(',')[1] || '')
+        }
+        reader.onerror = reject
+        reader.readAsDataURL(file)
+      })
+      const res = await fetch('/api/extrair-documento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: 'boleto',
+          imageBase64: base64,
+          mimeType: file.type || 'image/jpeg',
+        }),
+      })
+      if (!res.ok) throw new Error('Falha ao ler imagem.')
+      const data = await res.json()
+      if (data.title) setTitle(data.title)
+      if (data.beneficiary) setBeneficiary(data.beneficiary)
+      if (data.amount) setAmount(String(data.amount))
+      if (data.due_date) setDueDate(data.due_date)
+      if (data.barcode) setBarcode(data.barcode)
+      setShowModal(true)
+    } catch {
+      setScanError('Não foi possível ler os dados da imagem. Preencha manualmente.')
+      setShowModal(true)
+    } finally {
+      setScanningBoleto(false)
+    }
+  }
+
   const fmt = (v: number) =>
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -187,6 +227,21 @@ export function FinanceiroPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer">
+            <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>{scanningBoleto ? 'Lendo dados da imagem...' : 'Escanear Foto / Print'}</span>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) handleScanBoletoFile(file)
+                e.target.value = ''
+              }}
+            />
+          </label>
           <button
             type="button"
             onClick={() => setShowModal(true)}
@@ -352,6 +407,11 @@ export function FinanceiroPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900 mb-4">Nova Conta</h3>
+            {scanError && (
+              <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+                {scanError}
+              </div>
+            )}
             <form onSubmit={handleCreateEntry} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <select

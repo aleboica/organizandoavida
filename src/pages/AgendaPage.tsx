@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   ExternalLink,
   Pencil,
   Repeat,
@@ -19,16 +20,17 @@ import type { AgendaItem } from '../types/database'
 type ViewMode = 'month' | 'week' | 'day'
 
 const FIXED_COLORS = [
-  '#8C3B3B', // Borgonha
-  '#B45309', // Terracota
-  '#4D7C0F', // Oliva
-  '#1E3A2F', // Verde Floresta
-  '#0F766E', // Petróleo
-  '#1E40AF', // Safira
-  '#4338CA', // Índigo
-  '#6B21A8', // Ameixa
-  '#9D174D', // Vinho
-  '#57534E', // Taupe
+  '#DC2626', // Vermelho
+  '#EA580C', // Laranja
+  '#CA8A04', // Amarelo
+  '#16A34A', // Verde
+  '#0D9488', // Verde-água / Esmeralda
+  '#2563EB', // Azul
+  '#4F46E5', // Índigo
+  '#9333EA', // Roxo
+  '#DB2777', // Rosa
+  '#9A3412', // Marrom / Terracota
+  '#52525B', // Cinza / Grafite
 ]
 
 function getWeekNumber(d: Date): number {
@@ -82,6 +84,11 @@ export function AgendaPage() {
   const [sharedMemberIds, setSharedMemberIds] = useState<string[]>([])
   const [recurrenceRule, setRecurrenceRule] = useState('none')
   const [recurrenceInterval, setRecurrenceInterval] = useState('1')
+  const [recurrenceEndType, setRecurrenceEndType] = useState<'never' | 'date' | 'count'>('never')
+  const [recurrenceEndDate, setRecurrenceEndDate] = useState('')
+  const [recurrenceCount, setRecurrenceCount] = useState('10')
+  const [duplicateTargetItem, setDuplicateTargetItem] = useState<AgendaItem | null>(null)
+  const [duplicateDateTime, setDuplicateDateTime] = useState('')
   const [alarmEnabled, setAlarmEnabled] = useState(false)
   const [alarmTime, setAlarmTime] = useState('09:00')
   const [activeAlarmTitle, setActiveAlarmTitle] = useState<string | null>(null)
@@ -196,7 +203,8 @@ export function AgendaPage() {
     const month = referenceDate.getMonth()
     const firstDay = new Date(year, month, 1)
     const startGrid = new Date(firstDay)
-    startGrid.setDate(firstDay.getDate() - firstDay.getDay())
+    const diffToMonday = firstDay.getDay() === 0 ? -6 : 1 - firstDay.getDay()
+    startGrid.setDate(firstDay.getDate() + diffToMonday)
 
     const weeks: Date[][] = []
     const cursor = new Date(startGrid)
@@ -271,8 +279,74 @@ export function AgendaPage() {
     setFolderId(item.folder_id || '')
     setRecurrenceRule(item.recurrence_rule || 'none')
     setRecurrenceInterval(String(item.recurrence_interval || 1))
+    setRecurrenceEndType(item.recurrence_end_type || 'never')
+    setRecurrenceEndDate(item.recurrence_end_date || '')
+    setRecurrenceCount(String(item.recurrence_count || 10))
     setAlarmEnabled(item.alarm_minutes_before !== null)
     setShowModal(true)
+  }
+
+  function openDuplicateModal(item: AgendaItem) {
+    setDuplicateTargetItem(item)
+    setDuplicateDateTime(toLocalInput(new Date(item.start_at)))
+  }
+
+  async function handleConfirmDuplicate(e: FormEvent) {
+    e.preventDefault()
+    if (!user || !duplicateTargetItem || !duplicateDateTime) return
+    const oldStart = new Date(duplicateTargetItem.start_at)
+    const oldEnd = duplicateTargetItem.end_at
+      ? new Date(duplicateTargetItem.end_at)
+      : new Date(oldStart.getTime() + 3600000)
+    const durationMs = Math.max(1800000, oldEnd.getTime() - oldStart.getTime())
+    const newStart = new Date(duplicateDateTime)
+    const newEnd = new Date(newStart.getTime() + durationMs)
+
+    const copyPayload = {
+      user_id: user.id,
+      title: duplicateTargetItem.title,
+      description: duplicateTargetItem.description,
+      start_at: newStart.toISOString(),
+      end_at: newEnd.toISOString(),
+      all_day: duplicateTargetItem.all_day,
+      folder_id: duplicateTargetItem.folder_id,
+      family_member_id: duplicateTargetItem.family_member_id,
+      recurrence_rule: duplicateTargetItem.recurrence_rule || 'none',
+      recurrence_interval: duplicateTargetItem.recurrence_interval,
+      recurrence_end_type: duplicateTargetItem.recurrence_end_type || 'never',
+      recurrence_end_date: duplicateTargetItem.recurrence_end_date || null,
+      recurrence_count: duplicateTargetItem.recurrence_count || null,
+      alarm_minutes_before: duplicateTargetItem.alarm_minutes_before,
+      source_type: 'manual' as const,
+    }
+
+    const { data, error } = await neon.from('agenda_items').insert([copyPayload]).select().single()
+    if (!error && data) {
+      setItems((prev) =>
+        [...prev, data as AgendaItem].sort(
+          (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+        )
+      )
+    } else {
+      const localCopy: AgendaItem = {
+        ...copyPayload,
+        id: `local-${Date.now()}`,
+        is_completed: false,
+        completed_at: null,
+        recurrence_days: null,
+        google_event_id: null,
+        source_id: null,
+        created_at: new Date().toISOString(),
+      }
+      setItems((prev) => {
+        const next = [...prev, localCopy].sort(
+          (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+        )
+        localStorage.setItem('hub_local_agenda_items', JSON.stringify(next))
+        return next
+      })
+    }
+    setDuplicateTargetItem(null)
   }
 
   async function handleDropOnSlot(targetDate: Date, targetHour?: number) {
@@ -381,6 +455,15 @@ export function AgendaPage() {
       family_member_id: selectedMemberId !== 'all' ? selectedMemberId : null,
       recurrence_rule: recurrenceRule,
       recurrence_interval: recurrenceRule === 'interval_hours' ? Number(recurrenceInterval) || 1 : null,
+      recurrence_end_type: recurrenceRule !== 'none' ? recurrenceEndType : 'never',
+      recurrence_end_date:
+        recurrenceRule !== 'none' && recurrenceEndType === 'date' && recurrenceEndDate
+          ? recurrenceEndDate
+          : null,
+      recurrence_count:
+        recurrenceRule !== 'none' && recurrenceEndType === 'count'
+          ? Number(recurrenceCount) || 1
+          : null,
       alarm_minutes_before: computedAlarmMinutes,
       source_type: 'manual',
     }
@@ -744,7 +827,7 @@ export function AgendaPage() {
                 onChange={(e) => setNewGroupName(e.target.value)}
                 className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
               />
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {FIXED_COLORS.map((c) => (
                   <button
                     key={c}
@@ -757,6 +840,16 @@ export function AgendaPage() {
                     aria-label={`Cor ${c}`}
                   />
                 ))}
+                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-600 cursor-pointer ml-1">
+                  <input
+                    type="color"
+                    value={newGroupColor}
+                    onChange={(e) => setNewGroupColor(e.target.value)}
+                    className="h-6 w-6 cursor-pointer rounded border border-zinc-200 p-0"
+                    title="Cor personalizada"
+                  />
+                  <span>Livre</span>
+                </label>
               </div>
               <button
                 type="button"
@@ -842,7 +935,7 @@ export function AgendaPage() {
           <div className="min-w-[700px]">
             <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold text-slate-500">
               <div className="py-2 border-r border-slate-200">Sem</div>
-              {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d) => (
+              {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
                 <div key={d} className="py-2 border-r border-slate-200 last:border-r-0">
                   {d}
                 </div>
@@ -1382,6 +1475,17 @@ export function AgendaPage() {
                             type="button"
                             onClick={() => {
                               setSelectedDayForModal(null)
+                              openDuplicateModal(item)
+                            }}
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            title="Duplicar evento"
+                          >
+                            <Copy className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDayForModal(null)
                               openEditModal(item)
                             }}
                             className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
@@ -1558,6 +1662,43 @@ export function AgendaPage() {
                 )}
               </div>
 
+              {recurrenceRule !== 'none' && (
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 space-y-2">
+                  <label className="block text-xs font-medium text-zinc-700">Termina em:</label>
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      value={recurrenceEndType}
+                      onChange={(e) =>
+                        setRecurrenceEndType(e.target.value as 'never' | 'date' | 'count')
+                      }
+                      className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="never">Nunca</option>
+                      <option value="date">Na data</option>
+                      <option value="count">Após X ocorrências</option>
+                    </select>
+                    {recurrenceEndType === 'date' && (
+                      <input
+                        type="date"
+                        value={recurrenceEndDate}
+                        onChange={(e) => setRecurrenceEndDate(e.target.value)}
+                        className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    )}
+                    {recurrenceEndType === 'count' && (
+                      <input
+                        type="number"
+                        min={1}
+                        value={recurrenceCount}
+                        onChange={(e) => setRecurrenceCount(e.target.value)}
+                        className="w-24 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                        placeholder="Ex: 10"
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Envio direto para agenda de familiares conectados */}
               {connections.length > 0 && (
                 <div className="rounded-lg border border-slate-200 p-3">
@@ -1641,6 +1782,45 @@ export function AgendaPage() {
           </div>
         </div>
       )}
+      {/* Modal Duplicar Evento */}
+      {duplicateTargetItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/30 p-4">
+          <div className="w-full max-w-sm rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <h3 className="text-base font-semibold text-zinc-900 mb-1">Duplicar Evento</h3>
+            <p className="text-xs text-zinc-500 mb-3 truncate">{duplicateTargetItem.title}</p>
+            <form onSubmit={handleConfirmDuplicate} className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  Nova data e horário
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={duplicateDateTime}
+                  onChange={(e) => setDuplicateDateTime(e.target.value)}
+                  className="w-full h-10 rounded-md border border-zinc-200 px-3 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDuplicateTargetItem(null)}
+                  className="h-9 rounded-md border border-zinc-200 px-3 text-xs font-medium text-zinc-700 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="h-9 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white cursor-pointer"
+                >
+                  Duplicar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal Sincronizar Google Agenda (.ics) */}
       {showGoogleModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

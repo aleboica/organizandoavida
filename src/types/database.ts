@@ -36,6 +36,9 @@ export interface AgendaItem {
   recurrence_rule: string | null
   recurrence_interval: number | null
   recurrence_days: string[] | null
+  recurrence_end_type?: 'never' | 'date' | 'count' | null
+  recurrence_end_date?: string | null
+  recurrence_count?: number | null
   alarm_minutes_before: number | null
   google_event_id: string | null
   source_type: AgendaSourceType

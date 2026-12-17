@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CalendarCheck, FileText, Mail, Pill, Plus, Stethoscope, Trash2 } from 'lucide-react'
+import { CalendarCheck, Camera, FileText, Mail, Pill, Plus, Stethoscope, Trash2 } from 'lucide-react'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
@@ -148,6 +148,51 @@ export function SaudePage() {
       setExtractError(
         'Não foi possível extrair os dados com IA no momento. Você pode preencher manualmente.'
       )
+    } finally {
+      setExtracting(false)
+    }
+  }
+
+  async function handleScanAppointmentFile(file: File) {
+    setExtracting(true)
+    setExtractError('')
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => {
+          const result = String(reader.result || '')
+          resolve(result.split(',')[1] || '')
+        }
+        reader.onerror = reject
+        reader.readAsDataURL(file)
+      })
+      const res = await fetch('/api/extrair-documento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: 'consulta',
+          imageBase64: base64,
+          mimeType: file.type || 'image/jpeg',
+        }),
+      })
+      if (!res.ok) throw new Error('Falha ao ler imagem.')
+      const data = await res.json()
+      setDoctorName(data.doctor_name || '')
+      setSpecialty(data.specialty || '')
+      setLocation(data.location || '')
+      if (data.appointment_at) {
+        const d = new Date(data.appointment_at)
+        if (!isNaN(d.getTime())) {
+          setAppointmentAt(
+            new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+          )
+        }
+      }
+      setPrepNotes(data.preparation_notes || '')
+      setShowApptModal(true)
+    } catch {
+      setExtractError('Não foi possível ler os dados da imagem. Preencha manualmente.')
+      setShowApptModal(true)
     } finally {
       setExtracting(false)
     }
@@ -335,6 +380,21 @@ export function SaudePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer">
+            <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>{extracting ? 'Lendo dados da imagem...' : 'Escanear Foto / Print'}</span>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) handleScanAppointmentFile(file)
+                e.target.value = ''
+              }}
+            />
+          </label>
           <button
             type="button"
             onClick={() => setShowEmailModal(true)}

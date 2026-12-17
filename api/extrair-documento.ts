@@ -11,17 +11,32 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const { tipo, texto } = req.body || {}
-    if (!texto || (tipo !== 'boleto' && tipo !== 'consulta')) {
+    const { tipo, texto, imageBase64, mimeType } = req.body || {}
+    if ((!texto && !imageBase64) || (tipo !== 'boleto' && tipo !== 'consulta')) {
       return res.status(400).json({ error: 'Parâmetros inválidos.' })
     }
 
     const ai = new GoogleGenAI({ apiKey })
+    const parts: any[] = []
+
+    if (imageBase64 && mimeType) {
+      parts.push({
+        inlineData: {
+          data: imageBase64,
+          mimeType,
+        },
+      })
+    }
 
     if (tipo === 'boleto') {
+      parts.push({
+        text: `Extraia os dados deste boleto ou conta (beneficiário/título, valor numérico, data de vencimento YYYY-MM-DD e linha digitável):${
+          texto ? `\n\n${texto}` : ''
+        }`,
+      })
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
-        contents: `Extraia os dados deste boleto ou e-mail de cobrança:\n\n${texto}`,
+        contents: [{ role: 'user', parts }],
         config: {
           responseMimeType: 'application/json',
           responseSchema: {
@@ -40,9 +55,14 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json(JSON.parse(response.text || '{}'))
     }
 
+    parts.push({
+      text: `Extraia os dados desta consulta ou exame médico (médico/profissional, especialidade, local/endereço, data/hora ISO 8601 e preparo/observações):${
+        texto ? `\n\n${texto}` : ''
+      }`,
+    })
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
-      contents: `Extraia os dados desta consulta ou exame médico:\n\n${texto}`,
+      contents: [{ role: 'user', parts }],
       config: {
         responseMimeType: 'application/json',
         responseSchema: {

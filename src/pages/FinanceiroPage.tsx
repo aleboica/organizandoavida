@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Camera, CheckCircle2, Copy, FileText, Plus, Printer, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2 } from 'lucide-react'
 import { BudgetModule } from '../components/BudgetModule'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
@@ -19,6 +19,7 @@ export function FinanceiroPage() {
   const [settleTarget, setSettleTarget] = useState<FinancialEntry | null>(null)
   const [settleDate, setSettleDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [settleReceipt, setSettleReceipt] = useState('')
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({})
 
   // Form
   const [type, setType] = useState<FinancialType>('payable')
@@ -39,15 +40,19 @@ export function FinanceiroPage() {
   const loadEntries = useCallback(async () => {
     if (!user) return
     setLoading(true)
-    const { data, error } = await neon
-      .from('financial_entries')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('due_date', { ascending: true })
-    if (!error && data) {
-      setEntries(data as FinancialEntry[])
+    try {
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_financial', userId: user.id }),
+      })
+      const data = await res.json()
+      if (res.ok && data.rows) {
+        setEntries(data.rows as FinancialEntry[])
+      }
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }, [user])
 
   useEffect(() => {
@@ -79,14 +84,26 @@ export function FinanceiroPage() {
   const summary = useMemo(() => {
     let toPay = 0
     let toReceive = 0
+    let totalPaid = 0
+    let totalReceived = 0
+    let overdueCount = 0
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
     for (const e of entries) {
       if (selectedMemberId !== 'all' && e.family_member_id !== selectedMemberId) continue
+      const amt = Number(e.amount)
       if (e.status === 'pending') {
-        if (e.type === 'payable') toPay += Number(e.amount)
-        else toReceive += Number(e.amount)
+        if (e.type === 'payable') toPay += amt
+        else toReceive += amt
+        if (new Date(e.due_date + 'T12:00:00') < today) overdueCount++
+      } else if (e.status === 'paid') {
+        totalPaid += amt
+      } else if (e.status === 'received') {
+        totalReceived += amt
       }
     }
-    return { toPay, toReceive, balance: toReceive - toPay }
+    return { toPay, toReceive, balance: toReceive - toPay, totalPaid, totalReceived, overdueCount }
   }, [entries, selectedMemberId])
 
   async function handleCreateEntry(e: FormEvent) {
@@ -96,29 +113,31 @@ export function FinanceiroPage() {
     const financeFolder = folders.find((f) => f.name.toLowerCase() === 'financeiro') || folders[0]
     const targetMemberId = memberId || (selectedMemberId !== 'all' ? selectedMemberId : null)
 
-    const { data: createdEntry, error } = await neon
-      .from('financial_entries')
-      .insert([
-        {
-          user_id: user.id,
+    const finRes = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_financial',
+        userId: user.id,
+        payload: {
           type,
           title: title.trim(),
           beneficiary: beneficiary.trim() || null,
           amount: Number(amount),
           due_date: dueDate,
-          status: 'pending',
           barcode: barcode.trim() || null,
           payment_method: paymentMethod,
           portal_url: portalUrl.trim() || null,
           portal_login: portalLogin.trim() || null,
           portal_password: portalPassword.trim() || null,
           recurrence_monthly: recurrenceMonthly,
-          family_member_id: targetMemberId,
           folder_id: financeFolder?.id || null,
         },
-      ])
-      .select()
-      .single()
+      }),
+    })
+    const finJson = await finRes.json()
+    const createdEntry = finJson.row
+    const error = !finRes.ok ? finJson.error : null
 
     if (!error && createdEntry) {
       const entry = createdEntry as FinancialEntry
@@ -181,14 +200,20 @@ export function FinanceiroPage() {
       )
     )
 
-    await neon
-      .from('financial_entries')
-      .update({
-        status: nextStatus,
-        paid_at: settleDate,
-        receipt_url: settleReceipt || null,
-      })
-      .eq('id', entry.id)
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'settle_financial',
+        userId: user?.id,
+        payload: {
+          id: entry.id,
+          status: nextStatus,
+          paid_at: settleDate,
+          receipt_url: settleReceipt || null,
+        },
+      }),
+    })
 
     if (entry.agenda_item_id) {
       await neon
@@ -256,9 +281,17 @@ export function FinanceiroPage() {
 
   async function handleDelete(entry: FinancialEntry) {
     setEntries((prev) => prev.filter((e) => e.id !== entry.id))
-    await neon.from('financial_entries').delete().eq('id', entry.id)
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_financial', userId: user?.id, payload: { id: entry.id } }),
+    })
     if (entry.agenda_item_id) {
-      await neon.from('agenda_items').delete().eq('id', entry.agenda_item_id)
+      await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_agenda', userId: user?.id, payload: { id: entry.agenda_item_id } }),
+      })
     }
   }
 
@@ -388,33 +421,57 @@ export function FinanceiroPage() {
       ) : (
         <>
       {/* Resumo Rápido */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-            A Pagar (Pendente)
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            A Pagar
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-rose-700">
+          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-700">
             {fmt(summary.toPay)}
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-            A Receber (Pendente)
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            A Receber
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-emerald-800">
+          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-800">
             {fmt(summary.toReceive)}
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
             Saldo Previsto
           </p>
           <p
-            className={`mt-1.5 text-2xl font-semibold tabular-nums ${
+            className={`mt-1 text-lg font-semibold tabular-nums ${
               summary.balance >= 0 ? 'text-zinc-900' : 'text-rose-700'
             }`}
           >
             {fmt(summary.balance)}
+          </p>
+        </div>
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Total Pago
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-800">
+            {fmt(summary.totalPaid)}
+          </p>
+        </div>
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Total Recebido
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-800">
+            {fmt(summary.totalReceived)}
+          </p>
+        </div>
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Vencidas
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-700">
+            {summary.overdueCount}
           </p>
         </div>
       </div>
@@ -509,6 +566,48 @@ export function FinanceiroPage() {
                     {entry.payment_method ? ` • ${entry.payment_method}` : ''}
                     {entry.beneficiary ? ` • ${entry.beneficiary}` : ''}
                   </p>
+                  {(entry.portal_login || entry.portal_password || entry.barcode) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-600">
+                      {entry.portal_login && (
+                        <button
+                          type="button"
+                          onClick={() => navigator.clipboard.writeText(entry.portal_login || '')}
+                          className="rounded bg-zinc-100 px-2 py-0.5 hover:bg-zinc-200 cursor-pointer"
+                        >
+                          Copiar login
+                        </button>
+                      )}
+                      {entry.portal_password && (
+                        <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
+                          <span>
+                            {revealedIds[entry.id] ? entry.portal_password : '••••••'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedIds((p) => ({ ...p, [entry.id]: !p[entry.id] }))
+                            }
+                            className="cursor-pointer"
+                          >
+                            {revealedIds[entry.id] ? (
+                              <EyeOff className="h-3 w-3" />
+                            ) : (
+                              <Eye className="h-3 w-3" />
+                            )}
+                          </button>
+                        </span>
+                      )}
+                      {entry.barcode && (
+                        <button
+                          type="button"
+                          onClick={() => navigator.clipboard.writeText(entry.barcode || '')}
+                          className="rounded bg-zinc-100 px-2 py-0.5 hover:bg-zinc-200 cursor-pointer"
+                        >
+                          Copiar código
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">

@@ -209,6 +209,49 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { row: reqRow } }
     }
 
+    if (action === 'load_financial') {
+      const rows = await sql`
+        SELECT * FROM public.financial_entries
+        WHERE user_id = ${userId}
+        ORDER BY due_date ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_financial') {
+      const [row] = await sql`
+        INSERT INTO public.financial_entries (
+          user_id, folder_id, agenda_item_id, type, title, beneficiary, amount,
+          due_date, status, barcode, payment_method, portal_url, portal_login,
+          portal_password, recurrence_monthly
+        ) VALUES (
+          ${userId}, ${payload.folder_id || null}, ${payload.agenda_item_id || null},
+          ${payload.type}, ${payload.title}, ${payload.beneficiary || null},
+          ${payload.amount}, ${payload.due_date}, 'pending', ${payload.barcode || null},
+          ${payload.payment_method || 'Boleto'}, ${payload.portal_url || null},
+          ${payload.portal_login || null}, ${payload.portal_password || null},
+          ${Boolean(payload.recurrence_monthly)}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'settle_financial') {
+      const [row] = await sql`
+        UPDATE public.financial_entries
+        SET status = ${payload.status}, paid_at = ${payload.paid_at || null}, receipt_url = ${payload.receipt_url || null}
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_financial') {
+      await sql`DELETE FROM public.financial_entries WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

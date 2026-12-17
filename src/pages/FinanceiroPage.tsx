@@ -568,18 +568,9 @@ export function FinanceiroPage() {
                   <option value="payable">Conta a Pagar (Saída)</option>
                   <option value="receivable">A Receber (Entrada)</option>
                 </select>
-                <select
-                  value={memberId}
-                  onChange={(e) => setMemberId(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Família (Todos)</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                  Conta: <strong className="ml-1">{user?.name || user?.email}</strong>
+                </div>
               </div>
 
               <input

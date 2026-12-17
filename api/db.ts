@@ -252,6 +252,61 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { ok: true } }
     }
 
+    if (action === 'load_budget') {
+      const rows = await sql`
+        SELECT * FROM public.budget_transactions
+        WHERE user_id = ${userId}
+        ORDER BY date DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'save_budget') {
+      const inserted = []
+      for (const it of payload.items || []) {
+        const [row] = await sql`
+          INSERT INTO public.budget_transactions (
+            user_id, date, description, amount, account_type, category, subcategory
+          ) VALUES (
+            ${userId}, ${it.date}, ${it.description}, ${it.amount},
+            ${it.account_type || 'credit'}, ${it.category || 'Outros'}, ${it.subcategory || 'Geral'}
+          )
+          RETURNING *
+        `
+        inserted.push(row)
+      }
+      return { status: 200, data: { rows: inserted } }
+    }
+
+    if (action === 'load_properties') {
+      const rows = await sql`
+        SELECT * FROM public.properties
+        WHERE user_id = ${userId}
+        ORDER BY created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_property') {
+      const [row] = await sql`
+        INSERT INTO public.properties (
+          user_id, name, address, tenant_name, rent_amount, due_day,
+          condo_amount, iptu_amount, contract_url, notes
+        ) VALUES (
+          ${userId}, ${payload.name}, ${payload.address || null}, ${payload.tenant_name || null},
+          ${payload.rent_amount || 0}, ${payload.due_day || 5}, ${payload.condo_amount || 0},
+          ${payload.iptu_amount || 0}, ${payload.contract_url || null}, ${payload.notes || null}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_property') {
+      await sql`DELETE FROM public.properties WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

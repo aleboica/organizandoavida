@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Camera, CheckCircle2, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2 } from 'lucide-react'
 import { BudgetModule } from '../components/BudgetModule'
+import { PropertiesModule } from '../components/PropertiesModule'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
@@ -12,7 +13,7 @@ export function FinanceiroPage() {
 
   const [entries, setEntries] = useState<FinancialEntry[]>([])
   const [loading, setLoading] = useState(true)
-  const [finTab, setFinTab] = useState<'entries' | 'budget'>('entries')
+  const [finTab, setFinTab] = useState<'entries' | 'budget' | 'properties'>('entries')
   const [typeFilter, setTypeFilter] = useState<'all' | FinancialType>('all')
   const [quickFilter, setQuickFilter] = useState<'all' | 'due5' | 'pending' | 'overdue' | 'settled'>('all')
   const [showModal, setShowModal] = useState(false)
@@ -414,10 +415,23 @@ export function FinanceiroPage() {
         >
           Orçamento & Fatura
         </button>
+        <button
+          type="button"
+          onClick={() => setFinTab('properties')}
+          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+            finTab === 'properties'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+          }`}
+        >
+          Imóveis
+        </button>
       </div>
 
       {finTab === 'budget' ? (
         <BudgetModule />
+      ) : finTab === 'properties' ? (
+        <PropertiesModule onRentGenerated={loadEntries} />
       ) : (
         <>
       {/* Resumo Rápido */}

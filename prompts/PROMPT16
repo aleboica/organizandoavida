@@ -1,0 +1,101 @@
+# PROMPT 8 | REDESIGN E EVOLUÇÃO DA SAÚDE
+
+Evoluir o módulo Saúde existente.
+
+## DASHBOARD
+
+Exibir:
+- Próximas consultas.
+- Exames.
+- Medicamentos em uso.
+- Receitas recentes.
+- Reembolsos pendentes.
+- Alertas de reposição.
+
+## CONSULTAS E EXAMES
+
+Cadastrar:
+- Médico.
+- Especialidade.
+- Local.
+- Data.
+- Horário.
+- Preparo.
+- O que levar.
+- Observações.
+- Reembolso.
+- Valor.
+- Status.
+- Recibo.
+- Anexos.
+
+Integrar automaticamente à Agenda.
+
+## MEDICAMENTOS
+
+Cadastrar:
+- Nome.
+- Dosagem.
+- Quantidade.
+- Frequência.
+- Horários.
+- Início.
+- Término.
+- Uso contínuo.
+- Observações.
+- Receita.
+
+Frequências:
+- Manhã.
+- Tarde.
+- Noite.
+- 8/8h.
+- 12/12h.
+- Personalizada.
+
+## CONTROLE DE DOSES
+
+Implementar:
+- Botão Tomei.
+- Botão Adiar.
+- Registro do horário.
+- Histórico.
+- Estoque.
+- Previsão de término.
+- Alerta de reposição.
+
+Dose sem confirmação deve ser identificada como não confirmada, sem presumir que não foi tomada.
+
+Permitir notificar familiar autorizado.
+
+## RECEITAS E PRONTUÁRIO
+
+Histórico cronológico de:
+- Consultas.
+- Exames.
+- Receitas.
+- Laudos.
+- Sintomas.
+- Observações.
+- Anexos.
+- Links.
+
+Criar busca por médico, data e tipo de documento.
+
+## MEMED E MEVO
+
+Permitir armazenar receitas digitais, PDFs e links para abertura rápida no celular.
+
+## IA
+
+Importar fotos, prints, PDFs e e-mails quando houver integração autorizada.
+
+Extrair informações e apresentar prévia editável.
+
+Não inventar informações médicas nem recomendar alterações de tratamentos.
+
+## ENTREGA
+
+Testar todos os fluxos e integração com Agenda.
+
+Atualizar documentação.

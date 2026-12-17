@@ -1,0 +1,97 @@
+# PROMPT 6 | REDESIGN COMPLETO DO FINANCEIRO
+
+Evoluir o Financeiro existente.
+
+## DASHBOARD
+
+Exibir:
+- A pagar.
+- A receber.
+- Saldo previsto.
+- Total pago.
+- Total recebido.
+- Contas vencidas.
+- Contas próximas do vencimento.
+
+Filtros:
+- Vence em 5 dias.
+- Pendentes.
+- Vencidos.
+- Pagos/Recebidos.
+- Todos.
+
+## CADASTRO DE CONTAS
+
+Campos:
+- Descrição.
+- Beneficiário.
+- Valor.
+- Vencimento.
+- Tipo.
+- Categoria.
+- Forma de pagamento.
+- Recorrência.
+- Observações.
+- Anexos.
+
+## INSTRUÇÕES DE PAGAMENTO
+
+Cada conta deve permitir:
+- Onde pagar.
+- Link do portal.
+- Login.
+- Senha.
+- Mostrar/ocultar.
+- Copiar credenciais.
+- Código de barras.
+- PIX.
+- Instruções passo a passo.
+
+Credenciais devem ser criptografadas e protegidas no backend.
+
+Nunca armazenar senhas em texto aberto.
+
+## PAGAMENTOS
+
+- Marcar como pago.
+- Registrar data.
+- Registrar forma de pagamento.
+- Anexar comprovante.
+- Histórico.
+- Repetir próximo mês.
+
+## IA PARA BOLETOS
+
+Importar:
+- PDF.
+- Imagem.
+- Foto.
+- Print.
+
+Extrair:
+- Beneficiário.
+- Valor.
+- Vencimento.
+- Linha digitável.
+
+Apresentar prévia editável antes de salvar.
+
+Nunca pagar automaticamente.
+
+## RECORRÊNCIAS
+
+Comparar meses anteriores e identificar contas esperadas ainda não cadastradas.
+
+Não cadastrar sem confirmação.
+
+## AGENDA
+
+Toda conta deve criar evento relacionado na data de vencimento.
+
+Atualizações e exclusões devem manter a integridade do vínculo.
+
+## ENTREGA
+
+Testar contas, filtros, pagamentos, comprovantes, recorrências e integração.
+
+Atualizar documentação.

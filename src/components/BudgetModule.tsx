@@ -35,12 +35,13 @@ export function BudgetModule() {
 
   const loadSaved = useCallback(async () => {
     if (!user) return
-    const { data } = await neon
-      .from('budget_transactions')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('date', { ascending: false })
-    if (data) setSavedItems(data as BudgetTransaction[])
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'load_budget', userId: user.id }),
+    })
+    const data = await res.json()
+    if (res.ok && data.rows) setSavedItems(data.rows as BudgetTransaction[])
   }, [user])
 
   useEffect(() => {
@@ -118,18 +119,18 @@ export function BudgetModule() {
 
   async function handleSaveDrafts() {
     if (!user || draftItems.length === 0) return
-    const rows = draftItems.map((it) => ({
-      user_id: user.id,
-      date: it.date,
-      description: it.description,
-      amount: it.amount,
-      account_type: it.account_type,
-      category: it.category,
-      subcategory: it.subcategory,
-    }))
-    const { data, error } = await neon.from('budget_transactions').insert(rows).select()
-    if (!error && data) {
-      setSavedItems((prev) => [...(data as BudgetTransaction[]), ...prev])
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save_budget',
+        userId: user.id,
+        payload: { items: draftItems },
+      }),
+    })
+    const data = await res.json()
+    if (res.ok && data.rows) {
+      setSavedItems((prev) => [...(data.rows as BudgetTransaction[]), ...prev])
       setDraftItems([])
     }
   }

@@ -1,0 +1,76 @@
+# PROMPT 10 | MODO SIMPLIFICADO E ACESSIBILIDADE
+
+Criar uma interface simplificada individual por usuário.
+
+Não alterar a experiência dos outros familiares.
+
+## TELA INICIAL
+
+Apresentar quatro opções grandes:
+
+1. MINHA AGENDA.
+2. MINHAS CONTAS.
+3. MINHA SAÚDE.
+4. FALAR COM O HUB.
+
+## DESIGN
+
+- Fonte ampliada.
+- Alto contraste.
+- Botões grandes.
+- Poucas opções por tela.
+- Ícones acompanhados de texto.
+- Navegação simples.
+- Espaçamento generoso.
+- Linguagem objetiva.
+
+## INTERAÇÃO
+
+Adicionar:
+- Leitura de textos por voz.
+- Confirmações antes de excluir.
+- Confirmações para alterações importantes.
+- Feedback visual.
+- Botão voltar acessível.
+- Microfone quando disponível.
+
+## AGENDA
+
+Mostrar compromissos em lista simples.
+
+Destacar hoje, amanhã e próximos compromissos.
+
+## FINANCEIRO
+
+Mostrar:
+- Nome da conta.
+- Valor.
+- Vencimento.
+- Onde pagar.
+- Instruções.
+- Status.
+
+## SAÚDE
+
+Mostrar:
+- Próximo medicamento.
+- Próxima consulta.
+- Receitas.
+- Exames.
+
+## CONFIGURAÇÕES
+
+Permitir escolher:
+- Tamanho da fonte.
+- Alto contraste.
+- Leitura por voz.
+- Modo simplificado.
+- Notificações.
+
+## ENTREGA
+
+Testar em celulares pequenos e grandes.
+
+Garantir facilidade de utilização e consistência com os dados reais.
+
+Atualizar documentação.

@@ -1,0 +1,75 @@
+# PROMPT 9 | CENTRAL DE DOCUMENTOS E COFRE FAMILIAR
+
+Criar uma central de documentos integrada ao Hub.
+
+Cada usuário terá seu espaço privado.
+
+## CATEGORIAS
+
+- Pessoais.
+- Médicos.
+- Financeiros.
+- Imóveis.
+- Contratos.
+- Seguros.
+- Outros.
+
+## FUNCIONALIDADES
+
+Permitir:
+- Fotografar.
+- Upload de PDF.
+- Upload de imagem.
+- Upload de arquivos.
+- Adicionar links.
+- Visualizar.
+- Baixar.
+- Pesquisar.
+- Filtrar.
+- Criar pastas.
+
+## IA
+
+Utilizar Gemini para identificar:
+- Tipo do documento.
+- Nome.
+- Data de emissão.
+- Validade.
+- Número de referência.
+- Instituição emissora.
+
+Apresentar dados extraídos para conferência.
+
+## ALERTAS
+
+Criar lembretes de:
+- Documentos vencendo.
+- Contratos terminando.
+- Seguros a renovar.
+- Receitas com validade registrada.
+
+## COFRE
+
+Guardar:
+- Plano de saúde.
+- Telefones médicos.
+- Contatos de emergência.
+- Seguros.
+- Informações de imóveis.
+- Informações importantes para emergências.
+
+Proteger informações sensíveis.
+
+Nunca armazenar senhas em texto aberto.
+
+## COMPARTILHAMENTO
+
+Permitir compartilhar documentos específicos com familiares.
+
+Não compartilhar pastas inteiras automaticamente.
+
+## ENTREGA
+
+Testar upload, download, busca, permissões e segurança.
+
+Atualizar documentação.

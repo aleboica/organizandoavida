@@ -1,0 +1,77 @@
+# PROMPT 7 | ORÇAMENTO, FATURAS E GESTÃO DE IMÓVEIS
+
+Expandir o Financeiro existente.
+
+## ORÇAMENTO
+
+Criar:
+- Orçamento mensal.
+- Gastos realizados.
+- Gastos previstos.
+- Saldo disponível.
+- Limite diário.
+- Categorias.
+- Subcategorias.
+
+O limite diário deve considerar o saldo disponível e os dias restantes do período.
+
+## IMPORTAÇÃO DE FATURAS
+
+Aceitar:
+- PDF.
+- CSV.
+- Excel.
+- Imagens.
+- Prints.
+
+Extrair:
+- Data.
+- Descrição.
+- Valor.
+- Categoria.
+- Subcategoria.
+
+Permitir edição antes de confirmar.
+
+## CONCILIAÇÃO
+
+Comparar lançamentos importados com contas cadastradas.
+
+Identificar duplicidades prováveis.
+
+Permitir confirmar, ignorar, editar ou conciliar.
+
+## GESTÃO DE IMÓVEIS
+
+Criar módulo com:
+- Imóveis.
+- Endereços.
+- Inquilinos.
+- Contratos.
+- Valor do aluguel.
+- Vencimento.
+- Reajustes.
+- Condomínio.
+- IPTU.
+- Despesas.
+- Histórico de pagamentos.
+
+## RECEBIMENTOS
+
+Gerar previsões mensais.
+
+Registrar:
+- Recebido.
+- Pendente.
+- Atrasado.
+- Comprovante.
+
+Integrar entradas e despesas ao Financeiro.
+
+Permitir anexar contratos e documentos.
+
+## ENTREGA
+
+Testar cálculos, importação, conciliação, imóveis e integração.
+
+Atualizar HUB_PROJECT_STATUS.md.

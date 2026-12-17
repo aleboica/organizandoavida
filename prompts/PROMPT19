@@ -1,0 +1,69 @@
+# PROMPT 11 | ASSISTENTE IA DO HUB FAMILIAR
+
+Criar assistente conversacional integrado ao Google Gemini.
+
+O assistente deve utilizar os dados reais do Hub.
+
+## INTERFACE
+
+Criar uma área chamada Assistente IA.
+
+Permitir perguntas por texto e voz.
+
+## PERGUNTAS
+
+- O que tenho para fazer hoje?
+- Quais contas vencem esta semana?
+- Quais medicamentos estão acabando?
+- Quais consultas minha mãe tem este mês?
+- O que está pendente para minha mãe?
+- Quanto gastamos com farmácia?
+- Quais documentos estão vencendo?
+- Quais contas ainda não foram pagas?
+
+## CONTEXTO
+
+O assistente deve:
+- Identificar usuário autenticado.
+- Consultar apenas dados autorizados.
+- Respeitar isolamento familiar.
+- Identificar o perfil consultado.
+- Apresentar datas e valores reais.
+- Informar quando não encontrar informações.
+
+## AUTOMAÇÕES INTELIGENTES
+
+Identificar:
+- Contas recorrentes não cadastradas.
+- Medicamentos próximos do fim.
+- Consultas próximas.
+- Documentos vencendo.
+- Tarefas atrasadas.
+- Eventos aguardando aprovação.
+
+## AÇÕES
+
+Permitir solicitar:
+- Criar evento.
+- Criar tarefa.
+- Cadastrar conta.
+- Registrar observação.
+- Criar lembrete.
+
+Sempre mostrar prévia e pedir confirmação antes de executar.
+
+## SEGURANÇA
+
+Nunca ultrapassar permissões.
+
+Nunca compartilhar dados de outro familiar sem autorização.
+
+Não expor chaves do Gemini.
+
+Não tomar decisões médicas ou financeiras automaticamente.
+
+## ENTREGA
+
+Testar perguntas, permissões, respostas e execução de ações.
+
+Atualizar documentação.

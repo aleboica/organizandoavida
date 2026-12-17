@@ -92,6 +92,12 @@ export interface FinancialEntry {
   status: FinancialStatus
   barcode: string | null
   recurrence_monthly: boolean
+  payment_method?: string | null
+  paid_at?: string | null
+  receipt_url?: string | null
+  portal_url?: string | null
+  portal_login?: string | null
+  portal_password?: string | null
   source_email_raw: string | null
   created_at: string
 }

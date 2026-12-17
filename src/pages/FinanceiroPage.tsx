@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Camera, CheckCircle2, FileText, Plus, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, Copy, FileText, Plus, Printer, Trash2 } from 'lucide-react'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
@@ -12,8 +12,11 @@ export function FinanceiroPage() {
   const [entries, setEntries] = useState<FinancialEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [typeFilter, setTypeFilter] = useState<'all' | FinancialType>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'settled'>('all')
+  const [quickFilter, setQuickFilter] = useState<'all' | 'due5' | 'pending' | 'overdue' | 'settled'>('all')
   const [showModal, setShowModal] = useState(false)
+  const [settleTarget, setSettleTarget] = useState<FinancialEntry | null>(null)
+  const [settleDate, setSettleDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [settleReceipt, setSettleReceipt] = useState('')
 
   // Form
   const [type, setType] = useState<FinancialType>('payable')
@@ -23,6 +26,10 @@ export function FinanceiroPage() {
   const [dueDate, setDueDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [memberId, setMemberId] = useState('')
   const [barcode, setBarcode] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('Boleto')
+  const [portalUrl, setPortalUrl] = useState('')
+  const [portalLogin, setPortalLogin] = useState('')
+  const [portalPassword, setPortalPassword] = useState('')
   const [recurrenceMonthly, setRecurrenceMonthly] = useState(false)
   const [scanningBoleto, setScanningBoleto] = useState(false)
   const [scanError, setScanError] = useState('')
@@ -46,16 +53,26 @@ export function FinanceiroPage() {
   }, [loadEntries])
 
   const filteredEntries = useMemo(() => {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const in5Days = new Date(today)
+    in5Days.setDate(today.getDate() + 5)
+
     return entries.filter((entry) => {
       if (selectedMemberId !== 'all' && entry.family_member_id !== selectedMemberId) {
         return false
       }
       if (typeFilter !== 'all' && entry.type !== typeFilter) return false
-      if (statusFilter === 'pending' && entry.status !== 'pending') return false
-      if (statusFilter === 'settled' && entry.status === 'pending') return false
+      const due = new Date(entry.due_date + 'T12:00:00')
+      if (quickFilter === 'pending' && entry.status !== 'pending') return false
+      if (quickFilter === 'settled' && entry.status === 'pending') return false
+      if (quickFilter === 'overdue' && !(entry.status === 'pending' && due < today)) return false
+      if (quickFilter === 'due5' && !(entry.status === 'pending' && due >= today && due <= in5Days)) {
+        return false
+      }
       return true
     })
-  }, [entries, selectedMemberId, typeFilter, statusFilter])
+  }, [entries, selectedMemberId, typeFilter, quickFilter])
 
   const summary = useMemo(() => {
     let toPay = 0
@@ -89,6 +106,10 @@ export function FinanceiroPage() {
           due_date: dueDate,
           status: 'pending',
           barcode: barcode.trim() || null,
+          payment_method: paymentMethod,
+          portal_url: portalUrl.trim() || null,
+          portal_login: portalLogin.trim() || null,
+          portal_password: portalPassword.trim() || null,
           recurrence_monthly: recurrenceMonthly,
           family_member_id: targetMemberId,
           folder_id: financeFolder?.id || null,
@@ -143,26 +164,89 @@ export function FinanceiroPage() {
     }
   }
 
-  async function handleToggleSettle(entry: FinancialEntry) {
-    const isSettled = entry.status !== 'pending'
-    const nextStatus = isSettled
-      ? 'pending'
-      : entry.type === 'receivable'
-      ? 'received'
-      : 'paid'
+  async function handleConfirmSettle(e: FormEvent) {
+    e.preventDefault()
+    if (!settleTarget) return
+    const entry = settleTarget
+    const nextStatus = entry.type === 'receivable' ? 'received' : 'paid'
 
-    setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, status: nextStatus } : e)))
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.id === entry.id
+          ? { ...e, status: nextStatus, paid_at: settleDate, receipt_url: settleReceipt || null }
+          : e
+      )
+    )
 
-    await neon.from('financial_entries').update({ status: nextStatus }).eq('id', entry.id)
+    await neon
+      .from('financial_entries')
+      .update({
+        status: nextStatus,
+        paid_at: settleDate,
+        receipt_url: settleReceipt || null,
+      })
+      .eq('id', entry.id)
 
-    // Sincroniza status na Agenda
     if (entry.agenda_item_id) {
       await neon
         .from('agenda_items')
-        .update({
-          is_completed: !isSettled,
-          completed_at: !isSettled ? new Date().toISOString() : null,
-        })
+        .update({ is_completed: true, completed_at: new Date().toISOString() })
+        .eq('id', entry.agenda_item_id)
+    }
+    setSettleTarget(null)
+    setSettleReceipt('')
+  }
+
+  async function handleRepeatNextMonth(entry: FinancialEntry) {
+    if (!user) return
+    const d = new Date(entry.due_date + 'T12:00:00')
+    d.setMonth(d.getMonth() + 1)
+    const nextDue = d.toISOString().slice(0, 10)
+
+    const { data: created, error } = await neon
+      .from('financial_entries')
+      .insert([
+        {
+          user_id: user.id,
+          type: entry.type,
+          title: entry.title,
+          beneficiary: entry.beneficiary,
+          amount: entry.amount,
+          due_date: nextDue,
+          status: 'pending',
+          barcode: entry.barcode,
+          payment_method: entry.payment_method || 'Boleto',
+          portal_url: entry.portal_url || null,
+          portal_login: entry.portal_login || null,
+          portal_password: entry.portal_password || null,
+          recurrence_monthly: entry.recurrence_monthly,
+          family_member_id: entry.family_member_id,
+          folder_id: entry.folder_id,
+        },
+      ])
+      .select()
+      .single()
+
+    if (!error && created) {
+      setEntries((prev) =>
+        [...prev, created as FinancialEntry].sort((a, b) => a.due_date.localeCompare(b.due_date))
+      )
+    }
+  }
+
+  async function handleToggleSettle(entry: FinancialEntry) {
+    if (entry.status === 'pending') {
+      setSettleTarget(entry)
+      setSettleDate(new Date().toISOString().slice(0, 10))
+      setSettleReceipt(entry.receipt_url || '')
+      return
+    }
+    setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, status: 'pending' } : e)))
+    await neon.from('financial_entries').update({ status: 'pending' }).eq('id', entry.id)
+    if (entry.agenda_item_id) {
+      await neon
+        .from('agenda_items')
+        .update({ is_completed: false, completed_at: null })
         .eq('id', entry.agenda_item_id)
     }
   }
@@ -226,7 +310,15 @@ export function FinanceiroPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+          >
+            <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Imprimir / Resumo do mês</span>
+          </button>
           <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer">
             <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>{scanningBoleto ? 'Lendo dados da imagem...' : 'Escanear Foto / Print'}</span>
@@ -294,25 +386,38 @@ export function FinanceiroPage() {
         </div>
       </div>
 
-      {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Filtros Rápidos */}
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        {(
+          [
+            ['due5', 'Vence em 5 dias'],
+            ['pending', 'Pendentes'],
+            ['overdue', 'Vencidos'],
+            ['settled', 'Pagos / Recebidos'],
+            ['all', 'Todos'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setQuickFilter(key)}
+            className={`h-8 rounded-full px-3 text-xs font-medium transition-colors cursor-pointer ${
+              quickFilter === key
+                ? 'bg-[#1E3A2F] text-white'
+                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | FinancialType)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          className="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs"
         >
           <option value="all">Todos os tipos</option>
           <option value="payable">A Pagar</option>
           <option value="receivable">A Receber</option>
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as 'all' | 'pending' | 'settled')}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-        >
-          <option value="all">Todos os status</option>
-          <option value="pending">Pendentes</option>
-          <option value="settled">Pagos / Recebidos</option>
         </select>
       </div>
 
@@ -368,14 +473,23 @@ export function FinanceiroPage() {
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
                     Vencimento: {new Date(entry.due_date + 'T12:00:00').toLocaleDateString('pt-BR')}
+                    {entry.payment_method ? ` • ${entry.payment_method}` : ''}
                     {entry.beneficiary ? ` • ${entry.beneficiary}` : ''}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="text-base font-bold text-slate-900">
+                <div className="flex items-center gap-2">
+                  <span className="text-base font-bold tabular-nums text-slate-900">
                     {fmt(Number(entry.amount))}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRepeatNextMonth(entry)}
+                    className="print:hidden rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800 cursor-pointer"
+                    title="Repetir próximo mês"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleToggleSettle(entry)}
@@ -469,6 +583,42 @@ export function FinanceiroPage() {
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="Boleto">Boleto</option>
+                  <option value="PIX">PIX</option>
+                  <option value="Débito automático">Débito automático</option>
+                  <option value="Transferência">Transferência</option>
+                  <option value="Dinheiro/Lotérica">Dinheiro/Lotérica</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="Portal / Link (opcional)"
+                  value={portalUrl}
+                  onChange={(e) => setPortalUrl(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Login do portal (opcional)"
+                  value={portalLogin}
+                  onChange={(e) => setPortalLogin(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Senha do portal (opcional)"
+                  value={portalPassword}
+                  onChange={(e) => setPortalPassword(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
               <input
                 type="text"
                 placeholder="Linha digitável / código de barras (opcional)"
@@ -498,6 +648,55 @@ export function FinanceiroPage() {
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                 >
                   Salvar Conta
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {settleTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 print:hidden">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900 mb-1">Confirmar Baixa</h3>
+            <p className="text-xs text-slate-500 mb-4">{settleTarget.title}</p>
+            <form onSubmit={handleConfirmSettle} className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Data de pagamento / recebimento
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={settleDate}
+                  onChange={(e) => setSettleDate(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Link do comprovante (opcional)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={settleReceipt}
+                  onChange={(e) => setSettleReceipt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSettleTarget(null)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#1E3A2F] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                >
+                  Confirmar
                 </button>
               </div>
             </form>

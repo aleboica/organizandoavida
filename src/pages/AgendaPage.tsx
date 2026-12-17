@@ -1,0 +1,1691 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  Bell,
+  CalendarPlus,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Pencil,
+  Repeat,
+  Trash2,
+  Users,
+} from 'lucide-react'
+import { neon } from '../lib/neon'
+import { useAuth } from '../contexts/AuthContext'
+import { useFamily } from '../contexts/FamilyContext'
+import type { AgendaItem } from '../types/database'
+
+type ViewMode = 'month' | 'week' | 'day'
+
+const FIXED_COLORS = [
+  '#8C3B3B', // Borgonha
+  '#B45309', // Terracota
+  '#4D7C0F', // Oliva
+  '#1E3A2F', // Verde Floresta
+  '#0F766E', // Petróleo
+  '#1E40AF', // Safira
+  '#4338CA', // Índigo
+  '#6B21A8', // Ameixa
+  '#9D174D', // Vinho
+  '#57534E', // Taupe
+]
+
+function getWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  const dayNum = date.getUTCDay() || 7
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum)
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1))
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7)
+}
+
+export function AgendaPage() {
+  const { user } = useAuth()
+  const { members, folders, connections, selectedMemberId, visibleFolderIds, updateFolder, addFolder } =
+    useFamily()
+
+  const [items, setItems] = useState<AgendaItem[]>([])
+  const [participantsMap, setParticipantsMap] = useState<Record<string, string[]>>({})
+  const [loading, setLoading] = useState(true)
+  const [viewMode, setViewMode] = useState<ViewMode>('month')
+  const [referenceDate, setReferenceDate] = useState(() => new Date())
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all')
+  const [selectedDayForModal, setSelectedDayForModal] = useState<Date | null>(null)
+  const [showModal, setShowModal] = useState(false)
+  const [editingItemId, setEditingItemId] = useState<string | null>(null)
+  const [editingSharedFrom, setEditingSharedFrom] = useState<string | null>(null)
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
+  const [showGoogleModal, setShowGoogleModal] = useState(false)
+  const [icsUrl, setIcsUrl] = useState(() => localStorage.getItem('hub_google_ics_url') || '')
+  const [syncingGoogle, setSyncingGoogle] = useState(false)
+  const [googleSyncMsg, setGoogleSyncMsg] = useState('')
+
+  // Form state
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [startAt, setStartAt] = useState(() => {
+    const d = new Date()
+    d.setMinutes(0, 0, 0)
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  })
+  const [endAt, setEndAt] = useState(() => {
+    const d = new Date()
+    d.setHours(d.getHours() + 1, 0, 0, 0)
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  })
+  const [draggedItemId, setDraggedItemId] = useState<string | null>(null)
+  const [allDay, setAllDay] = useState(false)
+  const [folderId, setFolderId] = useState('')
+  const [newGroupName, setNewGroupName] = useState('')
+  const [newGroupColor, setNewGroupColor] = useState('#EF4444')
+  const [showNewGroup, setShowNewGroup] = useState(false)
+  const [sharedMemberIds, setSharedMemberIds] = useState<string[]>([])
+  const [recurrenceRule, setRecurrenceRule] = useState('none')
+  const [recurrenceInterval, setRecurrenceInterval] = useState('1')
+  const [alarmEnabled, setAlarmEnabled] = useState(false)
+  const [alarmTime, setAlarmTime] = useState('09:00')
+  const [activeAlarmTitle, setActiveAlarmTitle] = useState<string | null>(null)
+  const [firedAlarmIds, setFiredAlarmIds] = useState<Record<string, boolean>>({})
+  const weekScrollRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (viewMode === 'week' && weekScrollRef.current) {
+      weekScrollRef.current.scrollTop = 7 * 48 // Rola automaticamente para 07:00
+    }
+  }, [viewMode])
+
+  const loadItems = useCallback(async () => {
+    if (!user) return
+    setLoading(true)
+    const [{ data, error }, { data: partData }] = await Promise.all([
+      neon.from('agenda_items').select('*').eq('user_id', user.id).order('start_at', { ascending: true }),
+      neon.from('agenda_item_participants').select('agenda_item_id, family_member_id').eq('user_id', user.id),
+    ])
+    const localRaw = localStorage.getItem('hub_local_agenda_items')
+    const localItems: AgendaItem[] = localRaw ? JSON.parse(localRaw) : []
+    if (!error && data && (data as AgendaItem[]).length > 0) {
+      setItems(data as AgendaItem[])
+    } else if (localItems.length > 0) {
+      setItems(localItems)
+    }
+    if (partData) {
+      const map: Record<string, string[]> = {}
+      for (const p of partData as { agenda_item_id: string; family_member_id: string }[]) {
+        if (!map[p.agenda_item_id]) map[p.agenda_item_id] = []
+        map[p.agenda_item_id].push(p.family_member_id)
+      }
+      setParticipantsMap(map)
+    }
+    setLoading(false)
+  }, [user])
+
+  useEffect(() => {
+    loadItems()
+  }, [loadItems])
+
+  function playAlarmSoundAndSpeak(eventTitle: string) {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      if (AudioCtx) {
+        const ctx = new AudioCtx()
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(880, ctx.currentTime)
+        gain.gain.setValueAtTime(0.15, ctx.currentTime)
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start()
+        osc.stop(ctx.currentTime + 0.6)
+      }
+    } catch {
+      // Ignora bloqueio de áudio automático
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+      const utterance = new SpeechSynthesisUtterance(`Alarme: ${eventTitle}`)
+      utterance.lang = 'pt-BR'
+      utterance.rate = 0.95
+      window.speechSynthesis.speak(utterance)
+    }
+  }
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = new Date()
+      for (const item of items) {
+        if (item.is_completed || item.alarm_minutes_before === null || firedAlarmIds[item.id]) {
+          continue
+        }
+        const eventTime = new Date(item.start_at).getTime()
+        const triggerTime = eventTime - item.alarm_minutes_before * 60000
+        const diff = now.getTime() - triggerTime
+        if (diff >= 0 && diff < 60000) {
+          setFiredAlarmIds((prev) => ({ ...prev, [item.id]: true }))
+          setActiveAlarmTitle(item.title)
+          playAlarmSoundAndSpeak(item.title)
+          break
+        }
+      }
+    }, 15000)
+    return () => clearInterval(interval)
+  }, [items, firedAlarmIds])
+
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      if (selectedMemberId !== 'all') {
+        const shared = participantsMap[item.id] || []
+        if (item.family_member_id !== selectedMemberId && !shared.includes(selectedMemberId)) {
+          return false
+        }
+      }
+      if (selectedCategoryId !== 'all' && item.folder_id !== selectedCategoryId) {
+        return false
+      }
+      if (item.folder_id && visibleFolderIds.length > 0 && !visibleFolderIds.includes(item.folder_id)) {
+        return false
+      }
+      return true
+    })
+  }, [items, participantsMap, selectedMemberId, selectedCategoryId, visibleFolderIds])
+
+  const monthWeeks = useMemo(() => {
+    const year = referenceDate.getFullYear()
+    const month = referenceDate.getMonth()
+    const firstDay = new Date(year, month, 1)
+    const startGrid = new Date(firstDay)
+    startGrid.setDate(firstDay.getDate() - firstDay.getDay())
+
+    const weeks: Date[][] = []
+    const cursor = new Date(startGrid)
+    for (let w = 0; w < 6; w++) {
+      const week: Date[] = []
+      for (let d = 0; d < 7; d++) {
+        week.push(new Date(cursor))
+        cursor.setDate(cursor.getDate() + 1)
+      }
+      weeks.push(week)
+    }
+
+    // Se estiver no mês atual, move a semana atual para o topo da grade
+    const nowDate = new Date()
+    if (year === nowDate.getFullYear() && month === nowDate.getMonth()) {
+      const currentWeekIdx = weeks.findIndex((week) =>
+        week.some(
+          (d) =>
+            d.getFullYear() === nowDate.getFullYear() &&
+            d.getMonth() === nowDate.getMonth() &&
+            d.getDate() === nowDate.getDate()
+        )
+      )
+      if (currentWeekIdx > 0) {
+        return [...weeks.slice(currentWeekIdx), ...weeks.slice(0, currentWeekIdx)]
+      }
+    }
+
+    return weeks
+  }, [referenceDate])
+
+  function toLocalInput(d: Date) {
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  }
+
+  function handleStartAtChange(val: string) {
+    setStartAt(val)
+    if (val) {
+      const d = new Date(val)
+      if (!isNaN(d.getTime())) {
+        d.setHours(d.getHours() + 1)
+        setEndAt(toLocalInput(d))
+      }
+    }
+  }
+
+  function openQuickCreateForDate(date: Date) {
+    setEditingItemId(null)
+    setEditingSharedFrom(null)
+    setTitle('')
+    setDescription('')
+    setAllDay(false)
+    setAlarmEnabled(false)
+    const d = new Date(date)
+    if (d.getHours() === 0 && d.getMinutes() === 0) d.setHours(9, 0, 0, 0)
+    const end = new Date(d.getTime() + 3600000)
+    setStartAt(toLocalInput(d))
+    setEndAt(toLocalInput(end))
+    setShowModal(true)
+  }
+
+  function openEditModal(item: AgendaItem) {
+    setEditingItemId(item.id)
+    setEditingSharedFrom(item.shared_from_label || null)
+    setTitle(item.title)
+    setDescription(item.description || '')
+    const d = new Date(item.start_at)
+    const end = item.end_at ? new Date(item.end_at) : new Date(d.getTime() + 3600000)
+    setStartAt(toLocalInput(d))
+    setEndAt(toLocalInput(end))
+    setAllDay(item.all_day)
+    setFolderId(item.folder_id || '')
+    setRecurrenceRule(item.recurrence_rule || 'none')
+    setRecurrenceInterval(String(item.recurrence_interval || 1))
+    setAlarmEnabled(item.alarm_minutes_before !== null)
+    setShowModal(true)
+  }
+
+  async function handleDropOnSlot(targetDate: Date, targetHour?: number) {
+    if (!draggedItemId) return
+    const item = items.find((i) => i.id === draggedItemId)
+    setDraggedItemId(null)
+    if (!item) return
+
+    const oldStart = new Date(item.start_at)
+    const oldEnd = item.end_at ? new Date(item.end_at) : new Date(oldStart.getTime() + 3600000)
+    const durationMs = Math.max(1800000, oldEnd.getTime() - oldStart.getTime())
+
+    const newStart = new Date(targetDate)
+    if (targetHour !== undefined) {
+      newStart.setHours(targetHour, 0, 0, 0)
+    } else {
+      newStart.setHours(oldStart.getHours(), oldStart.getMinutes(), 0, 0)
+    }
+    const newEnd = new Date(newStart.getTime() + durationMs)
+
+    const updatedFields = {
+      start_at: newStart.toISOString(),
+      end_at: newEnd.toISOString(),
+    }
+
+    if (!item.id.startsWith('local-')) {
+      await neon.from('agenda_items').update(updatedFields).eq('id', item.id)
+    }
+    setItems((prev) => {
+      const next = prev
+        .map((i) => (i.id === item.id ? { ...i, ...updatedFields } : i))
+        .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+      localStorage.setItem('hub_local_agenda_items', JSON.stringify(next))
+      return next
+    })
+  }
+
+  function navigatePeriod(dir: -1 | 1) {
+    const next = new Date(referenceDate)
+    if (viewMode === 'month') next.setMonth(next.getMonth() + dir)
+    else if (viewMode === 'week') next.setDate(next.getDate() + dir * 7)
+    else next.setDate(next.getDate() + dir)
+    setReferenceDate(next)
+  }
+
+  async function handleToggleComplete(item: AgendaItem) {
+    const nextCompleted = !item.is_completed
+    const completedAt = nextCompleted ? new Date().toISOString() : null
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === item.id ? { ...i, is_completed: nextCompleted, completed_at: completedAt } : i
+      )
+    )
+    await neon
+      .from('agenda_items')
+      .update({ is_completed: nextCompleted, completed_at: completedAt })
+      .eq('id', item.id)
+
+    if (item.source_type === 'financial' && item.source_id) {
+      const { data: fin } = await neon
+        .from('financial_entries')
+        .select('type')
+        .eq('id', item.source_id)
+        .single()
+      if (fin) {
+        const nextStatus = nextCompleted
+          ? fin.type === 'receivable'
+            ? 'received'
+            : 'paid'
+          : 'pending'
+        await neon.from('financial_entries').update({ status: nextStatus }).eq('id', item.source_id)
+      }
+    }
+    if (item.source_type === 'health_appointment' && item.source_id) {
+      await neon
+        .from('health_appointments')
+        .update({ status: nextCompleted ? 'completed' : 'scheduled' })
+        .eq('id', item.source_id)
+    }
+  }
+
+  async function handleCreateItem(e: FormEvent) {
+    e.preventDefault()
+    if (!user || !title.trim()) return
+
+    let computedAlarmMinutes: number | null = null
+    if (alarmEnabled && alarmTime) {
+      const eventDate = new Date(startAt)
+      const [hh, mm] = alarmTime.split(':').map(Number)
+      const alarmDate = new Date(eventDate)
+      alarmDate.setHours(hh || 0, mm || 0, 0, 0)
+      computedAlarmMinutes = Math.max(
+        0,
+        Math.round((eventDate.getTime() - alarmDate.getTime()) / 60000)
+      )
+    }
+
+    const payload = {
+      user_id: user.id,
+      title: title.trim(),
+      description: description.trim() || null,
+      start_at: new Date(startAt).toISOString(),
+      end_at: endAt ? new Date(endAt).toISOString() : new Date(new Date(startAt).getTime() + 3600000).toISOString(),
+      all_day: allDay,
+      folder_id: folderId || folders[0]?.id || null,
+      family_member_id: selectedMemberId !== 'all' ? selectedMemberId : null,
+      recurrence_rule: recurrenceRule,
+      recurrence_interval: recurrenceRule === 'interval_hours' ? Number(recurrenceInterval) || 1 : null,
+      alarm_minutes_before: computedAlarmMinutes,
+      source_type: 'manual',
+    }
+
+    if (editingItemId) {
+      const updatedFields = {
+        title: payload.title,
+        description: payload.description,
+        start_at: payload.start_at,
+        end_at: payload.end_at,
+        all_day: payload.all_day,
+        folder_id: payload.folder_id,
+        recurrence_rule: payload.recurrence_rule,
+        recurrence_interval: payload.recurrence_interval,
+        alarm_minutes_before: payload.alarm_minutes_before,
+      }
+      if (!editingItemId.startsWith('local-')) {
+        await neon.from('agenda_items').update(updatedFields).eq('id', editingItemId)
+        // Sincroniza alterações com cópias enviadas para familiares
+        await neon
+          .from('agenda_items')
+          .update({
+            title: payload.title,
+            description: payload.description,
+            start_at: payload.start_at,
+            end_at: payload.end_at,
+            all_day: payload.all_day,
+          })
+          .eq('origin_event_id', editingItemId)
+      }
+      setItems((prev) => {
+        const next = prev
+          .map((i) => (i.id === editingItemId ? { ...i, ...updatedFields } : i))
+          .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+        localStorage.setItem('hub_local_agenda_items', JSON.stringify(next))
+        return next
+      })
+      setEditingItemId(null)
+      setTitle('')
+      setDescription('')
+      setShowModal(false)
+      return
+    }
+
+    const { data, error } = await neon.from('agenda_items').insert([payload]).select().single()
+    if (!error && data) {
+      const created = data as AgendaItem
+      const chosenFolder = folders.find((f) => f.id === created.folder_id)
+      const folderName = chosenFolder?.name.toLowerCase() || ''
+
+      if (folderName === 'financeiro') {
+        const { data: fin } = await neon
+          .from('financial_entries')
+          .insert([
+            {
+              user_id: user.id,
+              folder_id: created.folder_id,
+              agenda_item_id: created.id,
+              type: 'payable',
+              title: created.title,
+              amount: 0,
+              due_date: created.start_at.slice(0, 10),
+              status: 'pending',
+            },
+          ])
+          .select()
+          .single()
+        if (fin) {
+          await neon
+            .from('agenda_items')
+            .update({ source_type: 'financial', source_id: fin.id })
+            .eq('id', created.id)
+        }
+      } else if (folderName === 'saúde' || folderName === 'saude') {
+        const targetMember = selectedMemberId !== 'all' ? selectedMemberId : members[0]?.id
+        if (targetMember) {
+          const { data: appt } = await neon
+            .from('health_appointments')
+            .insert([
+              {
+                user_id: user.id,
+                family_member_id: targetMember,
+                folder_id: created.folder_id,
+                agenda_item_id: created.id,
+                doctor_name: created.title,
+                appointment_at: created.start_at,
+                preparation_notes: created.description,
+                status: 'scheduled',
+              },
+            ])
+            .select()
+            .single()
+          if (appt) {
+            await neon
+              .from('agenda_items')
+              .update({ source_type: 'health_appointment', source_id: appt.id })
+              .eq('id', created.id)
+          }
+        }
+      }
+
+      if (sharedMemberIds.length > 0) {
+        const senderLabel = user.name || user.email
+        const copies = sharedMemberIds
+          .map((connId) => connections.find((c) => c.id === connId))
+          .filter((c): c is NonNullable<typeof c> => Boolean(c && c.connected_user_id))
+          .map((c) => ({
+            user_id: c.connected_user_id!,
+            folder_id: null,
+            title: created.title,
+            description: created.description,
+            start_at: created.start_at,
+            end_at: created.end_at,
+            all_day: created.all_day,
+            recurrence_rule: created.recurrence_rule,
+            alarm_minutes_before: created.alarm_minutes_before,
+            source_type: 'manual',
+            shared_from_user_id: user.id,
+            shared_from_label: senderLabel,
+            origin_event_id: created.id,
+          }))
+        if (copies.length > 0) {
+          await neon.from('agenda_items').insert(copies)
+        }
+      }
+      setItems((prev) =>
+        [...prev, created].sort(
+          (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+        )
+      )
+      setTitle('')
+      setDescription('')
+      setSharedMemberIds([])
+      setShowModal(false)
+    }
+  }
+
+  async function handleDeleteItem(id: string) {
+    setItems((prev) => prev.filter((i) => i.id !== id))
+    await neon.from('agenda_items').delete().eq('id', id)
+  }
+
+  async function handleSyncGoogleCalendar(e: FormEvent) {
+    e.preventDefault()
+    if (!user || !icsUrl.trim()) return
+    setSyncingGoogle(true)
+    setGoogleSyncMsg('')
+    try {
+      localStorage.setItem('hub_google_ics_url', icsUrl.trim())
+      const res = await fetch('/api/importar-google-agenda', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ icsUrl: icsUrl.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Erro ao importar.')
+
+      const existingIds = new Set(items.map((i) => i.google_event_id).filter(Boolean))
+      const toInsert = (data.events || [])
+        .filter((ev: { uid: string }) => !existingIds.has(ev.uid))
+        .map((ev: { uid: string; title: string; description: string | null; start_at: string; end_at: string | null; all_day: boolean }) => ({
+          user_id: user.id,
+          folder_id: folders[0]?.id || null,
+          title: ev.title,
+          description: ev.description,
+          start_at: ev.start_at,
+          end_at: ev.end_at,
+          all_day: ev.all_day,
+          google_event_id: ev.uid,
+          source_type: 'manual',
+        }))
+
+      if (toInsert.length > 0) {
+        const { error: insertError } = await neon.from('agenda_items').insert(toInsert)
+        if (insertError) {
+          // Modo aberto (1 pessoa sem login): salva localmente para exibir imediatamente
+          const localToSave: AgendaItem[] = toInsert.map((ev: any, idx: number) => ({
+            ...ev,
+            id: `local-${Date.now()}-${idx}`,
+            is_completed: false,
+            completed_at: null,
+            recurrence_rule: 'none',
+            recurrence_interval: null,
+            recurrence_days: null,
+            alarm_minutes_before: null,
+            family_member_id: null,
+            source_id: null,
+            created_at: new Date().toISOString(),
+          }))
+          const merged = [...items, ...localToSave].sort(
+            (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+          )
+          localStorage.setItem('hub_local_agenda_items', JSON.stringify(merged))
+          setItems(merged)
+        } else {
+          await loadItems()
+        }
+      }
+      setGoogleSyncMsg(`${toInsert.length} novo(s) evento(s) importado(s) do Google Agenda!`)
+    } catch (err) {
+      setGoogleSyncMsg(err instanceof Error ? err.message : 'Falha ao sincronizar.')
+    } finally {
+      setSyncingGoogle(false)
+    }
+  }
+
+  function buildGoogleCalendarUrl(item: AgendaItem) {
+    const start = new Date(item.start_at).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'
+    const end = new Date(new Date(item.start_at).getTime() + 3600000)
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .split('.')[0] + 'Z'
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: item.title,
+      dates: `${start}/${end}`,
+      details: item.description || 'Evento do Hub Familiar',
+    })
+    return `https://calendar.google.com/calendar/render?${params.toString()}`
+  }
+
+  const now = new Date()
+  const todayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const rawMonthLabel = referenceDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  const monthLabel = rawMonthLabel.charAt(0).toUpperCase() + rawMonthLabel.slice(1)
+
+  const listItems = useMemo(() => {
+    const ref = new Date(referenceDate)
+    ref.setHours(0, 0, 0, 0)
+    return filteredItems.filter((item) => {
+      const d = new Date(item.start_at)
+      if (viewMode === 'day') {
+        return (
+          d.getFullYear() === ref.getFullYear() &&
+          d.getMonth() === ref.getMonth() &&
+          d.getDate() === ref.getDate()
+        )
+      }
+      const startOfWeek = new Date(ref)
+      startOfWeek.setDate(ref.getDate() - ref.getDay())
+      const endOfWeek = new Date(startOfWeek)
+      endOfWeek.setDate(startOfWeek.getDate() + 7)
+      return d >= startOfWeek && d < endOfWeek
+    })
+  }, [filteredItems, referenceDate, viewMode])
+
+  return (
+    <div className="space-y-4">
+      {/* Banner de Alarme Ativo */}
+      {activeAlarmTitle && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 shadow-xs">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Bell className="h-5 w-5 text-amber-600 animate-bounce" />
+            <span>Alarme: {activeAlarmTitle}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveAlarmTitle(null)}
+            className="rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white cursor-pointer"
+          >
+            Dispensar
+          </button>
+        </div>
+      )}
+
+      {/* Barra Superior estilo Google Agenda */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setReferenceDate(new Date())}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            Hoje
+          </button>
+          <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white">
+            <button
+              type="button"
+              onClick={() => navigatePeriod(-1)}
+              className="px-2 h-full text-slate-600 hover:bg-slate-50 cursor-pointer rounded-l-lg"
+              aria-label="Período anterior"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigatePeriod(1)}
+              className="px-2 h-full text-slate-600 hover:bg-slate-50 cursor-pointer rounded-r-lg"
+              aria-label="Próximo período"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">{monthLabel}</h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white p-0.5">
+            {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                className={`h-8 rounded px-3 text-xs font-medium transition-colors duration-150 cursor-pointer ${
+                  viewMode === mode
+                    ? 'bg-[#1E3A2F] text-white'
+                    : 'text-stone-600 hover:text-[#1C1917]'
+                }`}
+              >
+                {mode === 'month' ? 'Mês' : mode === 'week' ? 'Semana' : 'Dia'}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setGoogleSyncMsg('')
+              setShowGoogleModal(true)
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors duration-150 cursor-pointer"
+          >
+            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Sincronizar Google Agenda</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openQuickCreateForDate(referenceDate)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] transition-colors duration-150 cursor-pointer"
+          >
+            <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Criar</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
+        {/* Lista de Categorias com cores + botão de criação */}
+        <aside className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+              Categorias
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowNewGroup((v) => !v)}
+              className="rounded px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+            >
+              + Criar
+            </button>
+          </div>
+
+          {showNewGroup && (
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <input
+                type="text"
+                placeholder="Nome (ex: Médico, Urgente)"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {FIXED_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setNewGroupColor(c)}
+                    className={`h-6 w-6 rounded-full border-2 cursor-pointer ${
+                      newGroupColor === c ? 'border-slate-900 scale-110' : 'border-transparent'
+                    }`}
+                    style={{ backgroundColor: c }}
+                    aria-label={`Cor ${c}`}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!newGroupName.trim()) return
+                  if (editingFolderId) {
+                    await updateFolder(editingFolderId, newGroupName.trim(), newGroupColor)
+                    setEditingFolderId(null)
+                  } else {
+                    await addFolder(newGroupName.trim(), newGroupColor)
+                  }
+                  setNewGroupName('')
+                  setShowNewGroup(false)
+                }}
+                className="w-full rounded bg-emerald-600 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+              >
+                {editingFolderId ? 'Salvar Alterações' : 'Salvar Categoria'}
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-0.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCategoryId('all')}
+              className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm transition-colors duration-150 cursor-pointer ${
+                selectedCategoryId === 'all'
+                  ? 'bg-zinc-100 text-zinc-900 font-medium'
+                  : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+              }`}
+            >
+              <span>Todas as categorias</span>
+            </button>
+            {folders.map((folder) => {
+              const active = selectedCategoryId === folder.id
+              return (
+                <div
+                  key={folder.id}
+                  className={`group flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm transition-colors duration-150 ${
+                    active
+                      ? 'bg-zinc-100 text-zinc-900 font-medium'
+                      : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoryId(folder.id)}
+                    className="flex flex-1 items-center gap-2.5 truncate text-left cursor-pointer"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: folder.color }}
+                    />
+                    <span className="truncate">{folder.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingFolderId(folder.id)
+                      setNewGroupName(folder.name)
+                      setNewGroupColor(folder.color)
+                      setShowNewGroup(true)
+                    }}
+                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-1 text-zinc-400 hover:bg-white hover:text-zinc-700 transition cursor-pointer"
+                    title="Editar categoria"
+                  >
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </aside>
+
+        <div>
+          {loading ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+          Carregando agenda...
+        </div>
+      ) : viewMode === 'month' ? (
+        /* GRADE MENSAL ABERTA ESTILO GOOGLE AGENDA */
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="min-w-[700px]">
+            <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold text-slate-500">
+              <div className="py-2 border-r border-slate-200">Sem</div>
+              {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d) => (
+                <div key={d} className="py-2 border-r border-slate-200 last:border-r-0">
+                  {d}
+                </div>
+              ))}
+            </div>
+
+            {monthWeeks.map((week, wi) => (
+              <div
+                key={wi}
+                className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-b border-slate-200 last:border-b-0"
+              >
+                <div className="flex items-start justify-center pt-2 text-[11px] font-medium text-slate-400 border-r border-slate-200 bg-slate-50/50">
+                  {getWeekNumber(week[0])}
+                </div>
+                {week.map((day) => {
+                  const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
+                  const isToday = key === todayKey
+                  const isPastDay = day < startOfToday
+                  const isCurrentMonth = day.getMonth() === referenceDate.getMonth()
+                  const dayItems = filteredItems.filter((item) => {
+                    const d = new Date(item.start_at)
+                    const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                    const currentCellDay = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+                    // Se for dia inteiro e não concluído, adia automaticamente para hoje até ser concluído
+                    if (item.all_day && !item.is_completed && itemDay < startOfToday) {
+                      return currentCellDay.getTime() === startOfToday.getTime()
+                    }
+                    return (
+                      d.getFullYear() === day.getFullYear() &&
+                      d.getMonth() === day.getMonth() &&
+                      d.getDate() === day.getDate()
+                    )
+                  })
+
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => setSelectedDayForModal(day)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => handleDropOnSlot(day)}
+                      className={`min-h-[108px] border-r border-slate-200 last:border-r-0 p-1.5 cursor-pointer hover:bg-slate-50/80 transition ${
+                        isPastDay ? 'opacity-55 bg-slate-50/40' : 'bg-white'
+                      }`}
+                    >
+                      <div className="flex justify-center mb-1">
+                        <span
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                            isToday
+                              ? 'bg-blue-600 text-white'
+                              : isCurrentMonth
+                              ? 'text-slate-800'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {day.getDate()}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        {dayItems.slice(0, 4).map((item) => {
+                          const folder = folders.find((f) => f.id === item.folder_id)
+                          const color = folder?.color || '#10B981'
+                          const isOverdue = !item.is_completed && new Date(item.start_at) < now
+                          const isTask = item.source_type === 'financial' || item.source_type === 'health_medication'
+                          const sharedCount = (participantsMap[item.id] || []).length
+
+                          if (item.all_day) {
+                            return (
+                              <div
+                                key={item.id}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleToggleComplete(item)
+                                }}
+                                className={`truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${
+                                  item.is_completed || isOverdue ? 'opacity-50' : ''
+                                } ${item.is_completed ? 'line-through' : ''}`}
+                                style={{ backgroundColor: color }}
+                                title={item.title}
+                              >
+                                {item.title}
+                              </div>
+                            )
+                          }
+
+                          if (isTask) {
+                            return (
+                              <div
+                                key={item.id}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleToggleComplete(item)
+                                }}
+                                className={`flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${
+                                  item.is_completed || isOverdue ? 'opacity-50' : ''
+                                }`}
+                                style={{ backgroundColor: color }}
+                                title={item.title}
+                              >
+                                <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-white text-[9px] leading-none text-center">
+                                  {item.is_completed ? '✓' : ''}
+                                </span>
+                                <span className={`truncate ${item.is_completed ? 'line-through' : ''}`}>
+                                  {item.title}
+                                </span>
+                              </div>
+                            )
+                          }
+
+                          const timeStr = new Date(item.start_at).toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                          return (
+                            <div
+                              key={item.id}
+                              draggable
+                              onDragStart={(e) => {
+                                e.stopPropagation()
+                                setDraggedItemId(item.id)
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleToggleComplete(item)
+                              }}
+                              className={`flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white cursor-grab active:cursor-grabbing ${
+                                item.is_completed || isOverdue ? 'opacity-50' : ''
+                              }`}
+                              style={{ backgroundColor: color }}
+                              title={item.title}
+                            >
+                              <span className="font-bold">{timeStr}</span>
+                              <span className={`truncate ${item.is_completed ? 'line-through' : ''}`}>
+                                {item.title}
+                              </span>
+                              {item.shared_from_label && (
+                                <span className="shrink-0 rounded bg-white/25 px-1 text-[9px] font-semibold">
+                                  De: {item.shared_from_label}
+                                </span>
+                              )}
+                            </div>
+                          )
+                        })}
+                        {dayItems.length > 4 && (
+                          <div className="text-[10px] font-semibold text-slate-500 pl-1">
+                            +{dayItems.length - 4} mais
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : viewMode === 'week' ? (
+        /* GRADE SEMANAL ESTILO GOOGLE AGENDA */
+        (() => {
+          const startOfWeek = new Date(referenceDate)
+          const dayOfWeek = startOfWeek.getDay()
+          const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+          startOfWeek.setDate(startOfWeek.getDate() + diffToMonday)
+          startOfWeek.setHours(0, 0, 0, 0)
+
+          const weekDays = Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(startOfWeek)
+            d.setDate(startOfWeek.getDate() + i)
+            return d
+          })
+          const hours = Array.from({ length: 24 }, (_, i) => i) // 00:00 às 23:00
+          const nowHour = now.getHours() + now.getMinutes() / 60
+
+          return (
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+              <div className="min-w-[760px]">
+                {/* Cabeçalho dos dias */}
+                <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/70">
+                  <div className="py-3 text-center text-[11px] font-medium text-slate-400 border-r border-slate-200">
+                    Sem {getWeekNumber(weekDays[0])}
+                  </div>
+                  {weekDays.map((day) => {
+                    const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
+                    const isToday = key === todayKey
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => setSelectedDayForModal(day)}
+                        className="py-2 text-center border-r border-slate-200 last:border-r-0 cursor-pointer hover:bg-slate-100/60"
+                      >
+                        <div className="text-[11px] font-semibold uppercase text-slate-500">
+                          {day.toLocaleDateString('pt-BR', { weekday: 'short' })}
+                        </div>
+                        <div className="mt-1 flex justify-center">
+                          <span
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${
+                              isToday ? 'bg-blue-600 text-white' : 'text-slate-800'
+                            }`}
+                          >
+                            {day.getDate()}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Linha de Dia Inteiro / Tarefas */}
+                <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/30">
+                  <div className="py-2 text-center text-[10px] font-medium text-slate-400 border-r border-slate-200">
+                    Dia
+                  </div>
+                  {weekDays.map((day) => {
+                    const allDayItems = filteredItems.filter((item) => {
+                      if (!item.all_day) return false
+                      const d = new Date(item.start_at)
+                      const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                      const cellDay = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+                      if (!item.is_completed && itemDay < startOfToday) {
+                        return cellDay.getTime() === startOfToday.getTime()
+                      }
+                      return itemDay.getTime() === cellDay.getTime()
+                    })
+                    return (
+                      <div
+                        key={day.toISOString()}
+                        className="min-h-[36px] p-1 space-y-1 border-r border-slate-200 last:border-r-0"
+                      >
+                        {allDayItems.map((item) => {
+                          const folder = folders.find((f) => f.id === item.folder_id)
+                          return (
+                            <div
+                              key={item.id}
+                              onClick={() => handleToggleComplete(item)}
+                              className={`truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white cursor-pointer ${
+                                item.is_completed ? 'opacity-50 line-through' : ''
+                              }`}
+                              style={{ backgroundColor: folder?.color || '#10B981' }}
+                              title={item.title}
+                            >
+                              {item.title}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Grade de Horários */}
+                <div ref={weekScrollRef} className="relative max-h-[620px] overflow-y-auto">
+                  {hours.map((hour) => (
+                    <div
+                      key={hour}
+                      className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-100 last:border-b-0"
+                    >
+                      <div className="h-12 pr-2 pt-1 text-right text-[11px] text-slate-400 border-r border-slate-200">
+                        {String(hour).padStart(2, '0')}:00
+                      </div>
+                      {weekDays.map((day) => {
+                        const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
+                        const isToday = key === todayKey
+                        const isPastDay = day < startOfToday
+                        const hourItems = filteredItems.filter((item) => {
+                          if (item.all_day) return false
+                          const d = new Date(item.start_at)
+                          return (
+                            d.getFullYear() === day.getFullYear() &&
+                            d.getMonth() === day.getMonth() &&
+                            d.getDate() === day.getDate() &&
+                            d.getHours() === hour
+                          )
+                        })
+
+                        return (
+                          <div
+                            key={`${key}-${hour}`}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => {
+                              e.stopPropagation()
+                              handleDropOnSlot(day, hour)
+                            }}
+                            onClick={() => {
+                              const clicked = new Date(day)
+                              clicked.setHours(hour, 0, 0, 0)
+                              openQuickCreateForDate(clicked)
+                            }}
+                            className={`relative h-12 border-r border-slate-200 last:border-r-0 p-0.5 cursor-pointer hover:bg-slate-50 ${
+                              isPastDay ? 'opacity-60' : ''
+                            }`}
+                          >
+                            {isToday && Math.floor(nowHour) === hour && (
+                              <div
+                                className="absolute inset-x-0 z-10 flex items-center pointer-events-none"
+                                style={{ top: `${(nowHour - hour) * 100}%` }}
+                              >
+                                <span className="h-2.5 w-2.5 -ml-1 rounded-full bg-red-500" />
+                                <div className="h-0.5 flex-1 bg-red-500" />
+                              </div>
+                            )}
+                            {hourItems.map((item) => {
+                              const folder = folders.find((f) => f.id === item.folder_id)
+                              const isOverdue = !item.is_completed && new Date(item.start_at) < now
+                              const startD = new Date(item.start_at)
+                              const endD = item.end_at
+                                ? new Date(item.end_at)
+                                : new Date(startD.getTime() + 3600000)
+                              const timeStr = startD.toLocaleTimeString('pt-BR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                              const endStr = endD.toLocaleTimeString('pt-BR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                              const durationHours = Math.max(
+                                0.5,
+                                (endD.getTime() - startD.getTime()) / 3600000
+                              )
+                              return (
+                                <div
+                                  key={item.id}
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.stopPropagation()
+                                    setDraggedItemId(item.id)
+                                  }}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    openEditModal(item)
+                                  }}
+                                  className={`relative z-10 overflow-hidden rounded px-1.5 py-0.5 text-[11px] font-medium text-white shadow-2xs cursor-grab active:cursor-grabbing ${
+                                    item.is_completed || isOverdue ? 'opacity-50' : ''
+                                  } ${item.is_completed ? 'line-through' : ''}`}
+                                  style={{
+                                    backgroundColor: folder?.color || '#10B981',
+                                    minHeight: `${Math.min(durationHours * 44, 180)}px`,
+                                  }}
+                                  title={`${timeStr} - ${endStr} ${item.title}`}
+                                >
+                                  <div className="truncate font-semibold">{item.title}</div>
+                                  <div className="text-[10px] opacity-90">
+                                    {timeStr} – {endStr}
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )
+        })()
+      ) : (
+        /* VISUALIZAÇÃO DIA */
+        <div className="space-y-2.5">
+          {listItems.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+              Nenhum compromisso para este período.
+            </div>
+          ) : (
+            listItems.map((item) => {
+              const folder = folders.find((f) => f.id === item.folder_id)
+              const isOverdue = !item.is_completed && new Date(item.start_at) < now
+              const sharedCount = (participantsMap[item.id] || []).length
+
+              return (
+                <div
+                  key={item.id}
+                  className={`flex items-start justify-between gap-3 rounded-xl border bg-white p-4 transition ${
+                    item.is_completed || isOverdue ? 'opacity-50 border-slate-200' : 'border-slate-200 shadow-2xs'
+                  }`}
+                  style={{ borderLeftWidth: '6px', borderLeftColor: folder?.color || '#10B981' }}
+                >
+                  <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleComplete(item)}
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border cursor-pointer ${
+                        item.is_completed
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
+                          : 'border-slate-400 bg-white'
+                      }`}
+                    >
+                      {item.is_completed && <Check className="h-4 w-4" />}
+                    </button>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`font-semibold text-slate-900 ${item.is_completed ? 'line-through' : ''}`}>
+                          {item.title}
+                        </span>
+                        {sharedCount > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700">
+                            <Users className="h-3 w-3" /> +{sharedCount}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span>
+                          {new Date(item.start_at).toLocaleString('pt-BR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        {item.recurrence_rule && item.recurrence_rule !== 'none' && (
+                          <span className="inline-flex items-center gap-1">
+                            <Repeat className="h-3.5 w-3.5" /> {item.recurrence_rule}
+                          </span>
+                        )}
+                        {item.alarm_minutes_before !== null && (
+                          <span className="inline-flex items-center gap-1">
+                            <Bell className="h-3.5 w-3.5" /> {item.alarm_minutes_before}m
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href={buildGoogleCalendarUrl(item)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteItem(item.id)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+      )}
+        </div>
+      </div>
+
+      {/* Modal Tarefas do Dia */}
+      {selectedDayForModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h3 className="text-lg font-bold text-slate-900">
+                Tarefas de {selectedDayForModal.toLocaleDateString('pt-BR')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const d = selectedDayForModal
+                  setSelectedDayForModal(null)
+                  openQuickCreateForDate(d)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+                <span>Adicionar Nova</span>
+              </button>
+            </div>
+
+            {(() => {
+              const dayTasks = filteredItems.filter((item) => {
+                const d = new Date(item.start_at)
+                const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                const targetDay = new Date(
+                  selectedDayForModal.getFullYear(),
+                  selectedDayForModal.getMonth(),
+                  selectedDayForModal.getDate()
+                )
+                if (item.all_day && !item.is_completed && itemDay < startOfToday) {
+                  return targetDay.getTime() === startOfToday.getTime()
+                }
+                return itemDay.getTime() === targetDay.getTime()
+              })
+
+              if (dayTasks.length === 0) {
+                return (
+                  <p className="py-6 text-center text-sm text-slate-500">
+                    Nenhuma tarefa ou compromisso para este dia.
+                  </p>
+                )
+              }
+
+              return (
+                <div className="space-y-2">
+                  {dayTasks.map((item) => {
+                    const folder = folders.find((f) => f.id === item.folder_id)
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3"
+                        style={{ borderLeftWidth: '4px', borderLeftColor: folder?.color || '#10B981' }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleComplete(item)}
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border cursor-pointer ${
+                              item.is_completed
+                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                : 'border-slate-400 bg-white'
+                            }`}
+                          >
+                            {item.is_completed && <Check className="h-3.5 w-3.5" />}
+                          </button>
+                          <div className="min-w-0">
+                            <p
+                              className={`text-sm font-medium truncate ${
+                                item.is_completed ? 'line-through text-slate-400' : 'text-slate-900'
+                              }`}
+                            >
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {item.all_day
+                                ? 'Dia inteiro'
+                                : new Date(item.start_at).toLocaleTimeString('pt-BR', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDayForModal(null)
+                              openEditModal(item)
+                            }}
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            title="Editar evento"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteItem(item.id)}
+                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                            title="Excluir evento"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedDayForModal(null)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Criação Rápida + Compartilhamento */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-bold text-slate-900 mb-3">
+              {editingItemId ? 'Editar Compromisso / Tarefa' : 'Novo Compromisso / Tarefa'}
+            </h3>
+            {editingSharedFrom && (
+              <div className="mb-3 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
+                <Users className="h-4 w-4 shrink-0" />
+                <span>Evento enviado por {editingSharedFrom}</span>
+              </div>
+            )}
+            <form onSubmit={handleCreateItem} className="space-y-3">
+              <input
+                type="text"
+                required
+                placeholder="Adicionar título"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <textarea
+                placeholder="Descrição (opcional)"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={2}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Início</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={startAt}
+                    onChange={(e) => handleStartAtChange(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Fim (1h padrão)</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={endAt}
+                    onChange={(e) => setEndAt(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-slate-600">Grupo / Cor</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewGroup((v) => !v)}
+                      className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                    >
+                      + Novo grupo
+                    </button>
+                  </div>
+                  <select
+                    value={folderId}
+                    onChange={(e) => setFolderId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {showNewGroup && (
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <input
+                    type="text"
+                    placeholder="Ex: Médico, Urgente..."
+                    value={newGroupName}
+                    onChange={(e) => setNewGroupName(e.target.value)}
+                    className="w-full rounded border border-slate-300 bg-white px-2.5 py-1 text-sm"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {FIXED_COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setNewGroupColor(c)}
+                          className={`h-6 w-6 rounded-full border-2 cursor-pointer ${
+                            newGroupColor === c ? 'border-slate-900 scale-110' : 'border-transparent'
+                          }`}
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!newGroupName.trim()) return
+                        await addFolder(newGroupName.trim(), newGroupColor)
+                        setNewGroupName('')
+                        setShowNewGroup(false)
+                      }}
+                      className="rounded bg-emerald-600 px-3 py-1 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      Adicionar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  value={recurrenceRule}
+                  onChange={(e) => setRecurrenceRule(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="none">Sem recorrência</option>
+                  <option value="daily">Diária</option>
+                  <option value="weekly">Semanal</option>
+                  <option value="monthly">Mensal</option>
+                  <option value="interval_hours">Personalizada (a cada X horas)</option>
+                </select>
+                {recurrenceRule === 'interval_hours' && (
+                  <input
+                    type="number"
+                    min={1}
+                    value={recurrenceInterval}
+                    onChange={(e) => setRecurrenceInterval(e.target.value)}
+                    placeholder="A cada quantas horas?"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                )}
+              </div>
+
+              {/* Envio direto para agenda de familiares conectados */}
+              {connections.length > 0 && (
+                <div className="rounded-lg border border-slate-200 p-3">
+                  <p className="text-xs font-semibold text-slate-700 mb-2">
+                    Enviar para a agenda de:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {connections.map((c) => {
+                      const checked = sharedMemberIds.includes(c.id)
+                      return (
+                        <label
+                          key={c.id}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSharedMemberIds((prev) =>
+                                checked ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                              )
+                            }
+                          />
+                          <span>
+                            {c.nickname} ({c.connected_email})
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center rounded-lg border border-slate-200 p-3">
+                <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alarmEnabled}
+                    onChange={(e) => setAlarmEnabled(e.target.checked)}
+                  />
+                  <span>Criar alarme com voz</span>
+                </label>
+                {alarmEnabled && (
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs text-slate-600">Horário:</label>
+                    <input
+                      type="time"
+                      value={alarmTime}
+                      onChange={(e) => setAlarmTime(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={allDay}
+                  onChange={(e) => setAllDay(e.target.checked)}
+                />
+                Dia inteiro
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                >
+                  Salvar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Sincronizar Google Agenda (.ics) */}
+      {showGoogleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900 mb-2">
+              Sincronizar Google Agenda (.ics)
+            </h3>
+            <p className="text-xs text-slate-600 mb-3">
+              No Google Agenda, vá em <strong>Configurações &gt; Integrar agenda</strong> e cole
+              abaixo o <strong>Endereço secreto no formato iCal</strong>:
+            </p>
+            {googleSyncMsg && (
+              <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
+                {googleSyncMsg}
+              </div>
+            )}
+            <form onSubmit={handleSyncGoogleCalendar} className="space-y-3">
+              <input
+                type="url"
+                required
+                value={icsUrl}
+                onChange={(e) => setIcsUrl(e.target.value)}
+                placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGoogleModal(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                >
+                  Fechar
+                </button>
+                <button
+                  type="submit"
+                  disabled={syncingGoogle}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {syncingGoogle ? 'Sincronizando...' : 'Importar Eventos'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

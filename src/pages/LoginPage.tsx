@@ -1,0 +1,107 @@
+import { useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { CalendarHeart } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
+import { AccessibilityBar } from '../components/AccessibilityBar'
+
+export function LoginPage() {
+  const { user, signIn } = useAuth()
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  if (user) {
+    return <Navigate to="/agenda" replace />
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    setSubmitting(true)
+    try {
+      await signIn(email.trim(), password)
+      navigate('/agenda', { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao fazer login.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between p-4 sm:p-6">
+      <div className="flex justify-end">
+        <AccessibilityBar />
+      </div>
+
+      <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-600 text-white mb-3">
+            <CalendarHeart className="h-7 w-7" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">Hub Familiar</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Agenda, Financeiro e Saúde da família em um só lugar
+          </p>
+        </div>
+
+        {error && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
+              E-mail
+            </label>
+            <input
+              id="email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="familia@exemplo.com"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">
+              Senha
+            </label>
+            <input
+              id="password"
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="•••••••••"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-lg bg-emerald-600 px-4 py-3 text-base font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
+          >
+            {submitting ? 'Entrando...' : 'Entrar'}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-slate-600">
+          Não tem conta?{' '}
+          <Link to="/cadastro" className="font-semibold text-emerald-700 hover:underline">
+            Cadastre-se
+          </Link>
+        </p>
+      </div>
+
+      <div className="text-center text-xs text-slate-400">Hub Familiar</div>
+    </div>
+  )
+}

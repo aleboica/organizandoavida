@@ -1,0 +1,859 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { CalendarCheck, FileText, Mail, Pill, Plus, Stethoscope, Trash2 } from 'lucide-react'
+import { neon } from '../lib/neon'
+import { useAuth } from '../contexts/AuthContext'
+import { useFamily } from '../contexts/FamilyContext'
+import type {
+  HealthAppointment,
+  HealthMedication,
+  HealthRecord,
+  HealthRecordType,
+} from '../types/database'
+
+type SaudeTab = 'appointments' | 'medications' | 'records'
+
+export function SaudePage() {
+  const { user } = useAuth()
+  const { members, folders, selectedMemberId } = useFamily()
+
+  const [activeTab, setActiveTab] = useState<SaudeTab>('appointments')
+  const [appointments, setAppointments] = useState<HealthAppointment[]>([])
+  const [medications, setMedications] = useState<HealthMedication[]>([])
+  const [records, setRecords] = useState<HealthRecord[]>([])
+  const [loading, setLoading] = useState(true)
+
+  // Modals
+  const [showApptModal, setShowApptModal] = useState(false)
+  const [showEmailModal, setShowEmailModal] = useState(false)
+  const [showMedModal, setShowMedModal] = useState(false)
+  const [showRecordModal, setShowRecordModal] = useState(false)
+
+  // AI Email extraction
+  const [emailRaw, setEmailRaw] = useState('')
+  const [extracting, setExtracting] = useState(false)
+  const [extractError, setExtractError] = useState('')
+
+  // Appointment form
+  const [apptMemberId, setApptMemberId] = useState('')
+  const [doctorName, setDoctorName] = useState('')
+  const [specialty, setSpecialty] = useState('')
+  const [location, setLocation] = useState('')
+  const [appointmentAt, setAppointmentAt] = useState(() =>
+    new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  )
+  const [prepNotes, setPrepNotes] = useState('')
+
+  // Medication form
+  const [medMemberId, setMedMemberId] = useState('')
+  const [medName, setMedName] = useState('')
+  const [dosage, setDosage] = useState('')
+  const [scheduleTimes, setScheduleTimes] = useState('08:00, 20:00')
+  const [isContinuous, setIsContinuous] = useState(true)
+  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [endDate, setEndDate] = useState('')
+  const [taperingNotes, setTaperingNotes] = useState('')
+
+  // Record form
+  const [recMemberId, setRecMemberId] = useState('')
+  const [recordType, setRecordType] = useState<HealthRecordType>('prescription')
+  const [recTitle, setRecTitle] = useState('')
+  const [recDesc, setRecDesc] = useState('')
+  const [recFileUrl, setRecFileUrl] = useState('')
+  const [recDate, setRecDate] = useState(() => new Date().toISOString().slice(0, 10))
+
+  const loadAll = useCallback(async () => {
+    if (!user) return
+    setLoading(true)
+    const [{ data: a }, { data: m }, { data: r }] = await Promise.all([
+      neon
+        .from('health_appointments')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('appointment_at', { ascending: true }),
+      neon
+        .from('health_medications')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false }),
+      neon
+        .from('health_records')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('record_date', { ascending: false }),
+    ])
+    if (a) setAppointments(a as HealthAppointment[])
+    if (m) setMedications(m as HealthMedication[])
+    if (r) setRecords(r as HealthRecord[])
+    setLoading(false)
+  }, [user])
+
+  useEffect(() => {
+    loadAll()
+  }, [loadAll])
+
+  const defaultMemberId =
+    selectedMemberId !== 'all' ? selectedMemberId : members[0]?.id || ''
+  const healthFolder = folders.find((f) => f.name.toLowerCase() === 'saúde') || folders[0]
+
+  const filteredAppointments = useMemo(
+    () =>
+      appointments.filter(
+        (a) => selectedMemberId === 'all' || a.family_member_id === selectedMemberId
+      ),
+    [appointments, selectedMemberId]
+  )
+
+  const filteredMedications = useMemo(
+    () =>
+      medications.filter(
+        (m) => selectedMemberId === 'all' || m.family_member_id === selectedMemberId
+      ),
+    [medications, selectedMemberId]
+  )
+
+  const filteredRecords = useMemo(
+    () =>
+      records.filter((r) => selectedMemberId === 'all' || r.family_member_id === selectedMemberId),
+    [records, selectedMemberId]
+  )
+
+  async function handleExtractAppointmentEmail(e: FormEvent) {
+    e.preventDefault()
+    if (!emailRaw.trim()) return
+    setExtracting(true)
+    setExtractError('')
+    try {
+      const res = await fetch('/api/extrair-documento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo: 'consulta', texto: emailRaw }),
+      })
+      if (!res.ok) throw new Error('Falha ao extrair dados do e-mail.')
+      const data = await res.json()
+      setDoctorName(data.doctor_name || '')
+      setSpecialty(data.specialty || '')
+      setLocation(data.location || '')
+      if (data.appointment_at) {
+        const d = new Date(data.appointment_at)
+        if (!isNaN(d.getTime())) {
+          setAppointmentAt(
+            new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+          )
+        }
+      }
+      setPrepNotes(data.preparation_notes || '')
+      setShowEmailModal(false)
+      setShowApptModal(true)
+    } catch {
+      setExtractError(
+        'Não foi possível extrair os dados com IA no momento. Você pode preencher manualmente.'
+      )
+    } finally {
+      setExtracting(false)
+    }
+  }
+
+  async function handleCreateAppointment(e: FormEvent) {
+    e.preventDefault()
+    const targetMember = apptMemberId || defaultMemberId
+    if (!user || !targetMember || !doctorName.trim()) return
+
+    const { data: created, error } = await neon
+      .from('health_appointments')
+      .insert([
+        {
+          user_id: user.id,
+          family_member_id: targetMember,
+          folder_id: healthFolder?.id || null,
+          doctor_name: doctorName.trim(),
+          specialty: specialty.trim() || null,
+          location: location.trim() || null,
+          appointment_at: new Date(appointmentAt).toISOString(),
+          preparation_notes: prepNotes.trim() || null,
+          status: 'scheduled',
+          source_email_raw: emailRaw.trim() || null,
+        },
+      ])
+      .select()
+      .single()
+
+    if (!error && created) {
+      const appt = created as HealthAppointment
+      const { data: agendaItem } = await neon
+        .from('agenda_items')
+        .insert([
+          {
+            user_id: user.id,
+            folder_id: healthFolder?.id || null,
+            family_member_id: targetMember,
+            title: `Consulta: ${appt.doctor_name}${appt.specialty ? ` (${appt.specialty})` : ''}`,
+            description: [appt.location, appt.preparation_notes].filter(Boolean).join(' • ') || null,
+            start_at: appt.appointment_at,
+            alarm_minutes_before: 60,
+            source_type: 'health_appointment',
+            source_id: appt.id,
+          },
+        ])
+        .select()
+        .single()
+
+      if (agendaItem) {
+        await neon
+          .from('health_appointments')
+          .update({ agenda_item_id: agendaItem.id })
+          .eq('id', appt.id)
+        appt.agenda_item_id = agendaItem.id
+      }
+
+      setAppointments((prev) => [...prev, appt])
+      setDoctorName('')
+      setSpecialty('')
+      setLocation('')
+      setPrepNotes('')
+      setEmailRaw('')
+      setShowApptModal(false)
+    }
+  }
+
+  async function handleToggleAppt(appt: HealthAppointment) {
+    const nextStatus = appt.status === 'completed' ? 'scheduled' : 'completed'
+    setAppointments((prev) =>
+      prev.map((a) => (a.id === appt.id ? { ...a, status: nextStatus } : a))
+    )
+    await neon.from('health_appointments').update({ status: nextStatus }).eq('id', appt.id)
+    if (appt.agenda_item_id) {
+      await neon
+        .from('agenda_items')
+        .update({
+          is_completed: nextStatus === 'completed',
+          completed_at: nextStatus === 'completed' ? new Date().toISOString() : null,
+        })
+        .eq('id', appt.agenda_item_id)
+    }
+  }
+
+  async function handleCreateMedication(e: FormEvent) {
+    e.preventDefault()
+    const targetMember = medMemberId || defaultMemberId
+    if (!user || !targetMember || !medName.trim()) return
+
+    const times = scheduleTimes
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+
+    const { data: created, error } = await neon
+      .from('health_medications')
+      .insert([
+        {
+          user_id: user.id,
+          family_member_id: targetMember,
+          folder_id: healthFolder?.id || null,
+          name: medName.trim(),
+          dosage: dosage.trim(),
+          schedule_times: times,
+          is_continuous: isContinuous,
+          start_date: startDate,
+          end_date: !isContinuous && endDate ? endDate : null,
+          tapering_notes: taperingNotes.trim() || null,
+          active: true,
+        },
+      ])
+      .select()
+      .single()
+
+    if (!error && created) {
+      const med = created as HealthMedication
+      const agendaPayloads = times.map((time) => ({
+        user_id: user.id,
+        folder_id: healthFolder?.id || null,
+        family_member_id: targetMember,
+        title: `Remédio: ${med.name} (${med.dosage})`,
+        description: med.tapering_notes || null,
+        start_at: new Date(`${startDate}T${time.length === 5 ? time : '08:00'}:00`).toISOString(),
+        recurrence_rule: 'daily',
+        alarm_minutes_before: 10,
+        source_type: 'health_medication',
+        source_id: med.id,
+      }))
+
+      if (agendaPayloads.length > 0) {
+        await neon.from('agenda_items').insert(agendaPayloads)
+      }
+
+      setMedications((prev) => [med, ...prev])
+      setMedName('')
+      setDosage('')
+      setTaperingNotes('')
+      setShowMedModal(false)
+    }
+  }
+
+  async function handleCreateRecord(e: FormEvent) {
+    e.preventDefault()
+    const targetMember = recMemberId || defaultMemberId
+    if (!user || !targetMember || !recTitle.trim()) return
+
+    const { data: created, error } = await neon
+      .from('health_records')
+      .insert([
+        {
+          user_id: user.id,
+          family_member_id: targetMember,
+          record_type: recordType,
+          title: recTitle.trim(),
+          description: recDesc.trim() || null,
+          file_url: recFileUrl.trim() || null,
+          record_date: recDate,
+        },
+      ])
+      .select()
+      .single()
+
+    if (!error && created) {
+      setRecords((prev) => [created as HealthRecord, ...prev])
+      setRecTitle('')
+      setRecDesc('')
+      setRecFileUrl('')
+      setShowRecordModal(false)
+    }
+  }
+
+  async function handleDeleteRecord(id: string) {
+    setRecords((prev) => prev.filter((r) => r.id !== id))
+    await neon.from('health_records').delete().eq('id', id)
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-900">Saúde</h2>
+          <p className="text-xs text-zinc-500">
+            Consultas, medicações e histórico clínico
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowEmailModal(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+          >
+            <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Importar de E-mail</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowApptModal(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Nova Consulta</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Sub-abas */}
+      <div className="flex flex-wrap gap-1.5 border-b border-zinc-200/80 pb-2.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab('appointments')}
+          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === 'appointments'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+          }`}
+        >
+          <Stethoscope className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <span>Consultas e Exames</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('medications')}
+          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === 'medications'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+          }`}
+        >
+          <Pill className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <span>Medicações</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('records')}
+          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === 'records'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <span>Receitas e Prontuário</span>
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+          Carregando dados de saúde...
+        </div>
+      ) : activeTab === 'appointments' ? (
+        <div className="space-y-3">
+          {filteredAppointments.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+              Nenhuma consulta ou exame cadastrado.
+            </div>
+          ) : (
+            filteredAppointments.map((a) => {
+              const member = members.find((m) => m.id === a.family_member_id)
+              return (
+                <div
+                  key={a.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 ${
+                    a.status === 'completed' ? 'opacity-65 border-slate-200' : 'border-slate-200'
+                  }`}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">{a.doctor_name}</span>
+                      {a.specialty && (
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">
+                          {a.specialty}
+                        </span>
+                      )}
+                      {member && (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                          {member.name}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {new Date(a.appointment_at).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                      {a.location ? ` • ${a.location}` : ''}
+                    </p>
+                    {a.preparation_notes && (
+                      <p className="mt-1 text-xs text-amber-700">Preparo: {a.preparation_notes}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAppt(a)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                      a.status === 'completed'
+                        ? 'border border-slate-300 bg-white text-slate-700'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    <CalendarCheck className="h-3.5 w-3.5" />
+                    <span>{a.status === 'completed' ? 'Realizada' : 'Concluir'}</span>
+                  </button>
+                </div>
+              )
+            })
+          )}
+        </div>
+      ) : activeTab === 'medications' ? (
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowMedModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nova Medicação</span>
+            </button>
+          </div>
+          {filteredMedications.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+              Nenhuma medicação cadastrada.
+            </div>
+          ) : (
+            filteredMedications.map((m) => {
+              const member = members.find((mb) => mb.id === m.family_member_id)
+              return (
+                <div
+                  key={m.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">
+                        {m.name} — {m.dosage}
+                      </span>
+                      {member && (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                          {member.name}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                        {m.is_continuous ? 'Uso Contínuo' : 'Período Determinado'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Horários: {m.schedule_times.join(', ')}
+                    </p>
+                    {m.tapering_notes && (
+                      <p className="mt-1 text-xs text-slate-500">{m.tapering_notes}</p>
+                    )}
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowRecordModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Novo Registro</span>
+            </button>
+          </div>
+          {filteredRecords.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+              Nenhum registro no prontuário ainda.
+            </div>
+          ) : (
+            filteredRecords.map((r) => {
+              const member = members.find((mb) => mb.id === r.family_member_id)
+              return (
+                <div
+                  key={r.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4 flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">{r.title}</span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                        {r.record_type}
+                      </span>
+                      {member && (
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">
+                          {member.name}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Data: {new Date(r.record_date + 'T12:00:00').toLocaleDateString('pt-BR')}
+                    </p>
+                    {r.description && <p className="mt-1 text-sm text-slate-700">{r.description}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRecord(r.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              )
+            })
+          )}
+        </div>
+      )}
+
+      {/* Modal Importar E-mail de Consulta */}
+      {showEmailModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Importar Consulta de E-mail</h3>
+            <p className="text-xs text-slate-600 mb-3">
+              Cole o texto do e-mail ou comprovante de agendamento para preencher automaticamente.
+            </p>
+            {extractError && (
+              <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+                {extractError}
+              </div>
+            )}
+            <form onSubmit={handleExtractAppointmentEmail} className="space-y-3">
+              <textarea
+                required
+                rows={5}
+                value={emailRaw}
+                onChange={(e) => setEmailRaw(e.target.value)}
+                placeholder="Cole aqui o texto do e-mail de confirmação da consulta..."
+                className="w-full rounded-lg border border-slate-300 p-3 text-sm"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEmailModal(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={extracting}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {extracting ? 'Extraindo...' : 'Extrair com IA'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Nova Consulta */}
+      {showApptModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Nova Consulta / Exame</h3>
+            <form onSubmit={handleCreateAppointment} className="space-y-3">
+              <select
+                value={apptMemberId || defaultMemberId}
+                onChange={(e) => setApptMemberId(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Médico ou Clínica"
+                value={doctorName}
+                onChange={(e) => setDoctorName(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Especialidade"
+                  value={specialty}
+                  onChange={(e) => setSpecialty(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="datetime-local"
+                  required
+                  value={appointmentAt}
+                  onChange={(e) => setAppointmentAt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <input
+                type="text"
+                placeholder="Local / Endereço"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={2}
+                placeholder="Preparo (ex: jejum 8h, levar exames)"
+                value={prepNotes}
+                onChange={(e) => setPrepNotes(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowApptModal(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                >
+                  Salvar Consulta
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Nova Medicação */}
+      {showMedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Nova Medicação</h3>
+            <form onSubmit={handleCreateMedication} className="space-y-3">
+              <select
+                value={medMemberId || defaultMemberId}
+                onChange={(e) => setMedMemberId(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Medicamento"
+                  value={medName}
+                  onChange={(e) => setMedName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Dosagem (ex: 50mg)"
+                  value={dosage}
+                  onChange={(e) => setDosage(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <input
+                type="text"
+                required
+                placeholder="Horários separados por vírgula (ex: 08:00, 20:00)"
+                value={scheduleTimes}
+                onChange={(e) => setScheduleTimes(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={isContinuous}
+                  onChange={(e) => setIsContinuous(e.target.checked)}
+                />
+                Uso contínuo
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="date"
+                  required
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                {!isContinuous && (
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                )}
+              </div>
+              <textarea
+                rows={2}
+                placeholder="Observações / desmame (opcional)"
+                value={taperingNotes}
+                onChange={(e) => setTaperingNotes(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMedModal(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                >
+                  Salvar Medicação
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Novo Registro */}
+      {showRecordModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Novo Registro no Prontuário</h3>
+            <form onSubmit={handleCreateRecord} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <select
+                  value={recMemberId || defaultMemberId}
+                  onChange={(e) => setRecMemberId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={recordType}
+                  onChange={(e) => setRecordType(e.target.value as HealthRecordType)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="prescription">Receita Médica</option>
+                  <option value="exam_request">Pedido de Exame</option>
+                  <option value="exam_result">Resultado de Exame</option>
+                  <option value="clinical_note">Anotação Clínica</option>
+                </select>
+              </div>
+              <input
+                type="text"
+                required
+                placeholder="Título"
+                value={recTitle}
+                onChange={(e) => setRecTitle(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="date"
+                required
+                value={recDate}
+                onChange={(e) => setRecDate(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={3}
+                placeholder="Descrição / observações"
+                value={recDesc}
+                onChange={(e) => setRecDesc(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="url"
+                placeholder="Link do documento/anexo (opcional)"
+                value={recFileUrl}
+                onChange={(e) => setRecFileUrl(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRecordModal(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                >
+                  Salvar Registro
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

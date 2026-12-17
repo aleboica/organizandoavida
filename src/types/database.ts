@@ -1,0 +1,127 @@
+export interface FamilyMember {
+  id: string
+  user_id: string
+  name: string
+  relationship: string | null
+  birth_date: string | null
+  avatar_color: string
+  is_elderly: boolean
+  created_at: string
+}
+
+export interface Folder {
+  id: string
+  user_id: string
+  name: string
+  color: string
+  icon: string | null
+  is_default: boolean
+  created_at: string
+}
+
+export type AgendaSourceType = 'manual' | 'financial' | 'health_appointment' | 'health_medication'
+
+export interface AgendaItem {
+  id: string
+  user_id: string
+  folder_id: string | null
+  family_member_id: string | null
+  title: string
+  description: string | null
+  start_at: string
+  end_at: string | null
+  all_day: boolean
+  is_completed: boolean
+  completed_at: string | null
+  recurrence_rule: string | null
+  recurrence_interval: number | null
+  recurrence_days: string[] | null
+  alarm_minutes_before: number | null
+  google_event_id: string | null
+  source_type: AgendaSourceType
+  source_id: string | null
+  shared_from_user_id?: string | null
+  shared_from_label?: string | null
+  origin_event_id?: string | null
+  created_at: string
+}
+
+export interface FamilyConnection {
+  id: string
+  user_id: string
+  connected_user_id: string | null
+  connected_email: string
+  nickname: string
+  status: 'pending' | 'accepted'
+  created_at: string
+}
+
+export type FinancialType = 'payable' | 'receivable'
+export type FinancialStatus = 'pending' | 'paid' | 'received'
+
+export interface FinancialEntry {
+  id: string
+  user_id: string
+  family_member_id: string | null
+  folder_id: string | null
+  agenda_item_id: string | null
+  type: FinancialType
+  title: string
+  beneficiary: string | null
+  amount: number
+  due_date: string
+  status: FinancialStatus
+  barcode: string | null
+  recurrence_monthly: boolean
+  source_email_raw: string | null
+  created_at: string
+}
+
+export type AppointmentStatus = 'scheduled' | 'completed' | 'cancelled'
+
+export interface HealthAppointment {
+  id: string
+  user_id: string
+  family_member_id: string
+  folder_id: string | null
+  agenda_item_id: string | null
+  doctor_name: string
+  specialty: string | null
+  location: string | null
+  appointment_at: string
+  preparation_notes: string | null
+  status: AppointmentStatus
+  source_email_raw: string | null
+  created_at: string
+}
+
+export interface HealthMedication {
+  id: string
+  user_id: string
+  family_member_id: string
+  folder_id: string | null
+  name: string
+  dosage: string
+  schedule_times: string[]
+  is_continuous: boolean
+  start_date: string
+  end_date: string | null
+  tapering_notes: string | null
+  active: boolean
+  created_at: string
+}
+
+export type HealthRecordType = 'prescription' | 'exam_request' | 'exam_result' | 'clinical_note'
+
+export interface HealthRecord {
+  id: string
+  user_id: string
+  family_member_id: string
+  record_type: HealthRecordType
+  title: string
+  description: string | null
+  file_url: string | null
+  record_date: string
+  created_at: string
+}
+

@@ -1,0 +1,102 @@
+# PROMPT 2 | IDENTIDADE VISUAL E DESIGN SYSTEM
+
+Com base na auditoria aprovada, desenvolva uma identidade visual premium para o Hub Familiar.
+
+Não crie outro projeto.
+
+## CONCEITO VISUAL
+
+Quero um aplicativo:
+- Moderno.
+- Elegante.
+- Minimalista.
+- Sofisticado.
+- Acolhedor.
+- Intuitivo.
+- Extremamente legível.
+
+Não quero aparência de dashboard administrativo genérico.
+
+## PALETA DE CORES
+
+Utilizar:
+- Verde profundo como cor principal.
+- Verde suave como cor secundária.
+- Branco e off-white como fundos.
+- Cinza neutro para textos auxiliares.
+- Cores específicas para alertas e categorias.
+
+Criar tokens globais de cores.
+
+## TIPOGRAFIA
+
+Escolher fonte moderna e legível.
+
+Preparar suporte a:
+- Fonte padrão.
+- Fonte ampliada A+.
+- Alto contraste.
+
+## COMPONENTES
+
+Criar ou padronizar:
+- Botões.
+- Cards.
+- Inputs.
+- Selects.
+- Modais.
+- Dropdowns.
+- Tabelas.
+- Calendários.
+- Badges.
+- Notificações.
+- Menus.
+- Tooltips.
+- Estados vazios.
+- Estados de carregamento.
+- Mensagens de erro.
+
+Utilizar Shadcn/UI e Lucide.
+
+## DESIGN
+
+Aplicar:
+- Cantos arredondados.
+- Sombras sutis.
+- Espaçamento consistente.
+- Ícones padronizados.
+- Microinterações.
+- Animações discretas.
+- Feedback visual.
+
+Evitar excesso de cores, gradientes exagerados e elementos decorativos desnecessários.
+
+## RESPONSIVIDADE
+
+Desktop:
+Menu lateral ou superior.
+
+Celular:
+Navegação inferior e menus simplificados.
+
+Tablet:
+Layout intermediário.
+
+## ACESSIBILIDADE
+
+Preparar:
+- Botões grandes.
+- Áreas de toque adequadas.
+- Contraste acessível.
+- Labels.
+- Navegação por teclado.
+
+## IMPLEMENTAÇÃO
+
+Implementar o Design System real no código existente.
+
+Não modificar ainda a lógica de negócio dos módulos.
+
+Atualizar HUB_PROJECT_STATUS.md e HUB_ARCHITECTURE.md.
+
+Executar testes e apresentar a identidade visual implementada.

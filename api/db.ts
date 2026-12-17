@@ -152,6 +152,63 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { ok: true } }
     }
 
+    if (action === 'load_connections') {
+      const rows = await sql`
+        SELECT * FROM public.family_connections
+        WHERE user_id = ${userId} OR connected_user_id = ${userId}
+        ORDER BY created_at ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'add_connection') {
+      const [row] = await sql`
+        INSERT INTO public.family_connections (user_id, connected_email, nickname, status)
+        VALUES (${userId}, ${payload.connected_email}, ${payload.nickname}, 'accepted')
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'revoke_connection') {
+      await sql`
+        DELETE FROM public.family_connections
+        WHERE id = ${payload.id} AND (user_id = ${userId} OR connected_user_id = ${userId})
+      `
+      return { status: 200, data: { ok: true } }
+    }
+
+    if (action === 'load_share_requests') {
+      const rows = await sql`
+        SELECT * FROM public.event_share_requests
+        WHERE recipient_user_id = ${userId} AND status = 'pending'
+        ORDER BY created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'respond_share_request') {
+      const [reqRow] = await sql`
+        UPDATE public.event_share_requests
+        SET status = ${payload.decision}, responded_at = now()
+        WHERE id = ${payload.id} AND recipient_user_id = ${userId}
+        RETURNING *
+      `
+      if (payload.decision === 'accepted' && reqRow) {
+        await sql`
+          INSERT INTO public.agenda_items (
+            user_id, folder_id, title, description, start_at, end_at, all_day,
+            source_type, shared_from_user_id, shared_from_label, origin_event_id
+          ) VALUES (
+            ${userId}, ${payload.folder_id || null}, ${reqRow.title}, ${reqRow.description},
+            ${reqRow.start_at}, ${reqRow.end_at}, ${reqRow.all_day},
+            'manual', ${reqRow.sender_user_id}, ${reqRow.sender_name}, ${reqRow.source_agenda_item_id}
+          )
+        `
+      }
+      return { status: 200, data: { row: reqRow } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

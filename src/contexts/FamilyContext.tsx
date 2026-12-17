@@ -32,18 +32,27 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
   const refreshFamilyData = useCallback(async () => {
     if (!user) return
     try {
-      const res = await fetch('/api/db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'load_folders', userId: user.id }),
-      })
-      const data = await res.json()
-      if (res.ok && data.rows) {
-        const typedFolders = data.rows as Folder[]
+      const [foldersRes, connsRes] = await Promise.all([
+        fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'load_folders', userId: user.id }),
+        }).then((r) => r.json()),
+        fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'load_connections', userId: user.id }),
+        }).then((r) => r.json()),
+      ])
+      if (foldersRes?.rows) {
+        const typedFolders = foldersRes.rows as Folder[]
         setFolders(typedFolders)
         setVisibleFolderIds((prev) =>
           prev.length === 0 ? typedFolders.map((f) => f.id) : prev
         )
+      }
+      if (connsRes?.rows) {
+        setConnections(connsRes.rows as FamilyConnection[])
       }
     } catch (err) {
       console.error('Erro ao carregar categorias do Neon:', err)
@@ -108,28 +117,18 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
 
   async function addConnection(email: string, nickname: string) {
     if (!user) return
-    const { data, error } = await neon
-      .from('family_connections')
-      .insert([{ user_id: user.id, connected_email: email, nickname, status: 'pending' }])
-      .select()
-      .single()
-    if (!error && data) {
-      setConnections((prev) => [...prev, data as FamilyConnection])
-    } else {
-      const created: FamilyConnection = {
-        id: `local-conn-${Date.now()}`,
-        user_id: user.id,
-        connected_user_id: null,
-        connected_email: email,
-        nickname,
-        status: 'accepted',
-        created_at: new Date().toISOString(),
-      }
-      setConnections((prev) => {
-        const next = [...prev, created]
-        localStorage.setItem('hub_local_connections', JSON.stringify(next))
-        return next
-      })
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'add_connection',
+        userId: user.id,
+        payload: { connected_email: email, nickname },
+      }),
+    })
+    const data = await res.json()
+    if (res.ok && data.row) {
+      setConnections((prev) => [...prev, data.row as FamilyConnection])
     }
   }
 

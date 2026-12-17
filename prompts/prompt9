@@ -1,0 +1,101 @@
+# PROMPT 1 | AUDITORIA TÉCNICA COMPLETA DO HUB FAMILIAR
+
+Atue como engenheiro de software sênior e arquiteto de sistemas.
+
+Sua primeira missão é analisar integralmente o projeto EXISTENTE Hub Familiar.
+
+IMPORTANTE: NÃO CRIE OUTRO PROJETO E NÃO COMECE DO ZERO.
+
+O projeto utiliza:
+- React
+- Vite
+- TypeScript
+- Tailwind CSS
+- Shadcn/UI
+- Neon Postgres
+- Vercel
+- GitHub
+- Google Gemini API
+- Google Antigravity
+
+## 1. AUDITORIA DO FRONTEND
+
+Analise:
+- Estrutura de pastas.
+- Rotas.
+- Páginas.
+- Componentes.
+- Hooks.
+- Contextos.
+- Serviços.
+- Bibliotecas.
+- Responsividade.
+- Design atual.
+
+## 2. AUDITORIA DO BANCO
+
+Analise:
+- Conexão Neon.
+- Tabelas.
+- Colunas.
+- Relacionamentos.
+- Índices.
+- Chaves estrangeiras.
+- Migrations.
+- Autenticação.
+- Autorização.
+- Upload de arquivos.
+
+## 3. FUNCIONALIDADES
+
+Mapeie detalhadamente Agenda, Financeiro e Saúde.
+
+Classifique cada funcionalidade:
+- Funcionando.
+- Parcialmente implementada.
+- Apenas visual.
+- Não implementada.
+- Com erro.
+
+## 4. SEGURANÇA
+
+Verifique:
+- Isolamento de dados por usuário.
+- Proteção de credenciais.
+- Variáveis de ambiente.
+- Permissões.
+- Acesso às APIs.
+- Proteção dos arquivos.
+
+## 5. PREPARAÇÃO
+
+Verifique o Git.
+
+Crie uma branch de desenvolvimento.
+
+Confirme a existência de backup do banco e dos arquivos importantes.
+
+Não execute migrations destrutivas.
+
+## 6. DOCUMENTAÇÃO PERMANENTE
+
+Criar na raiz:
+
+HUB_PROJECT_STATUS.md
+HUB_ARCHITECTURE.md
+
+Registrar:
+- Arquitetura.
+- Funcionalidades.
+- Problemas.
+- Riscos.
+- Pendências.
+- Plano de desenvolvimento.
+
+## ENTREGA
+
+Apresente um diagnóstico completo antes de alterar qualquer código.
+
+Não implemente ainda nenhuma nova funcionalidade.
+
+Aguarde autorização para iniciar a etapa 2.

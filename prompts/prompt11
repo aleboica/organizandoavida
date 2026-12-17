@@ -1,0 +1,91 @@
+# PROMPT 3 | NOVA PÁGINA INICIAL MEU DIA
+
+Desenvolva a nova página inicial do Hub Familiar.
+
+Ela será a central de comando do aplicativo.
+
+## CABEÇALHO
+
+Exibir:
+- Saudação dinâmica.
+- Nome do usuário.
+- Data atual.
+- Avatar.
+- Notificações.
+- Perfil.
+- Acesso à área familiar.
+
+## RESUMO DO DIA
+
+Criar cards dinâmicos:
+- Compromissos de hoje.
+- Tarefas pendentes.
+- Contas a pagar.
+- Contas a receber.
+- Medicamentos programados.
+- Próximas consultas.
+- Solicitações de compartilhamento.
+
+Os dados devem vir do banco.
+
+## CENTRAL DE ATENÇÃO
+
+Separar alertas em:
+
+URGENTE:
+- Contas vencidas.
+- Compromissos importantes.
+- Pendências prioritárias.
+
+ATENÇÃO:
+- Medicamentos próximos do fim.
+- Consultas próximas.
+- Contas próximas do vencimento.
+- Documentos próximos da validade.
+
+PENDÊNCIAS:
+- Tarefas atrasadas.
+- Comprovantes não anexados.
+- Compartilhamentos aguardando resposta.
+
+## VISÃO FAMILIAR
+
+Criar seção Minha Família.
+
+Mostrar os familiares autorizados e suas informações compartilhadas.
+
+Nunca mostrar dados privados sem permissão.
+
+## AÇÕES RÁPIDAS
+
+- Novo compromisso.
+- Nova tarefa.
+- Nova conta.
+- Nova consulta.
+- Novo medicamento.
+- Novo documento.
+- Assistente IA.
+
+## RESUMO INTELIGENTE
+
+Exemplo:
+
+"Hoje você tem dois compromissos, uma conta vencendo e uma consulta da sua mãe amanhã."
+
+Utilizar somente informações reais e autorizadas.
+
+## RESPONSIVIDADE
+
+Desktop:
+Painel organizado com cards e colunas.
+
+Celular:
+Cards empilhados, ações rápidas e navegação inferior.
+
+## IMPLEMENTAÇÃO
+
+Todos os cards devem funcionar e direcionar para os respectivos registros.
+
+Não criar apenas um protótipo.
+
+Atualizar HUB_PROJECT_STATUS.md e executar testes.

@@ -57,6 +57,7 @@ export function AgendaPage() {
   const [selectedMobileDay, setSelectedMobileDay] = useState<Date>(() => new Date())
   const [referenceDate, setReferenceDate] = useState(() => new Date())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all')
+  const [agendaSearch, setAgendaSearch] = useState('')
   const [selectedDayForModal, setSelectedDayForModal] = useState<Date | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
@@ -117,14 +118,23 @@ export function AgendaPage() {
     if (!user) return
     setLoading(true)
     try {
-      const res = await fetch('/api/db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'load_agenda', userId: user.id }),
-      })
-      const data = await res.json()
-      if (res.ok && data.rows) {
-        setItems(data.rows as AgendaItem[])
+      const [agendaRes, reqRes] = await Promise.all([
+        fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'load_agenda', userId: user.id }),
+        }).then((r) => r.json()),
+        fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'load_share_requests', userId: user.id }),
+        }).then((r) => r.json()),
+      ])
+      if (agendaRes?.rows) {
+        setItems(agendaRes.rows as AgendaItem[])
+      }
+      if (reqRes?.rows) {
+        setPendingRequests(reqRes.rows as EventShareRequest[])
       }
     } catch (err) {
       console.error('Erro ao carregar agenda:', err)
@@ -190,8 +200,49 @@ export function AgendaPage() {
     return () => clearInterval(interval)
   }, [items, firedAlarmIds])
 
+  const expandedItems = useMemo(() => {
+    const result: AgendaItem[] = []
+    for (const item of items) {
+      result.push(item)
+      if (!item.recurrence_rule || item.recurrence_rule === 'none' || item.recurrence_rule === 'interval_hours') {
+        continue
+      }
+      const maxCount =
+        item.recurrence_end_type === 'count' && item.recurrence_count
+          ? Math.min(item.recurrence_count - 1, 30)
+          : 12
+      const endDateLimit =
+        item.recurrence_end_type === 'date' && item.recurrence_end_date
+          ? new Date(item.recurrence_end_date + 'T23:59:59')
+          : null
+
+      for (let i = 1; i <= maxCount; i++) {
+        const nextStart = new Date(item.start_at)
+        if (item.recurrence_rule === 'daily') nextStart.setDate(nextStart.getDate() + i)
+        else if (item.recurrence_rule === 'weekly') nextStart.setDate(nextStart.getDate() + i * 7)
+        else if (item.recurrence_rule === 'monthly') nextStart.setMonth(nextStart.getMonth() + i)
+        if (endDateLimit && nextStart > endDateLimit) break
+
+        const nextEnd = item.end_at ? new Date(item.end_at) : null
+        if (nextEnd) {
+          if (item.recurrence_rule === 'daily') nextEnd.setDate(nextEnd.getDate() + i)
+          else if (item.recurrence_rule === 'weekly') nextEnd.setDate(nextEnd.getDate() + i * 7)
+          else if (item.recurrence_rule === 'monthly') nextEnd.setMonth(nextEnd.getMonth() + i)
+        }
+        result.push({
+          ...item,
+          id: `${item.id}__occ_${i}`,
+          start_at: nextStart.toISOString(),
+          end_at: nextEnd ? nextEnd.toISOString() : null,
+          is_completed: false,
+        })
+      }
+    }
+    return result
+  }, [items])
+
   const filteredItems = useMemo(() => {
-    return items.filter((item) => {
+    return expandedItems.filter((item) => {
       if (selectedMemberId !== 'all') {
         const shared = participantsMap[item.id] || []
         if (item.family_member_id !== selectedMemberId && !shared.includes(selectedMemberId)) {
@@ -204,9 +255,17 @@ export function AgendaPage() {
       if (item.folder_id && visibleFolderIds.length > 0 && !visibleFolderIds.includes(item.folder_id)) {
         return false
       }
+      if (agendaSearch.trim()) {
+        const q = agendaSearch.toLowerCase()
+        const match =
+          item.title.toLowerCase().includes(q) ||
+          (item.description || '').toLowerCase().includes(q) ||
+          (item.location || '').toLowerCase().includes(q)
+        if (!match) return false
+      }
       return true
     })
-  }, [items, participantsMap, selectedMemberId, selectedCategoryId, visibleFolderIds])
+  }, [expandedItems, participantsMap, selectedMemberId, selectedCategoryId, visibleFolderIds, agendaSearch])
 
   const monthWeeks = useMemo(() => {
     const year = referenceDate.getFullYear()
@@ -771,27 +830,16 @@ export function AgendaPage() {
     decision: 'accepted' | 'rejected'
   ) {
     if (!user) return
-    await neon
-      .from('event_share_requests')
-      .update({ status: decision, responded_at: new Date().toISOString() })
-      .eq('id', req.id)
-
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'respond_share_request',
+        userId: user.id,
+        payload: { id: req.id, decision, folder_id: folders[0]?.id || null },
+      }),
+    })
     if (decision === 'accepted') {
-      await neon.from('agenda_items').insert([
-        {
-          user_id: user.id,
-          folder_id: folders[0]?.id || null,
-          title: req.title,
-          description: req.description,
-          start_at: req.start_at,
-          end_at: req.end_at,
-          all_day: req.all_day,
-          source_type: 'manual',
-          shared_from_user_id: req.sender_user_id,
-          shared_from_label: req.sender_name,
-          origin_event_id: req.source_agenda_item_id,
-        },
-      ])
       await loadItems()
     }
     setPendingRequests((prev) => prev.filter((r) => r.id !== req.id))
@@ -894,6 +942,13 @@ export function AgendaPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={agendaSearch}
+            onChange={(e) => setAgendaSearch(e.target.value)}
+            placeholder="Buscar evento..."
+            className="h-9 w-40 sm:w-48 rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:border-zinc-400 focus:outline-none"
+          />
           <div className="inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white p-0.5">
             {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
               <button

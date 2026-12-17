@@ -1,0 +1,71 @@
+# PROMPT 5 | SISTEMA FAMILIAR E COMPARTILHAMENTO
+
+Implementar a estrutura de usuários e compartilhamento do Hub Familiar.
+
+O aplicativo será utilizado exclusivamente por mim e meus familiares.
+
+## CONTAS
+
+Cada familiar terá:
+- E-mail próprio.
+- Senha própria.
+- Perfil individual.
+- Agenda privada.
+- Financeiro privado.
+- Saúde privada.
+- Preferências individuais.
+
+Permitir convite por e-mail e ativação da conta.
+
+## PERMISSÕES
+
+Implementar:
+- Administrador familiar.
+- Usuário.
+- Compartilhamento específico.
+
+O administrador não deve obter acesso automático a todos os dados privados.
+
+## COMPARTILHAMENTO DE EVENTOS
+
+Fluxo:
+
+1. Selecionar evento.
+2. Escolher familiar.
+3. Enviar solicitação.
+4. Destinatário recebe notificação.
+5. Visualiza o evento.
+6. Aceita ou recusa.
+7. Se aceitar, o evento aparece em sua agenda.
+
+Exibir:
+
+"De: Nome do familiar".
+
+## REGRAS
+
+- Não compartilhar agendas inteiras automaticamente.
+- Não duplicar eventos.
+- Não alterar o original quando o destinatário editar sua cópia.
+- Permitir cancelar compartilhamento.
+- Registrar status e data.
+- Manter histórico.
+- Permitir revogar permissões.
+
+## NOTIFICAÇÕES
+
+Criar central de notificações.
+
+## SEGURANÇA
+
+Implementar autorização no backend e no banco.
+
+Não confiar apenas na interface.
+
+## TESTES
+
+Criar dois usuários de teste.
+
+Verificar isolamento, compartilhamento, aceite, recusa, revogação e impossibilidade de acessar dados privados.
+
+Atualizar HUB_PROJECT_STATUS.md.

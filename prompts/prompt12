@@ -1,0 +1,99 @@
+# PROMPT 4 | EVOLUÇÃO COMPLETA DA AGENDA
+
+Evolua a Agenda existente, preservando todas as funcionalidades já implementadas.
+
+## VISUALIZAÇÕES
+- Mês.
+- Semana.
+- Dia.
+- Segunda-feira como primeiro dia.
+- Horários de 00h a 24h.
+
+No celular, abrir em Semana + Lista do Dia.
+
+## EVENTOS
+
+Campos:
+- Título.
+- Descrição.
+- Categoria.
+- Data.
+- Horário inicial.
+- Horário final.
+- Dia inteiro.
+- Local.
+- Responsável.
+- Anexos.
+- Recorrência.
+- Lembretes.
+
+## TAREFAS
+
+Implementar:
+- Checkbox grande.
+- Conclusão.
+- Histórico.
+- Itens passados esmaecidos.
+- Migração automática de tarefas de dia inteiro não concluídas para hoje.
+
+Evitar duplicações.
+
+## CATEGORIAS
+
+Preservar as 11 cores fixas e cor personalizada.
+
+Permitir criar, editar, excluir e filtrar.
+
+## RECORRÊNCIA
+
+Implementar:
+- Diária.
+- Semanal.
+- Mensal.
+- A cada X horas.
+- Nunca.
+- Até determinada data.
+- Após X ocorrências.
+
+Permitir editar uma ocorrência ou a série inteira.
+
+## IA E VOZ
+
+Preservar:
+- Preencher com texto (IA).
+- Microfone.
+- Interpretação de linguagem natural.
+
+Exemplo:
+
+"Marcar consulta da minha mãe com cardiologista dia 22 às 14 horas."
+
+Interpretar os campos e apresentar prévia antes de salvar.
+
+Tarefas simples devem ser classificadas como TO DO + DIA INTEIRO.
+
+## ALARMES
+
+Implementar lembretes e leitura do título do evento por voz, considerando as limitações de notificações do navegador.
+
+## LOCALIZAÇÃO
+
+Botão Abrir no Waze.
+
+## OUTRAS FUNÇÕES
+
+- Importação ICS.
+- Duplicação de eventos.
+- Busca.
+- Filtros.
+- Anexos.
+
+## INTEGRAÇÃO
+
+Contas financeiras e consultas devem gerar eventos relacionados na Agenda sem duplicação.
+
+## TESTES
+
+Testar recorrências, fuso horário, virada de dia, tarefas atrasadas e responsividade.
+
+Atualizar documentação e status.

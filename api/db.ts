@@ -1,0 +1,114 @@
+import { neon } from '@neondatabase/serverless'
+
+export async function handleDbRequest(body: any) {
+  const dbUrl = process.env.DATABASE_URL
+  if (!dbUrl) {
+    return { status: 500, data: { error: 'DATABASE_URL não configurada no servidor.' } }
+  }
+
+  const sql = neon(dbUrl)
+  const { action, userId, payload } = body || {}
+  if (!userId) {
+    return { status: 401, data: { error: 'Usuário não autenticado.' } }
+  }
+
+  try {
+    if (action === 'load_folders') {
+      let rows = await sql`SELECT * FROM public.folders WHERE user_id = ${userId} ORDER BY created_at ASC`
+      if (rows.length === 0) {
+        await sql`
+          INSERT INTO public.folders (user_id, name, color, is_default)
+          VALUES
+            (${userId}, 'Casa', '#16A34A', true),
+            (${userId}, 'Financeiro', '#CA8A04', true),
+            (${userId}, 'Saúde', '#DC2626', true)
+        `
+        rows = await sql`SELECT * FROM public.folders WHERE user_id = ${userId} ORDER BY created_at ASC`
+      }
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_folder') {
+      const [row] = await sql`
+        INSERT INTO public.folders (user_id, name, color, is_default)
+        VALUES (${userId}, ${payload.name}, ${payload.color}, false)
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'update_folder') {
+      const [row] = await sql`
+        UPDATE public.folders
+        SET name = ${payload.name}, color = ${payload.color}
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'load_agenda') {
+      const rows = await sql`
+        SELECT * FROM public.agenda_items
+        WHERE user_id = ${userId}
+        ORDER BY start_at ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_agenda') {
+      const [row] = await sql`
+        INSERT INTO public.agenda_items (
+          user_id, folder_id, title, description, start_at, end_at, all_day,
+          recurrence_rule, recurrence_interval, recurrence_end_type, recurrence_end_date,
+          recurrence_count, alarm_minutes_before, source_type
+        ) VALUES (
+          ${userId}, ${payload.folder_id || null}, ${payload.title}, ${payload.description || null},
+          ${payload.start_at}, ${payload.end_at || null}, ${Boolean(payload.all_day)},
+          ${payload.recurrence_rule || 'none'}, ${payload.recurrence_interval || null},
+          ${payload.recurrence_end_type || 'never'}, ${payload.recurrence_end_date || null},
+          ${payload.recurrence_count || null}, ${payload.alarm_minutes_before ?? null},
+          ${payload.source_type || 'manual'}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'update_agenda') {
+      const [row] = await sql`
+        UPDATE public.agenda_items
+        SET
+          title = COALESCE(${payload.title ?? null}, title),
+          description = COALESCE(${payload.description ?? null}, description),
+          start_at = COALESCE(${payload.start_at ?? null}, start_at),
+          end_at = COALESCE(${payload.end_at ?? null}, end_at),
+          all_day = COALESCE(${payload.all_day ?? null}, all_day),
+          folder_id = COALESCE(${payload.folder_id ?? null}, folder_id),
+          is_completed = COALESCE(${payload.is_completed ?? null}, is_completed),
+          completed_at = ${payload.completed_at ?? null}
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_agenda') {
+      await sql`DELETE FROM public.agenda_items WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
+    return { status: 400, data: { error: 'Ação desconhecida.' } }
+  } catch (err) {
+    console.error('Erro em /api/db:', err)
+    return { status: 500, data: { error: 'Erro ao acessar o banco de dados Neon.' } }
+  }
+}
+
+export default async function handler(req: any, res: any) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Método não permitido' })
+  }
+  const result = await handleDbRequest(req.body)
+  return res.status(result.status).json(result.data)
+}

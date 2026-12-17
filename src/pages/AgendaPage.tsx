@@ -112,37 +112,28 @@ export function AgendaPage() {
   const loadItems = useCallback(async () => {
     if (!user) return
     setLoading(true)
-    const [{ data, error }, { data: partData }, { data: reqData }] = await Promise.all([
-      neon.from('agenda_items').select('*').eq('user_id', user.id).order('start_at', { ascending: true }),
-      neon.from('agenda_item_participants').select('agenda_item_id, family_member_id').eq('user_id', user.id),
-      neon
-        .from('event_share_requests')
-        .select('*')
-        .eq('recipient_user_id', user.id)
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false }),
-    ])
-    if (reqData) setPendingRequests(reqData as EventShareRequest[])
-    const localRaw = localStorage.getItem('hub_local_agenda_items')
-    const localItems: AgendaItem[] = localRaw ? JSON.parse(localRaw) : []
-    if (!error && data && (data as AgendaItem[]).length > 0) {
-      setItems(data as AgendaItem[])
-    } else if (localItems.length > 0) {
-      setItems(localItems)
-    }
-    if (partData) {
-      const map: Record<string, string[]> = {}
-      for (const p of partData as { agenda_item_id: string; family_member_id: string }[]) {
-        if (!map[p.agenda_item_id]) map[p.agenda_item_id] = []
-        map[p.agenda_item_id].push(p.family_member_id)
+    try {
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_agenda', userId: user.id }),
+      })
+      const data = await res.json()
+      if (res.ok && data.rows) {
+        setItems(data.rows as AgendaItem[])
       }
-      setParticipantsMap(map)
+    } catch (err) {
+      console.error('Erro ao carregar agenda:', err)
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }, [user])
 
   useEffect(() => {
     loadItems()
+    const onFocus = () => loadItems()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [loadItems])
 
   function playAlarmSoundAndSpeak(eventTitle: string) {
@@ -446,10 +437,15 @@ export function AgendaPage() {
         i.id === item.id ? { ...i, is_completed: nextCompleted, completed_at: completedAt } : i
       )
     )
-    await neon
-      .from('agenda_items')
-      .update({ is_completed: nextCompleted, completed_at: completedAt })
-      .eq('id', item.id)
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_agenda',
+        userId: user?.id,
+        payload: { id: item.id, is_completed: nextCompleted, completed_at: completedAt },
+      }),
+    })
 
     if (item.source_type === 'financial' && item.source_id) {
       const { data: fin } = await neon
@@ -554,7 +550,14 @@ export function AgendaPage() {
       return
     }
 
-    const { data, error } = await neon.from('agenda_items').insert([payload]).select().single()
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create_agenda', userId: user.id, payload }),
+    })
+    const resJson = await res.json()
+    const data = resJson.row
+    const error = !res.ok ? resJson.error : null
     if (!error && data) {
       const created = data as AgendaItem
       const chosenFolder = folders.find((f) => f.id === created.folder_id)
@@ -646,7 +649,11 @@ export function AgendaPage() {
 
   async function handleDeleteItem(id: string) {
     setItems((prev) => prev.filter((i) => i.id !== id))
-    await neon.from('agenda_items').delete().eq('id', id)
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_agenda', userId: user?.id, payload: { id } }),
+    })
   }
 
   async function handleSyncGoogleCalendar(e: FormEvent) {

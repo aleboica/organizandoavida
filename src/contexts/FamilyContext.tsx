@@ -31,39 +31,22 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
 
   const refreshFamilyData = useCallback(async () => {
     if (!user) return
-    const [{ data: membersData }, { data: foldersData }, { data: connData }] = await Promise.all([
-      neon.from('family_members').select('*').eq('user_id', user.id).order('created_at'),
-      neon.from('folders').select('*').eq('user_id', user.id).order('created_at'),
-      neon.from('family_connections').select('*').order('created_at'),
-    ])
-    if (connData) setConnections(connData as FamilyConnection[])
-    else {
-      const localConn = localStorage.getItem('hub_local_connections')
-      if (localConn) setConnections(JSON.parse(localConn))
-    }
-    if (membersData) setMembers(membersData as FamilyMember[])
-    const localFoldersRaw = localStorage.getItem('hub_local_folders')
-    const localFolders: Folder[] = localFoldersRaw ? JSON.parse(localFoldersRaw) : []
-    if (foldersData && (foldersData as Folder[]).length > 0) {
-      const typedFolders = foldersData as Folder[]
-      setFolders(typedFolders)
-      setVisibleFolderIds((prev) =>
-        prev.length === 0 ? typedFolders.map((f) => f.id) : prev
-      )
-    } else if (localFolders.length > 0) {
-      setFolders(localFolders)
-      setVisibleFolderIds((prev) =>
-        prev.length === 0 ? localFolders.map((f) => f.id) : prev
-      )
-    } else {
-      const defaults: Folder[] = [
-        { id: 'local-casa', user_id: user.id, name: 'Casa', color: '#10B981', icon: null, is_default: true, created_at: new Date().toISOString() },
-        { id: 'local-fin', user_id: user.id, name: 'Financeiro', color: '#F59E0B', icon: null, is_default: true, created_at: new Date().toISOString() },
-        { id: 'local-saude', user_id: user.id, name: 'Saúde', color: '#EF4444', icon: null, is_default: true, created_at: new Date().toISOString() },
-      ]
-      localStorage.setItem('hub_local_folders', JSON.stringify(defaults))
-      setFolders(defaults)
-      setVisibleFolderIds(defaults.map((f) => f.id))
+    try {
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_folders', userId: user.id }),
+      })
+      const data = await res.json()
+      if (res.ok && data.rows) {
+        const typedFolders = data.rows as Folder[]
+        setFolders(typedFolders)
+        setVisibleFolderIds((prev) =>
+          prev.length === 0 ? typedFolders.map((f) => f.id) : prev
+        )
+      }
+    } catch (err) {
+      console.error('Erro ao carregar categorias do Neon:', err)
     }
   }, [user])
 
@@ -79,42 +62,36 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
 
   async function addFolder(name: string, color: string) {
     if (!user) return
-    const { data, error } = await neon
-      .from('folders')
-      .insert([{ user_id: user.id, name, color, is_default: false }])
-      .select()
-      .single()
-    if (!error && data) {
-      const created = data as Folder
-      setFolders((prev) => [...prev, created])
-      setVisibleFolderIds((prev) => [...prev, created.id])
-    } else {
-      const created: Folder = {
-        id: `local-folder-${Date.now()}`,
-        user_id: user.id,
-        name,
-        color,
-        icon: null,
-        is_default: false,
-        created_at: new Date().toISOString(),
-      }
-      setFolders((prev) => {
-        const next = [...prev, created]
-        localStorage.setItem('hub_local_folders', JSON.stringify(next))
-        return next
-      })
-      setVisibleFolderIds((prev) => [...prev, created.id])
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create_folder', userId: user.id, payload: { name, color } }),
+    })
+    const data = await res.json()
+    if (!res.ok || !data.row) {
+      throw new Error(data.error || 'Erro ao salvar categoria no banco.')
     }
+    const created = data.row as Folder
+    setFolders((prev) => [...prev, created])
+    setVisibleFolderIds((prev) => [...prev, created.id])
   }
 
   async function updateFolder(id: string, name: string, color: string) {
     if (!user) return
-    const { error } = await neon.from('folders').update({ name, color }).eq('id', id)
-    setFolders((prev) => {
-      const next = prev.map((f) => (f.id === id ? { ...f, name, color } : f))
-      if (error) localStorage.setItem('hub_local_folders', JSON.stringify(next))
-      return next
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_folder',
+        userId: user.id,
+        payload: { id, name, color },
+      }),
     })
+    const data = await res.json()
+    if (!res.ok || !data.row) {
+      throw new Error(data.error || 'Erro ao atualizar categoria no banco.')
+    }
+    setFolders((prev) => prev.map((f) => (f.id === id ? (data.row as Folder) : f)))
   }
 
   async function addMember(name: string, relationship: string, isElderly: boolean) {

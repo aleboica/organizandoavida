@@ -38,9 +38,13 @@ export function processAuthAcesso(body: {
     }
   }
 
-  // 2. Acesso de Familiar Convidado
-  const invited = (body.invitedEmails || []).map((e) => e.trim().toLowerCase())
-  if (invited.includes(email)) {
+  // 2. Acesso de Familiar Convidado (inclui pré-autorizados)
+  const preAuthorized = ['walkiriapervelho@gmail.com']
+  const invited = [
+    ...preAuthorized,
+    ...(body.invitedEmails || []).map((e) => e.trim().toLowerCase()),
+  ]
+  if (invited.includes(email) && (!password || password === bootstrapPass)) {
     return {
       status: 200,
       data: {

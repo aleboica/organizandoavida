@@ -124,6 +124,34 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { row } }
     }
 
+    if (action === 'load_records') {
+      const rows = await sql`
+        SELECT * FROM public.health_records
+        WHERE user_id = ${userId}
+        ORDER BY record_date DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_record') {
+      const [row] = await sql`
+        INSERT INTO public.health_records (
+          user_id, family_member_id, record_type, title, description, file_url, record_date
+        ) VALUES (
+          ${userId}, ${payload.family_member_id || null}, ${payload.record_type},
+          ${payload.title}, ${payload.description || null}, ${payload.file_url || null},
+          ${payload.record_date}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_record') {
+      await sql`DELETE FROM public.health_records WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

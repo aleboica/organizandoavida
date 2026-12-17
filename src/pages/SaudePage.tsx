@@ -72,7 +72,7 @@ export function SaudePage() {
   const loadAll = useCallback(async () => {
     if (!user) return
     setLoading(true)
-    const [{ data: a }, medsRes, { data: r }, { data: d }] = await Promise.all([
+    const [{ data: a }, medsRes, recsRes, { data: d }] = await Promise.all([
       neon
         .from('health_appointments')
         .select('*')
@@ -83,11 +83,11 @@ export function SaudePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'load_medications', userId: user.id }),
       }).then((res) => res.json()),
-      neon
-        .from('health_records')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('record_date', { ascending: false }),
+      fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_records', userId: user.id }),
+      }).then((res) => res.json()),
       neon
         .from('health_doctors')
         .select('*')
@@ -96,7 +96,7 @@ export function SaudePage() {
     ])
     if (a) setAppointments(a as HealthAppointment[])
     if (medsRes?.rows) setMedications(medsRes.rows as HealthMedication[])
-    if (r) setRecords(r as HealthRecord[])
+    if (recsRes?.rows) setRecords(recsRes.rows as HealthRecord[])
     if (d) setDoctors(d as HealthDoctor[])
     setLoading(false)
   }, [user])
@@ -371,27 +371,27 @@ export function SaudePage() {
 
   async function handleCreateRecord(e: FormEvent) {
     e.preventDefault()
-    const targetMember = recMemberId || defaultMemberId
-    if (!user || !targetMember || !recTitle.trim()) return
+    if (!user || !recTitle.trim()) return
 
-    const { data: created, error } = await neon
-      .from('health_records')
-      .insert([
-        {
-          user_id: user.id,
-          family_member_id: targetMember,
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_record',
+        userId: user.id,
+        payload: {
+          family_member_id: null,
           record_type: recordType,
           title: recTitle.trim(),
           description: recDesc.trim() || null,
           file_url: recFileUrl.trim() || null,
           record_date: recDate,
         },
-      ])
-      .select()
-      .single()
-
-    if (!error && created) {
-      setRecords((prev) => [created as HealthRecord, ...prev])
+      }),
+    })
+    const resJson = await res.json()
+    if (res.ok && resJson.row) {
+      setRecords((prev) => [resJson.row as HealthRecord, ...prev])
       setRecTitle('')
       setRecDesc('')
       setRecFileUrl('')
@@ -401,7 +401,11 @@ export function SaudePage() {
 
   async function handleDeleteRecord(id: string) {
     setRecords((prev) => prev.filter((r) => r.id !== id))
-    await neon.from('health_records').delete().eq('id', id)
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_record', userId: user?.id, payload: { id } }),
+    })
   }
 
   return (
@@ -682,6 +686,17 @@ export function SaudePage() {
                       Data: {new Date(r.record_date + 'T12:00:00').toLocaleDateString('pt-BR')}
                     </p>
                     {r.description && <p className="mt-1 text-sm text-slate-700">{r.description}</p>}
+                    {r.file_url && (
+                      <a
+                        href={r.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        download={r.file_url.startsWith('data:') ? r.title : undefined}
+                        className="mt-1.5 inline-block text-xs font-medium text-[#1E3A2F] hover:underline"
+                      >
+                        Abrir anexo / arquivo
+                      </a>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -993,29 +1008,16 @@ export function SaudePage() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900 mb-4">Novo Registro no Prontuário</h3>
             <form onSubmit={handleCreateRecord} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={recMemberId || defaultMemberId}
-                  onChange={(e) => setRecMemberId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                >
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={recordType}
-                  onChange={(e) => setRecordType(e.target.value as HealthRecordType)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="prescription">Receita Médica</option>
-                  <option value="exam_request">Pedido de Exame</option>
-                  <option value="exam_result">Resultado de Exame</option>
-                  <option value="clinical_note">Anotação Clínica</option>
-                </select>
-              </div>
+              <select
+                value={recordType}
+                onChange={(e) => setRecordType(e.target.value as HealthRecordType)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="prescription">Receita Médica</option>
+                <option value="exam_request">Pedido de Exame</option>
+                <option value="exam_result">Resultado de Exame</option>
+                <option value="clinical_note">Anotação Clínica</option>
+              </select>
               <input
                 type="text"
                 required
@@ -1045,6 +1047,27 @@ export function SaudePage() {
                 onChange={(e) => setRecFileUrl(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
+              <label className="flex items-center justify-between rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 cursor-pointer hover:bg-slate-50">
+                <span>
+                  {recFileUrl.startsWith('data:')
+                    ? 'Arquivo anexado com sucesso!'
+                    : 'Ou anexar qualquer arquivo / foto do dispositivo'}
+                </span>
+                <input
+                  type="file"
+                  accept="*/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    const reader = new FileReader()
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setRecFileUrl(reader.result)
+                    }
+                    reader.readAsDataURL(file)
+                  }}
+                />
+              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

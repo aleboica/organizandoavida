@@ -12,7 +12,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const { tipo, texto, imageBase64, mimeType } = req.body || {}
-    const validTypes = ['boleto', 'consulta', 'receita', 'agenda']
+    const validTypes = ['boleto', 'consulta', 'receita', 'agenda', 'fatura']
     if ((!texto && !imageBase64) || !validTypes.includes(tipo)) {
       return res.status(400).json({ error: 'Parâmetros inválidos.' })
     }
@@ -108,6 +108,43 @@ export default async function handler(req: any, res: any) {
         },
       })
       return res.status(200).json(JSON.parse(response.text || '{}'))
+    }
+
+    if (tipo === 'fatura') {
+      parts.push({
+        text: `Extraia todos os lançamentos desta fatura de cartão de crédito ou extrato bancário (ignorar pagamento de fatura anterior). Retorne um objeto JSON com o array "items", onde cada item tem: date (YYYY-MM-DD), description, amount (number positivo), account_type ("credit" ou "debit"), category (ex: Alimentação, Saúde, Transporte, Casa, Lazer, Outros) e subcategory:${
+          texto ? `\n\n${texto}` : ''
+        }`,
+      })
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              items: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    date: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                    amount: { type: Type.NUMBER },
+                    account_type: { type: Type.STRING },
+                    category: { type: Type.STRING },
+                    subcategory: { type: Type.STRING },
+                  },
+                  required: ['date', 'description', 'amount'],
+                },
+              },
+            },
+            required: ['items'],
+          },
+        },
+      })
+      return res.status(200).json(JSON.parse(response.text || '{"items":[]}'))
     }
 
     // tipo === 'agenda'

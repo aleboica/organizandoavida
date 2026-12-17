@@ -22,9 +22,6 @@ function formatAuthError(err: unknown): string {
   if (message.includes('INVALID_ORIGIN') || message.includes('403')) {
     return 'Origem não autorizada (403 / INVALID_ORIGIN). Cadastre este domínio nos Trusted Domains do Neon Auth.'
   }
-  if (message.toLowerCase().includes('invalid') || message.toLowerCase().includes('credentials')) {
-    return 'E-mail ou senha inválidos. Verifique seus dados e tente novamente.'
-  }
   return message || 'Não foi possível autenticar. Tente novamente.'
 }
 

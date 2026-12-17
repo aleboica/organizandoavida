@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { parseIcsText } from './api/importar-google-agenda'
+import { processAuthAcesso } from './api/auth-acesso'
 
 export default defineConfig({
   plugins: [
@@ -37,6 +38,25 @@ export default defineConfig({
             } catch {
               res.statusCode = 500
               res.end(JSON.stringify({ error: 'Erro ao processar .ics.' }))
+            }
+          })
+        })
+        server.middlewares.use('/api/auth-acesso', (req, res, next) => {
+          if (req.method !== 'POST') return next()
+          let body = ''
+          req.on('data', (chunk) => {
+            body += chunk
+          })
+          req.on('end', () => {
+            try {
+              const parsed = JSON.parse(body || '{}')
+              const result = processAuthAcesso(parsed)
+              res.statusCode = result.status
+              res.setHeader('Content-Type', 'application/json')
+              res.end(JSON.stringify(result.data))
+            } catch {
+              res.statusCode = 500
+              res.end(JSON.stringify({ error: 'Erro interno na autenticação.' }))
             }
           })
         })

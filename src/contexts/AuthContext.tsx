@@ -1,96 +1,77 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
-import { neon, ensureInitialFamilySetup } from '../lib/neon'
+import { ensureInitialFamilySetup } from '../lib/neon'
 
 interface AuthUser {
   id: string
   email: string
   name?: string
+  role?: 'admin' | 'member'
 }
 
 interface AuthContextType {
   user: AuthUser | null
   loading: boolean
-  signIn: (email: string, password: string) => Promise<void>
+  signIn: (email: string, password: string, name?: string) => Promise<void>
   signUp: (name: string, email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
-
-function formatAuthError(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err)
-  if (message.includes('INVALID_ORIGIN') || message.includes('403')) {
-    return 'Origem não autorizada (403 / INVALID_ORIGIN). Cadastre este domínio nos Trusted Domains do Neon Auth.'
-  }
-  return message || 'Não foi possível autenticar. Tente novamente.'
-}
+const SESSION_KEY = 'hub_familiar_session_user'
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY)
+      return raw ? (JSON.parse(raw) as AuthUser) : null
+    } catch {
+      return null
+    }
+  })
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    let active = true
-    async function loadSession() {
-      try {
-        const { data } = await neon.auth.getSession()
-        if (active && data?.user) {
-          setUser({
-            id: data.user.id,
-            email: data.user.email,
-            name: data.user.name ?? undefined,
-          })
-        }
-      } catch (err) {
-        console.error('Erro ao restaurar sessão:', err)
-      } finally {
-        if (active) setLoading(false)
-      }
+    if (user) {
+      ensureInitialFamilySetup(user.id, user.name)
     }
-    loadSession()
-    return () => {
-      active = false
-    }
-  }, [])
+  }, [user])
 
-  async function signIn(email: string, password: string) {
-    try {
-      const { data, error } = await neon.auth.signIn.email({ email, password })
-      if (error) throw new Error(error.message)
-      if (data?.user) {
-        const authUser: AuthUser = {
-          id: data.user.id,
-          email: data.user.email,
-          name: data.user.name ?? undefined,
-        }
-        setUser(authUser)
-        await ensureInitialFamilySetup(authUser.id, authUser.name)
-      }
-    } catch (err) {
-      throw new Error(formatAuthError(err))
+  async function authenticate(email: string, password: string, name?: string) {
+    const localConnRaw = localStorage.getItem('hub_local_connections')
+    const localConns: { connected_email?: string }[] = localConnRaw
+      ? JSON.parse(localConnRaw)
+      : []
+    const invitedEmails = localConns
+      .map((c) => c.connected_email)
+      .filter((e): e is string => Boolean(e))
+
+    const res = await fetch('/api/auth-acesso', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name, invitedEmails }),
+    })
+
+    const data = await res.json()
+    if (!res.ok || !data.user) {
+      throw new Error(data.error || 'Não foi possível autenticar.')
     }
+
+    const authUser: AuthUser = data.user
+    localStorage.setItem(SESSION_KEY, JSON.stringify(authUser))
+    setUser(authUser)
+    await ensureInitialFamilySetup(authUser.id, authUser.name)
+  }
+
+  async function signIn(email: string, password: string, name?: string) {
+    await authenticate(email, password, name)
   }
 
   async function signUp(name: string, email: string, password: string) {
-    try {
-      const { data, error } = await neon.auth.signUp.email({ name, email, password })
-      if (error) throw new Error(error.message)
-      if (data?.user) {
-        const authUser: AuthUser = {
-          id: data.user.id,
-          email: data.user.email,
-          name: data.user.name ?? name,
-        }
-        setUser(authUser)
-        await ensureInitialFamilySetup(authUser.id, authUser.name)
-      }
-    } catch (err) {
-      throw new Error(formatAuthError(err))
-    }
+    await authenticate(email, password, name)
   }
 
   async function signOut() {
-    await neon.auth.signOut()
+    localStorage.removeItem(SESSION_KEY)
     setUser(null)
   }
 

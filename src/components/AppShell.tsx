@@ -58,6 +58,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <NavLink
+              to="/simples"
+              className="hidden sm:inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+            >
+              Modo Simples
+            </NavLink>
             <button
               type="button"
               onClick={() => setShowFamilyModal(true)}

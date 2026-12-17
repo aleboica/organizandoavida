@@ -10,6 +10,7 @@ import { AgendaPage } from './pages/AgendaPage'
 import { FinanceiroPage } from './pages/FinanceiroPage'
 import { SaudePage } from './pages/SaudePage'
 import { DocumentosPage } from './pages/DocumentosPage'
+import { ModoSimplificadoPage } from './pages/ModoSimplificadoPage'
 import { LandingPage } from './pages/LandingPage'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -72,6 +73,7 @@ export function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/simples" element={<ModoSimplificadoPage />} />
             <Route path="*" element={<Navigate to="/agenda" replace />} />
           </Routes>
         </BrowserRouter>

@@ -307,6 +307,137 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { ok: true } }
     }
 
+    if (action === 'load_budget') {
+      const rows = await sql`
+        SELECT * FROM public.budget_transactions
+        WHERE user_id = ${userId}
+        ORDER BY date DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'save_budget') {
+      const inserted = []
+      for (const it of payload.items || []) {
+        const [row] = await sql`
+          INSERT INTO public.budget_transactions (
+            user_id, date, description, amount, account_type, category, subcategory
+          ) VALUES (
+            ${userId}, ${it.date}, ${it.description}, ${it.amount},
+            ${it.account_type || 'credit'}, ${it.category || 'Outros'}, ${it.subcategory || 'Geral'}
+          )
+          RETURNING *
+        `
+        inserted.push(row)
+      }
+      return { status: 200, data: { rows: inserted } }
+    }
+
+    if (action === 'load_properties') {
+      const rows = await sql`
+        SELECT * FROM public.properties
+        WHERE user_id = ${userId}
+        ORDER BY created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_property') {
+      const [row] = await sql`
+        INSERT INTO public.properties (
+          user_id, name, address, tenant_name, rent_amount, due_day,
+          condo_amount, iptu_amount, contract_url, notes
+        ) VALUES (
+          ${userId}, ${payload.name}, ${payload.address || null}, ${payload.tenant_name || null},
+          ${payload.rent_amount || 0}, ${payload.due_day || 5}, ${payload.condo_amount || 0},
+          ${payload.iptu_amount || 0}, ${payload.contract_url || null}, ${payload.notes || null}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_property') {
+      await sql`DELETE FROM public.properties WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
+    if (action === 'load_appointments') {
+      const rows = await sql`
+        SELECT * FROM public.health_appointments
+        WHERE user_id = ${userId}
+        ORDER BY appointment_at ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_appointment') {
+      const [row] = await sql`
+        INSERT INTO public.health_appointments (
+          user_id, family_member_id, folder_id, doctor_name, specialty, location,
+          appointment_at, preparation_notes, status, reimbursement_eligible,
+          reimbursement_amount, reimbursement_status, reimbursement_receipt_url, source_email_raw
+        ) VALUES (
+          ${userId}, ${payload.family_member_id || null}, ${payload.folder_id || null},
+          ${payload.doctor_name}, ${payload.specialty || null}, ${payload.location || null},
+          ${payload.appointment_at}, ${payload.preparation_notes || null}, 'scheduled',
+          ${Boolean(payload.reimbursement_eligible)}, ${payload.reimbursement_amount ?? null},
+          ${payload.reimbursement_status || 'pending'}, ${payload.reimbursement_receipt_url || null},
+          ${payload.source_email_raw || null}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'toggle_appointment') {
+      const [row] = await sql`
+        UPDATE public.health_appointments
+        SET status = ${payload.status}
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'load_doctors') {
+      const rows = await sql`
+        SELECT * FROM public.health_doctors
+        WHERE user_id = ${userId}
+        ORDER BY name ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'load_documents') {
+      const rows = await sql`
+        SELECT * FROM public.documents_vault
+        WHERE user_id = ${userId}
+        ORDER BY created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_document') {
+      const [row] = await sql`
+        INSERT INTO public.documents_vault (
+          user_id, category, title, doc_number, issuer, issue_date, expiry_date, file_url, notes
+        ) VALUES (
+          ${userId}, ${payload.category || 'Pessoais'}, ${payload.title},
+          ${payload.doc_number || null}, ${payload.issuer || null},
+          ${payload.issue_date || null}, ${payload.expiry_date || null},
+          ${payload.file_url || null}, ${payload.notes || null}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_document') {
+      await sql`DELETE FROM public.documents_vault WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
     if (action === 'load_appointments') {
       const rows = await sql`
         SELECT * FROM public.health_appointments

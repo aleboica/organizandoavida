@@ -414,31 +414,18 @@ export function AgendaPage() {
       source_type: 'manual' as const,
     }
 
-    const { data, error } = await neon.from('agenda_items').insert([copyPayload]).select().single()
-    if (!error && data) {
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create_agenda', userId: user.id, payload: copyPayload }),
+    })
+    const resJson = await res.json()
+    if (res.ok && resJson.row) {
       setItems((prev) =>
-        [...prev, data as AgendaItem].sort(
+        [...prev, resJson.row as AgendaItem].sort(
           (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
         )
       )
-    } else {
-      const localCopy: AgendaItem = {
-        ...copyPayload,
-        id: `local-${Date.now()}`,
-        is_completed: false,
-        completed_at: null,
-        recurrence_days: null,
-        google_event_id: null,
-        source_id: null,
-        created_at: new Date().toISOString(),
-      }
-      setItems((prev) => {
-        const next = [...prev, localCopy].sort(
-          (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
-        )
-        localStorage.setItem('hub_local_agenda_items', JSON.stringify(next))
-        return next
-      })
     }
     setDuplicateTargetItem(null)
   }

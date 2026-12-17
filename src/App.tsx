@@ -10,6 +10,7 @@ import { AgendaPage } from './pages/AgendaPage'
 import { FinanceiroPage } from './pages/FinanceiroPage'
 import { SaudePage } from './pages/SaudePage'
 import { DocumentosPage } from './pages/DocumentosPage'
+import { AssistentePage } from './pages/AssistentePage'
 import { ModoSimplificadoPage } from './pages/ModoSimplificadoPage'
 import { LandingPage } from './pages/LandingPage'
 
@@ -70,6 +71,14 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <DocumentosPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/assistente"
+              element={
+                <ProtectedRoute>
+                  <AssistentePage />
                 </ProtectedRoute>
               }
             />

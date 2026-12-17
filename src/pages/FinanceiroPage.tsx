@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Camera, CheckCircle2, Copy, FileText, Plus, Printer, Trash2 } from 'lucide-react'
+import { BudgetModule } from '../components/BudgetModule'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
@@ -11,6 +12,7 @@ export function FinanceiroPage() {
 
   const [entries, setEntries] = useState<FinancialEntry[]>([])
   const [loading, setLoading] = useState(true)
+  const [finTab, setFinTab] = useState<'entries' | 'budget'>('entries')
   const [typeFilter, setTypeFilter] = useState<'all' | FinancialType>('all')
   const [quickFilter, setQuickFilter] = useState<'all' | 'due5' | 'pending' | 'overdue' | 'settled'>('all')
   const [showModal, setShowModal] = useState(false)
@@ -354,6 +356,36 @@ export function FinanceiroPage() {
         </div>
       </div>
 
+      {/* Sub-abas do Financeiro */}
+      <div className="flex flex-wrap gap-1.5 border-b border-zinc-200/80 pb-2.5 print:hidden">
+        <button
+          type="button"
+          onClick={() => setFinTab('entries')}
+          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+            finTab === 'entries'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+          }`}
+        >
+          Contas a Pagar e Receber
+        </button>
+        <button
+          type="button"
+          onClick={() => setFinTab('budget')}
+          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+            finTab === 'budget'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+          }`}
+        >
+          Orçamento & Fatura
+        </button>
+      </div>
+
+      {finTab === 'budget' ? (
+        <BudgetModule />
+      ) : (
+        <>
       {/* Resumo Rápido */}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
@@ -702,6 +734,8 @@ export function FinanceiroPage() {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   )

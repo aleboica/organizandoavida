@@ -28,15 +28,9 @@ function formatAuthError(err: unknown): string {
   return message || 'Não foi possível autenticar. Tente novamente.'
 }
 
-const DEFAULT_SINGLE_USER: AuthUser = {
-  id: '00000000-0000-0000-0000-000000000001',
-  email: 'usuario@hubfamiliar.local',
-  name: 'Minha Agenda',
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(DEFAULT_SINGLE_USER)
-  const [loading, setLoading] = useState(false)
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let active = true
@@ -49,11 +43,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: data.user.email,
             name: data.user.name ?? undefined,
           })
-        } else if (active) {
-          await ensureInitialFamilySetup(DEFAULT_SINGLE_USER.id, DEFAULT_SINGLE_USER.name)
         }
       } catch (err) {
-        console.error('Usando modo aberto para 1 pessoa:', err)
+        console.error('Erro ao restaurar sessão:', err)
       } finally {
         if (active) setLoading(false)
       }

@@ -59,6 +59,22 @@ export interface FamilyConnection {
   created_at: string
 }
 
+export interface EventShareRequest {
+  id: string
+  source_agenda_item_id: string
+  sender_user_id: string
+  sender_name: string
+  recipient_user_id: string
+  title: string
+  description: string | null
+  start_at: string
+  end_at: string | null
+  all_day: boolean
+  status: 'pending' | 'accepted' | 'rejected'
+  created_at: string
+  responded_at: string | null
+}
+
 export type FinancialType = 'payable' | 'receivable'
 export type FinancialStatus = 'pending' | 'paid' | 'received'
 

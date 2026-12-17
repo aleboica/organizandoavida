@@ -9,6 +9,7 @@ import { RegisterPage } from './pages/RegisterPage'
 import { AgendaPage } from './pages/AgendaPage'
 import { FinanceiroPage } from './pages/FinanceiroPage'
 import { SaudePage } from './pages/SaudePage'
+import { LandingPage } from './pages/LandingPage'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -35,6 +36,7 @@ export function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
+            <Route path="/apresentacao" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/cadastro" element={<RegisterPage />} />
             <Route

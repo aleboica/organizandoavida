@@ -15,7 +15,7 @@ import {
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
-import type { AgendaItem } from '../types/database'
+import type { AgendaItem, EventShareRequest } from '../types/database'
 
 type ViewMode = 'month' | 'week' | 'day'
 
@@ -58,6 +58,8 @@ export function AgendaPage() {
   const [editingSharedFrom, setEditingSharedFrom] = useState<string | null>(null)
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
   const [showGoogleModal, setShowGoogleModal] = useState(false)
+  const [showInvitesModal, setShowInvitesModal] = useState(false)
+  const [pendingRequests, setPendingRequests] = useState<EventShareRequest[]>([])
   const [icsUrl, setIcsUrl] = useState(() => localStorage.getItem('hub_google_ics_url') || '')
   const [syncingGoogle, setSyncingGoogle] = useState(false)
   const [googleSyncMsg, setGoogleSyncMsg] = useState('')
@@ -104,10 +106,17 @@ export function AgendaPage() {
   const loadItems = useCallback(async () => {
     if (!user) return
     setLoading(true)
-    const [{ data, error }, { data: partData }] = await Promise.all([
+    const [{ data, error }, { data: partData }, { data: reqData }] = await Promise.all([
       neon.from('agenda_items').select('*').eq('user_id', user.id).order('start_at', { ascending: true }),
       neon.from('agenda_item_participants').select('agenda_item_id, family_member_id').eq('user_id', user.id),
+      neon
+        .from('event_share_requests')
+        .select('*')
+        .eq('recipient_user_id', user.id)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false }),
     ])
+    if (reqData) setPendingRequests(reqData as EventShareRequest[])
     const localRaw = localStorage.getItem('hub_local_agenda_items')
     const localItems: AgendaItem[] = localRaw ? JSON.parse(localRaw) : []
     if (!error && data && (data as AgendaItem[]).length > 0) {
@@ -567,26 +576,23 @@ export function AgendaPage() {
 
       if (sharedMemberIds.length > 0) {
         const senderLabel = user.name || user.email
-        const copies = sharedMemberIds
+        const requests = sharedMemberIds
           .map((connId) => connections.find((c) => c.id === connId))
           .filter((c): c is NonNullable<typeof c> => Boolean(c && c.connected_user_id))
           .map((c) => ({
-            user_id: c.connected_user_id!,
-            folder_id: null,
+            source_agenda_item_id: created.id,
+            sender_user_id: user.id,
+            sender_name: senderLabel,
+            recipient_user_id: c.connected_user_id!,
             title: created.title,
             description: created.description,
             start_at: created.start_at,
             end_at: created.end_at,
             all_day: created.all_day,
-            recurrence_rule: created.recurrence_rule,
-            alarm_minutes_before: created.alarm_minutes_before,
-            source_type: 'manual',
-            shared_from_user_id: user.id,
-            shared_from_label: senderLabel,
-            origin_event_id: created.id,
+            status: 'pending',
           }))
-        if (copies.length > 0) {
-          await neon.from('agenda_items').insert(copies)
+        if (requests.length > 0) {
+          await neon.from('event_share_requests').insert(requests)
         }
       }
       setItems((prev) =>
@@ -668,6 +674,37 @@ export function AgendaPage() {
     } finally {
       setSyncingGoogle(false)
     }
+  }
+
+  async function handleRespondShareRequest(
+    req: EventShareRequest,
+    decision: 'accepted' | 'rejected'
+  ) {
+    if (!user) return
+    await neon
+      .from('event_share_requests')
+      .update({ status: decision, responded_at: new Date().toISOString() })
+      .eq('id', req.id)
+
+    if (decision === 'accepted') {
+      await neon.from('agenda_items').insert([
+        {
+          user_id: user.id,
+          folder_id: folders[0]?.id || null,
+          title: req.title,
+          description: req.description,
+          start_at: req.start_at,
+          end_at: req.end_at,
+          all_day: req.all_day,
+          source_type: 'manual',
+          shared_from_user_id: req.sender_user_id,
+          shared_from_label: req.sender_name,
+          origin_event_id: req.source_agenda_item_id,
+        },
+      ])
+      await loadItems()
+    }
+    setPendingRequests((prev) => prev.filter((r) => r.id !== req.id))
   }
 
   function buildGoogleCalendarUrl(item: AgendaItem) {
@@ -778,6 +815,20 @@ export function AgendaPage() {
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowInvitesModal(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors duration-150 cursor-pointer"
+          >
+            <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Convites de eventos</span>
+            {pendingRequests.length > 0 && (
+              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#1E3A2F] px-1 text-[10px] font-semibold text-white">
+                {pendingRequests.length}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"
@@ -1817,6 +1868,72 @@ export function AgendaPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Convites de Eventos (Aceitar / Recusar) */}
+      {showInvitesModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/30 p-4">
+          <div className="w-full max-w-lg rounded-lg border border-zinc-200 bg-white p-6 shadow-sm max-h-[85vh] overflow-y-auto">
+            <h3 className="text-base font-semibold text-zinc-900 mb-1">Convites de Eventos</h3>
+            <p className="text-xs text-zinc-500 mb-4">
+              Eventos enviados por familiares aguardando sua aprovação.
+            </p>
+            {pendingRequests.length === 0 ? (
+              <p className="py-6 text-center text-sm text-zinc-500">
+                Nenhum convite pendente no momento.
+              </p>
+            ) : (
+              <div className="divide-y divide-zinc-100">
+                {pendingRequests.map((req) => (
+                  <div key={req.id} className="py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#1E3A2F] bg-emerald-50 border border-emerald-200 rounded px-2 py-0.5">
+                        Enviado por {req.sender_name}
+                      </span>
+                      <span className="text-xs tabular-nums text-zinc-500">
+                        {new Date(req.start_at).toLocaleString('pt-BR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-sm font-semibold text-zinc-900">{req.title}</p>
+                    {req.description && (
+                      <p className="text-xs text-zinc-600">{req.description}</p>
+                    )}
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleRespondShareRequest(req, 'accepted')}
+                        className="h-8 rounded-md bg-[#1E3A2F] px-3 text-xs font-medium text-white hover:bg-[#162B23] cursor-pointer"
+                      >
+                        Aceitar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRespondShareRequest(req, 'rejected')}
+                        className="h-8 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                      >
+                        Recusar
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowInvitesModal(false)}
+                className="h-9 rounded-md border border-zinc-200 px-3.5 text-xs font-medium text-zinc-700 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
           </div>
         </div>
       )}

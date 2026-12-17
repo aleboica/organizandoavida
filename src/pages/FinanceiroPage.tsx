@@ -123,14 +123,15 @@ export function FinanceiroPage() {
     if (!error && createdEntry) {
       const entry = createdEntry as FinancialEntry
 
-      // Cria automaticamente tarefa na Agenda na data de vencimento
-      const { data: agendaItem } = await neon
-        .from('agenda_items')
-        .insert([
-          {
-            user_id: user.id,
+      // Cria automaticamente tarefa na Agenda na data de vencimento via /api/db
+      const agendaRes = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_agenda',
+          userId: user.id,
+          payload: {
             folder_id: financeFolder?.id || null,
-            family_member_id: targetMemberId,
             title: `${type === 'payable' ? 'Pagar' : 'Receber'}: ${entry.title} (R$ ${Number(
               entry.amount
             ).toFixed(2)})`,
@@ -140,11 +141,11 @@ export function FinanceiroPage() {
             recurrence_rule: recurrenceMonthly ? 'monthly' : 'none',
             alarm_minutes_before: 60,
             source_type: 'financial',
-            source_id: entry.id,
           },
-        ])
-        .select()
-        .single()
+        }),
+      })
+      const agendaJson = await agendaRes.json()
+      const agendaItem = agendaJson.row
 
       if (agendaItem) {
         await neon

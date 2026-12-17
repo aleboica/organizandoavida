@@ -49,6 +49,7 @@ export function SaudePage() {
   const [reimbStatus, setReimbStatus] = useState<'pending' | 'requested' | 'reimbursed'>('pending')
   const [reimbReceiptUrl, setReimbReceiptUrl] = useState('')
   const [quickSymptomNote, setQuickSymptomNote] = useState('')
+  const [doseLog, setDoseLog] = useState<Record<string, string>>({})
 
   // Medication form
   const [medMemberId, setMedMemberId] = useState('')
@@ -72,12 +73,12 @@ export function SaudePage() {
   const loadAll = useCallback(async () => {
     if (!user) return
     setLoading(true)
-    const [{ data: a }, medsRes, recsRes, { data: d }] = await Promise.all([
-      neon
-        .from('health_appointments')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('appointment_at', { ascending: true }),
+    const [apptsRes, medsRes, recsRes, docsRes] = await Promise.all([
+      fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_appointments', userId: user.id }),
+      }).then((res) => res.json()),
       fetch('/api/db', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -88,16 +89,16 @@ export function SaudePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'load_records', userId: user.id }),
       }).then((res) => res.json()),
-      neon
-        .from('health_doctors')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('name', { ascending: true }),
+      fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_doctors', userId: user.id }),
+      }).then((res) => res.json()),
     ])
-    if (a) setAppointments(a as HealthAppointment[])
+    if (apptsRes?.rows) setAppointments(apptsRes.rows as HealthAppointment[])
     if (medsRes?.rows) setMedications(medsRes.rows as HealthMedication[])
     if (recsRes?.rows) setRecords(recsRes.rows as HealthRecord[])
-    if (d) setDoctors(d as HealthDoctor[])
+    if (docsRes?.rows) setDoctors(docsRes.rows as HealthDoctor[])
     setLoading(false)
   }, [user])
 
@@ -225,60 +226,51 @@ export function SaudePage() {
 
   async function handleCreateAppointment(e: FormEvent) {
     e.preventDefault()
-    const targetMember = apptMemberId || defaultMemberId
-    if (!user || !targetMember || !doctorName.trim()) return
+    if (!user || !doctorName.trim()) return
 
-    const { data: created, error } = await neon
-      .from('health_appointments')
-      .insert([
-        {
-          user_id: user.id,
-          family_member_id: targetMember,
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_appointment',
+        userId: user.id,
+        payload: {
+          family_member_id: null,
           folder_id: healthFolder?.id || null,
           doctor_name: doctorName.trim(),
           specialty: specialty.trim() || null,
           location: location.trim() || null,
           appointment_at: new Date(appointmentAt).toISOString(),
           preparation_notes: prepNotes.trim() || null,
-          status: 'scheduled',
           reimbursement_eligible: reimbEligible,
           reimbursement_amount: reimbEligible && reimbAmount ? Number(reimbAmount) : null,
           reimbursement_status: reimbEligible ? reimbStatus : 'pending',
-          reimbursement_receipt_url: reimbEligible && reimbReceiptUrl.trim() ? reimbReceiptUrl.trim() : null,
+          reimbursement_receipt_url:
+            reimbEligible && reimbReceiptUrl.trim() ? reimbReceiptUrl.trim() : null,
           source_email_raw: emailRaw.trim() || null,
         },
-      ])
-      .select()
-      .single()
-
-    if (!error && created) {
-      const appt = created as HealthAppointment
-      const { data: agendaItem } = await neon
-        .from('agenda_items')
-        .insert([
-          {
-            user_id: user.id,
+      }),
+    })
+    const resJson = await res.json()
+    if (res.ok && resJson.row) {
+      const appt = resJson.row as HealthAppointment
+      await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_agenda',
+          userId: user.id,
+          payload: {
             folder_id: healthFolder?.id || null,
-            family_member_id: targetMember,
             title: `Consulta: ${appt.doctor_name}${appt.specialty ? ` (${appt.specialty})` : ''}`,
             description: [appt.location, appt.preparation_notes].filter(Boolean).join(' • ') || null,
+            location: appt.location || null,
             start_at: appt.appointment_at,
             alarm_minutes_before: 60,
             source_type: 'health_appointment',
-            source_id: appt.id,
           },
-        ])
-        .select()
-        .single()
-
-      if (agendaItem) {
-        await neon
-          .from('health_appointments')
-          .update({ agenda_item_id: agendaItem.id })
-          .eq('id', appt.id)
-        appt.agenda_item_id = agendaItem.id
-      }
-
+        }),
+      })
       setAppointments((prev) => [...prev, appt])
       setDoctorName('')
       setSpecialty('')
@@ -453,6 +445,46 @@ export function SaudePage() {
         </div>
       </div>
 
+      {/* Dashboard de Saúde */}
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Próximas Consultas
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-900">
+            {appointments.filter((a) => a.status === 'scheduled').length}
+          </p>
+        </div>
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Medicações Ativas
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-[#1E3A2F]">
+            {medications.length}
+          </p>
+        </div>
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Reembolsos Pendentes
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-amber-700">
+            {
+              appointments.filter(
+                (a) => a.reimbursement_eligible && a.reimbursement_status !== 'reimbursed'
+              ).length
+            }
+          </p>
+        </div>
+        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Prontuário
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-900">
+            {records.length}
+          </p>
+        </div>
+      </div>
+
       {/* Sub-abas */}
       <div className="flex flex-wrap gap-1.5 border-b border-zinc-200/80 pb-2.5">
         <button
@@ -618,6 +650,38 @@ export function SaudePage() {
                     {m.tapering_notes && (
                       <p className="mt-1 text-xs text-slate-500">{m.tapering_notes}</p>
                     )}
+                    {doseLog[m.id] && (
+                      <p className="mt-1 text-xs font-medium text-[#1E3A2F]">{doseLog[m.id]}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDoseLog((p) => ({
+                          ...p,
+                          [m.id]: `Tomado às ${new Date().toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}`,
+                        }))
+                      }
+                      className="h-8 rounded-md bg-[#1E3A2F] px-3 text-xs font-medium text-white hover:bg-[#162B23] cursor-pointer"
+                    >
+                      Tomei
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDoseLog((p) => ({
+                          ...p,
+                          [m.id]: 'Dose adiada',
+                        }))
+                      }
+                      className="h-8 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                    >
+                      Adiar
+                    </button>
                   </div>
                 </div>
               )

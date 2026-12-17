@@ -307,6 +307,53 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { ok: true } }
     }
 
+    if (action === 'load_appointments') {
+      const rows = await sql`
+        SELECT * FROM public.health_appointments
+        WHERE user_id = ${userId}
+        ORDER BY appointment_at ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_appointment') {
+      const [row] = await sql`
+        INSERT INTO public.health_appointments (
+          user_id, family_member_id, folder_id, doctor_name, specialty, location,
+          appointment_at, preparation_notes, status, reimbursement_eligible,
+          reimbursement_amount, reimbursement_status, reimbursement_receipt_url, source_email_raw
+        ) VALUES (
+          ${userId}, ${payload.family_member_id || null}, ${payload.folder_id || null},
+          ${payload.doctor_name}, ${payload.specialty || null}, ${payload.location || null},
+          ${payload.appointment_at}, ${payload.preparation_notes || null}, 'scheduled',
+          ${Boolean(payload.reimbursement_eligible)}, ${payload.reimbursement_amount ?? null},
+          ${payload.reimbursement_status || 'pending'}, ${payload.reimbursement_receipt_url || null},
+          ${payload.source_email_raw || null}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'toggle_appointment') {
+      const [row] = await sql`
+        UPDATE public.health_appointments
+        SET status = ${payload.status}
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'load_doctors') {
+      const rows = await sql`
+        SELECT * FROM public.health_doctors
+        WHERE user_id = ${userId}
+        ORDER BY name ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

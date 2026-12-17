@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Calendar, Check, HeartPulse, LogOut, Users, Wallet } from 'lucide-react'
+import { Calendar, Check, FolderLock, HeartPulse, LogOut, Users, Wallet } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import { AccessibilityBar } from './AccessibilityBar'
@@ -25,6 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: '/agenda', label: 'Agenda', icon: Calendar },
     { to: '/financeiro', label: 'Financeiro', icon: Wallet },
     { to: '/saude', label: 'Saúde', icon: HeartPulse },
+    { to: '/documentos', label: 'Cofre', icon: FolderLock },
   ]
 
   return (

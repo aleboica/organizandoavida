@@ -1,0 +1,105 @@
+# PROMPT 12 | PWA, SAMSUNG ANDROID E VALIDAÇÃO FINAL
+
+Preparar o Hub Familiar para instalação como aplicativo nos celulares Samsung.
+
+## PWA
+
+Implementar:
+- manifest.webmanifest.
+- Nome Hub Familiar.
+- Short name Hub.
+- Ícones 192x192 e 512x512.
+- Ícone maskable.
+- Theme color.
+- Background color.
+- Display standalone.
+- Service Worker.
+- HTTPS.
+- Meta tags mobile.
+
+## INSTALAÇÃO SAMSUNG
+
+Preparar instalação pelo:
+- Google Chrome Android.
+- Samsung Internet.
+
+Criar instruções dentro do Hub:
+
+"Como adicionar o Hub à tela inicial".
+
+Detectar quando já estiver instalado.
+
+Ao abrir pelo ícone, funcionar em janela própria sem barra de endereço.
+
+## EXPERIÊNCIA MOBILE
+
+Testar:
+- Login.
+- Sessão.
+- Navegação.
+- Agenda.
+- Financeiro.
+- Saúde.
+- Upload.
+- Compartilhamento.
+- Notificações.
+- Modo simplificado.
+
+## NOTIFICAÇÕES PUSH
+
+Implementar infraestrutura apropriada para:
+- Lembretes.
+- Contas.
+- Medicamentos.
+- Consultas.
+- Compartilhamentos.
+
+As notificações devem funcionar mesmo com o aplicativo fechado quando suportadas pelo navegador e sistema operacional.
+
+## SEGURANÇA
+
+Revisar:
+- Autenticação.
+- Autorização.
+- Isolamento dos perfis.
+- Credenciais.
+- Arquivos.
+- Variáveis de ambiente.
+- APIs.
+- Logs.
+
+## TESTES RESPONSIVOS
+
+Testar:
+- Desktop 1920px.
+- Notebook 1366px.
+- Tablet.
+- Samsung tela pequena.
+- Samsung tela grande.
+
+## REGRESSÃO
+
+Confirmar que todas as funcionalidades anteriores continuam funcionando.
+
+Testar dois usuários reais de teste.
+
+## PUBLICAÇÃO
+
+Validar build de produção e preview na Vercel.
+
+Não publicar alterações destrutivas sem autorização.
+
+## ENTREGA FINAL
+
+Apresentar:
+- Funcionalidades concluídas.
+- Pendências.
+- Testes executados.
+- Problemas encontrados.
+- Segurança.
+- Instalação Samsung.
+- Status de produção.
+
+Atualizar HUB_PROJECT_STATUS.md e HUB_ARCHITECTURE.md.
+
+O Hub só estará concluído quando as funcionalidades estiverem integradas, funcionais e testadas.

@@ -354,6 +354,35 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { rows } }
     }
 
+    if (action === 'load_documents') {
+      const rows = await sql`
+        SELECT * FROM public.documents_vault
+        WHERE user_id = ${userId}
+        ORDER BY created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_document') {
+      const [row] = await sql`
+        INSERT INTO public.documents_vault (
+          user_id, category, title, doc_number, issuer, issue_date, expiry_date, file_url, notes
+        ) VALUES (
+          ${userId}, ${payload.category || 'Pessoais'}, ${payload.title},
+          ${payload.doc_number || null}, ${payload.issuer || null},
+          ${payload.issue_date || null}, ${payload.expiry_date || null},
+          ${payload.file_url || null}, ${payload.notes || null}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_document') {
+      await sql`DELETE FROM public.documents_vault WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

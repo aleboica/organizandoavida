@@ -9,6 +9,7 @@ import { RegisterPage } from './pages/RegisterPage'
 import { AgendaPage } from './pages/AgendaPage'
 import { FinanceiroPage } from './pages/FinanceiroPage'
 import { SaudePage } from './pages/SaudePage'
+import { DocumentosPage } from './pages/DocumentosPage'
 import { LandingPage } from './pages/LandingPage'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -60,6 +61,14 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <SaudePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/documentos"
+              element={
+                <ProtectedRoute>
+                  <DocumentosPage />
                 </ProtectedRoute>
               }
             />

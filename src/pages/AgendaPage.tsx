@@ -1127,9 +1127,9 @@ export function AgendaPage() {
         /* GRADE MENSAL BENTO-GRID PREMIUM */
         <div className="overflow-x-auto pb-2">
           <div className="min-w-[740px] space-y-2.5">
-            <div className="grid grid-cols-7 gap-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#0F4C5C] px-1">
+            <div className="grid grid-cols-7 gap-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#00E5FF] px-1">
               {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
-                <div key={d} className="py-1.5 rounded-xl bg-[#E0F2FE]/70 border border-[#BAE6FD]/60">
+                <div key={d} className="py-1.5 rounded-xl bg-[#111522]/90 border border-[#2979FF]/25">
                   {d}
                 </div>
               ))}
@@ -1165,26 +1165,26 @@ export function AgendaPage() {
                       onDrop={() => handleDropOnSlot(day)}
                       className={`min-h-[124px] rounded-2xl p-2.5 cursor-pointer transition-all duration-200 ${
                         isToday
-                          ? 'bg-gradient-to-b from-[#ECFDF5] to-white ring-2 ring-[#0F4C5C]/40 shadow-[0_12px_28px_-8px_rgba(15,76,92,0.22)]'
+                          ? 'bg-gradient-to-b from-[#191F30] to-[#111522] border-2 border-[#00E5FF] shadow-[0_0_24px_rgba(0,229,255,0.22)]'
                           : isPastDay
-                          ? 'bg-slate-100/60 border border-slate-200/50 opacity-55'
-                          : 'bg-white/90 border border-slate-200/70 shadow-[0_4px_14px_-6px_rgba(15,76,92,0.08)] hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-8px_rgba(15,76,92,0.16)]'
+                          ? 'bg-[#0B0E18]/80 border border-white/5 opacity-55'
+                          : 'bg-[#111522]/95 border border-white/10 shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 hover:border-[#2979FF]/50 hover:shadow-[0_12px_24px_-8px_rgba(41,121,255,0.22)]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1.5">
                         <span
                           className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
                             isToday
-                              ? 'bg-[#0F4C5C] text-white shadow-sm'
+                              ? 'bg-[#00E5FF] text-[#080A12] shadow-[0_0_12px_rgba(0,229,255,0.5)]'
                               : isCurrentMonth
-                              ? 'text-zinc-800'
-                              : 'text-zinc-400'
+                              ? 'text-[#F8FAFC]'
+                              : 'text-[#64748B]'
                           }`}
                         >
                           {day.getDate()}
                         </span>
                         {isToday && (
-                          <span className="rounded-full bg-[#A7F3D0] px-2 py-0.5 text-[10px] font-bold text-[#0F4C5C]">
+                          <span className="rounded-full bg-[#00E5FF]/15 border border-[#00E5FF]/40 px-2 py-0.5 text-[10px] font-bold text-[#00E5FF]">
                             Hoje
                           </span>
                         )}

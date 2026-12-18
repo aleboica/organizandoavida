@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Bell,
+  Calendar,
   CalendarPlus,
   Check,
   ChevronLeft,
@@ -13,8 +14,10 @@ import {
   MicOff,
   Pencil,
   Repeat,
+  Search,
   Trash2,
   Users,
+  X,
 } from 'lucide-react'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
@@ -283,22 +286,8 @@ export function AgendaPage() {
         week.push(new Date(cursor))
         cursor.setDate(cursor.getDate() + 1)
       }
-      weeks.push(week)
-    }
-
-    // Se estiver no mês atual, move a semana atual para o topo da grade
-    const nowDate = new Date()
-    if (year === nowDate.getFullYear() && month === nowDate.getMonth()) {
-      const currentWeekIdx = weeks.findIndex((week) =>
-        week.some(
-          (d) =>
-            d.getFullYear() === nowDate.getFullYear() &&
-            d.getMonth() === nowDate.getMonth() &&
-            d.getDate() === nowDate.getDate()
-        )
-      )
-      if (currentWeekIdx > 0) {
-        return [...weeks.slice(currentWeekIdx), ...weeks.slice(0, currentWeekIdx)]
+      if (week.some((d) => d.getMonth() === month)) {
+        weeks.push(week)
       }
     }
 
@@ -919,14 +908,25 @@ export function AgendaPage() {
           return d >= weekStartHeader && d <= weekEndHeader
         }).length
 
+        const monthEventCount = filteredItems.filter((it) => {
+          const d = new Date(it.start_at)
+          return (
+            d.getFullYear() === referenceDate.getFullYear() &&
+            d.getMonth() === referenceDate.getMonth()
+          )
+        }).length
+
         return (
-          <div className="rounded-2xl bg-gradient-to-br from-[#121728]/95 via-[#161B2E]/95 to-[#121324]/95 border border-[#2979FF]/30 px-3.5 py-3 sm:px-5 sm:py-3.5 text-[#F4F7FF] shadow-[0_14px_36px_-14px_rgba(41,121,255,0.35),0_0_0_1px_rgba(155,92,255,0.12)] backdrop-blur-xl">
+          <div className="rounded-2xl bg-gradient-to-br from-[#101424]/95 via-[#14192B]/95 to-[#101222]/95 border border-[#2979FF]/25 px-3.5 py-3 sm:px-5 sm:py-3.5 text-[#F4F7FF] shadow-[0_14px_36px_-14px_rgba(41,121,255,0.32),0_0_0_1px_rgba(155,92,255,0.1)] backdrop-blur-xl">
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-              {/* Esquerda: Título em destaque + Contador + Navegação mensal */}
+              {/* Esquerda: Título + Contador (Semana) ou Agenda + Alternador + Mês (Mês) */}
               <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
                 <div className="flex items-center gap-2.5">
+                  {viewMode === 'month' && (
+                    <Calendar className="h-5 w-5 text-[#00E5FF] shrink-0" strokeWidth={2} />
+                  )}
                   <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-[#F8FAFC] via-[#BAE6FD] to-[#C4B5FD] bg-clip-text text-transparent">
-                    {viewMode === 'week' ? 'Minha Semana' : monthLabel}
+                    {viewMode === 'week' ? 'Minha Semana' : 'Agenda'}
                   </h2>
                   {viewMode === 'week' && (
                     <span className="inline-flex items-center rounded-full border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#00E5FF] tabular-nums shadow-[0_0_12px_rgba(0,229,255,0.15)]">
@@ -943,28 +943,26 @@ export function AgendaPage() {
                       setReferenceDate(today)
                       setSelectedMobileDay(today)
                     }}
-                    className="h-7 rounded-lg bg-white/8 border border-white/15 px-2.5 text-xs font-semibold text-[#E2E8F0] hover:border-[#00E5FF]/50 hover:text-[#00E5FF] transition-colors cursor-pointer"
+                    className="h-7 rounded-full bg-white/8 border border-white/15 px-2.5 text-xs font-semibold text-[#E2E8F0] hover:border-[#00E5FF]/50 hover:text-[#00E5FF] transition-colors cursor-pointer"
                   >
                     Hoje
                   </button>
-                  <div className="inline-flex h-7 items-center rounded-lg bg-white/8 border border-white/15">
+                  <div className="inline-flex h-7 items-center rounded-full bg-white/6 border border-white/12 px-1">
                     <button
                       type="button"
                       onClick={() => navigatePeriod(-1)}
-                      className="px-1.5 h-full text-[#CBD5E1] hover:text-white hover:bg-white/10 cursor-pointer rounded-l-lg"
+                      className="px-1.5 h-full text-[#CBD5E1] hover:text-white hover:bg-white/10 cursor-pointer rounded-full"
                       aria-label="Período anterior"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
-                    {viewMode === 'week' && (
-                      <span className="px-2 text-xs font-semibold text-[#E2E8F0] capitalize whitespace-nowrap">
-                        {monthLabel}
-                      </span>
-                    )}
+                    <span className="px-2 text-xs sm:text-sm font-semibold text-[#E2E8F0] capitalize whitespace-nowrap">
+                      {monthLabel}
+                    </span>
                     <button
                       type="button"
                       onClick={() => navigatePeriod(1)}
-                      className="px-1.5 h-full text-[#CBD5E1] hover:text-white hover:bg-white/10 cursor-pointer rounded-r-lg"
+                      className="px-1.5 h-full text-[#CBD5E1] hover:text-white hover:bg-white/10 cursor-pointer rounded-full"
                       aria-label="Próximo período"
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -975,22 +973,27 @@ export function AgendaPage() {
 
               {/* Direita: Busca compacta + Alternador Semana/Mês + Ações */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  type="search"
-                  value={agendaSearch}
-                  onChange={(e) => setAgendaSearch(e.target.value)}
-                  placeholder="Buscar..."
-                  className="h-8 w-32 sm:w-40 rounded-lg border border-white/15 bg-[#090C16]/80 px-2.5 text-xs text-white placeholder:text-[#7C88A4] focus:border-[#00E5FF]/60 focus:outline-none"
-                />
-                <div className="inline-flex h-8 items-center rounded-lg bg-[#090C16]/90 border border-[#2979FF]/30 p-0.5">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C88A4]" />
+                  <input
+                    type="search"
+                    value={agendaSearch}
+                    onChange={(e) => setAgendaSearch(e.target.value)}
+                    placeholder="Buscar evento..."
+                    className="h-8 w-36 sm:w-44 rounded-full border border-white/15 bg-[#090C16]/85 pl-8 pr-3 text-xs text-white placeholder:text-[#7C88A4] focus:border-[#00E5FF]/60 focus:outline-none"
+                  />
+                </div>
+                <div className="inline-flex h-8 items-center rounded-full bg-[#090C16]/90 border border-[#2979FF]/30 p-0.5">
                   {(['week', 'month'] as ViewMode[]).map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       onClick={() => setViewMode(mode)}
-                      className={`h-7 rounded-md px-2.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                      className={`h-7 rounded-full px-3 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                         viewMode === mode
-                          ? 'bg-gradient-to-r from-[#2979FF] to-[#9B5CFF] text-white shadow-[0_0_12px_rgba(41,121,255,0.45)]'
+                          ? mode === 'month'
+                            ? 'bg-gradient-to-r from-[#06B6D4] to-[#00E5FF] text-[#060810] shadow-[0_0_14px_rgba(0,229,255,0.45)]'
+                            : 'bg-gradient-to-r from-[#2979FF] to-[#9B5CFF] text-white shadow-[0_0_12px_rgba(41,121,255,0.45)]'
                           : 'text-[#9BA5BE] hover:text-white'
                       }`}
                     >
@@ -1002,7 +1005,7 @@ export function AgendaPage() {
                 <button
                   type="button"
                   onClick={() => setShowInvitesModal(true)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/6 px-2.5 text-xs font-medium text-[#E2E8F0] hover:border-[#9B5CFF]/50 hover:bg-[#9B5CFF]/15 transition-colors duration-150 cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/6 px-2.5 text-xs font-medium text-[#E2E8F0] hover:border-[#9B5CFF]/50 hover:bg-[#9B5CFF]/15 transition-colors duration-150 cursor-pointer"
                   title="Convites de eventos"
                 >
                   <Users className="h-3.5 w-3.5 text-[#C4B5FD]" strokeWidth={1.75} />
@@ -1020,7 +1023,7 @@ export function AgendaPage() {
                     setGoogleSyncMsg('')
                     setShowGoogleModal(true)
                   }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/6 px-2.5 text-xs font-medium text-[#E2E8F0] hover:border-[#00E5FF]/40 hover:bg-[#00E5FF]/10 transition-colors duration-150 cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/6 px-2.5 text-xs font-medium text-[#E2E8F0] hover:border-[#00E5FF]/40 hover:bg-[#00E5FF]/10 transition-colors duration-150 cursor-pointer"
                   title="Sincronizar Google Agenda"
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-[#00E5FF]" strokeWidth={1.75} />
@@ -1030,7 +1033,7 @@ export function AgendaPage() {
                 <button
                   type="button"
                   onClick={() => openQuickCreateForDate(viewMode === 'week' ? selectedMobileDay : referenceDate)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#2979FF] via-[#00E5FF] to-[#9B5CFF] px-3 text-xs font-bold text-[#060810] shadow-[0_0_16px_rgba(0,229,255,0.35)] hover:brightness-110 transition-all duration-150 cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#06B6D4] via-[#00E5FF] to-[#2979FF] px-3.5 text-xs font-bold text-[#060810] shadow-[0_0_16px_rgba(0,229,255,0.4)] hover:brightness-110 transition-all duration-150 cursor-pointer"
                 >
                   <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2.25} />
                   <span>Criar</span>
@@ -1042,13 +1045,16 @@ export function AgendaPage() {
             <div className="mt-2.5 pt-2.5 border-t border-white/10">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap no-scrollbar">
+                  <span className="hidden sm:inline text-[11px] font-medium text-[#7C88A4] mr-1 shrink-0">
+                    Categorias:
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSelectedCategoryId('all')}
-                    className={`shrink-0 h-7 rounded-full px-3 text-[11px] font-semibold transition-all cursor-pointer ${
+                    className={`shrink-0 h-6.5 rounded-full px-3 text-[11px] font-semibold transition-all cursor-pointer ${
                       selectedCategoryId === 'all'
-                        ? 'bg-gradient-to-r from-[#2979FF] to-[#00E5FF] text-[#060810] shadow-[0_0_12px_rgba(0,229,255,0.3)]'
-                        : 'bg-white/6 text-[#CBD5E1] border border-white/10 hover:border-[#2979FF]/50'
+                        ? 'bg-gradient-to-r from-[#06B6D4] to-[#00E5FF] text-[#060810] shadow-[0_0_12px_rgba(0,229,255,0.35)]'
+                        : 'bg-white/6 text-[#CBD5E1] border border-white/10 hover:border-[#00E5FF]/50'
                     }`}
                   >
                     Todas
@@ -1058,11 +1064,13 @@ export function AgendaPage() {
                     return (
                       <div
                         key={folder.id}
-                        className={`group shrink-0 inline-flex items-center gap-1.5 h-7 rounded-full px-2.5 text-[11px] font-medium transition-all ${
-                          active
-                            ? 'bg-[#1D2744] text-white border border-[#00E5FF]/60 shadow-[0_0_10px_rgba(0,229,255,0.2)]'
-                            : 'bg-white/6 text-[#CBD5E1] border border-white/10 hover:border-white/25'
-                        }`}
+                        className="group shrink-0 inline-flex items-center gap-1.5 h-6.5 rounded-full px-2.5 text-[11px] font-semibold transition-all"
+                        style={{
+                          backgroundColor: active ? `${folder.color}38` : `${folder.color}18`,
+                          border: `1px solid ${active ? folder.color : `${folder.color}55`}`,
+                          color: '#F4F7FF',
+                          boxShadow: active ? `0 0 12px ${folder.color}55` : 'none',
+                        }}
                       >
                         <button
                           type="button"
@@ -1086,7 +1094,7 @@ export function AgendaPage() {
                             setNewGroupColor(folder.color)
                             setShowNewGroup(true)
                           }}
-                          className="opacity-50 hover:opacity-100 text-[#9BA5BE] hover:text-white cursor-pointer"
+                          className="opacity-50 hover:opacity-100 text-[#CBD5E1] hover:text-white cursor-pointer"
                           title="Editar categoria"
                         >
                           <Pencil className="h-2.5 w-2.5" />
@@ -1094,14 +1102,20 @@ export function AgendaPage() {
                       </div>
                     )
                   })}
+                  <button
+                    type="button"
+                    onClick={() => setShowNewGroup((v) => !v)}
+                    className="shrink-0 h-6.5 rounded-full border border-[#9B5CFF]/40 bg-[#9B5CFF]/15 px-2.5 text-[11px] font-semibold text-[#DDD6FE] hover:bg-[#9B5CFF]/25 hover:border-[#9B5CFF]/70 transition-colors cursor-pointer"
+                  >
+                    + Categoria
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowNewGroup((v) => !v)}
-                  className="shrink-0 h-7 rounded-full border border-[#9B5CFF]/40 bg-[#9B5CFF]/15 px-2.5 text-[11px] font-semibold text-[#DDD6FE] hover:bg-[#9B5CFF]/25 hover:border-[#9B5CFF]/70 transition-colors cursor-pointer"
-                >
-                  + Categoria
-                </button>
+
+                {viewMode === 'month' && (
+                  <span className="hidden md:inline-block shrink-0 text-xs font-semibold text-[#00E5FF] tabular-nums">
+                    Eventos do mês: {monthEventCount}
+                  </span>
+                )}
               </div>
 
               {showNewGroup && (
@@ -1168,29 +1182,42 @@ export function AgendaPage() {
           Carregando agenda...
         </div>
       ) : viewMode === 'month' ? (
-        /* GRADE MENSAL BENTO-GRID PREMIUM */
+        /* GRADE MENSAL ELECTRIC BLUE (EXCLUSIVAMENTE DIAS DO MÊS VIGENTE) */
         <div className="overflow-x-auto pb-2">
-          <div className="min-w-[740px] space-y-2.5">
-            <div className="grid grid-cols-7 gap-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#00E5FF] px-1">
-              {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
-                <div key={d} className="py-1.5 rounded-xl bg-[#111522]/90 border border-[#2979FF]/25">
-                  {d}
-                </div>
+          <div className="min-w-[680px] space-y-2">
+            <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold uppercase tracking-widest text-[#7C88A4] px-0.5 pb-0.5">
+              {['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map((d) => (
+                <div key={d}>{d}</div>
               ))}
             </div>
 
             {monthWeeks.map((week, wi) => (
-              <div key={wi} className="grid grid-cols-7 gap-2.5">
+              <div key={wi} className="grid grid-cols-7 gap-2">
                 {week.map((day) => {
                   const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
-                  const isToday = key === todayKey
-                  const isPastDay = day < startOfToday
                   const isCurrentMonth = day.getMonth() === referenceDate.getMonth()
+
+                  if (!isCurrentMonth) {
+                    return (
+                      <div
+                        key={key}
+                        className="min-h-[106px] rounded-xl bg-[#090C15]/50 border border-white/[0.04]"
+                        aria-hidden="true"
+                      />
+                    )
+                  }
+
+                  const isToday = key === todayKey
+                  const isSelectedDay =
+                    selectedDayForModal &&
+                    selectedDayForModal.getFullYear() === day.getFullYear() &&
+                    selectedDayForModal.getMonth() === day.getMonth() &&
+                    selectedDayForModal.getDate() === day.getDate()
+                  const isPastDay = day < startOfToday
                   const dayItems = filteredItems.filter((item) => {
                     const d = new Date(item.start_at)
                     const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
                     const currentCellDay = new Date(day.getFullYear(), day.getMonth(), day.getDate())
-                    // Se for dia inteiro e não concluído, adia automaticamente para hoje até ser concluído
                     if (item.all_day && !item.is_completed && itemDay < startOfToday) {
                       return currentCellDay.getTime() === startOfToday.getTime()
                     }
@@ -1207,129 +1234,73 @@ export function AgendaPage() {
                       onClick={() => setSelectedDayForModal(day)}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => handleDropOnSlot(day)}
-                      className={`min-h-[124px] rounded-2xl p-2.5 cursor-pointer transition-all duration-200 ${
-                        isToday
-                          ? 'bg-gradient-to-b from-[#191F30] to-[#111522] border-2 border-[#00E5FF] shadow-[0_0_24px_rgba(0,229,255,0.22)]'
+                      className={`min-h-[106px] rounded-xl p-2.5 cursor-pointer transition-all duration-150 ${
+                        isSelectedDay
+                          ? 'bg-gradient-to-b from-[#1B1738] to-[#0E1122] border-2 border-[#9B5CFF] shadow-[0_0_22px_rgba(155,92,255,0.4)]'
+                          : isToday
+                          ? 'bg-gradient-to-b from-[#132238] to-[#0B101D] border-2 border-[#00E5FF] shadow-[0_0_22px_rgba(0,229,255,0.3)]'
                           : isPastDay
-                          ? 'bg-[#0B0E18]/80 border border-white/5 opacity-55'
-                          : 'bg-[#111522]/95 border border-white/10 shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 hover:border-[#2979FF]/50 hover:shadow-[0_12px_24px_-8px_rgba(41,121,255,0.22)]'
+                          ? 'bg-[#0B0E18]/85 border border-white/[0.06] opacity-75 hover:opacity-100 hover:border-[#2979FF]/40'
+                          : 'bg-[#0C101B]/95 border border-white/[0.08] hover:border-[#00E5FF]/45 hover:bg-[#111728]'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center justify-between mb-2">
                         <span
-                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                          className={`text-xs sm:text-sm font-bold tabular-nums leading-none ${
                             isToday
-                              ? 'bg-[#00E5FF] text-[#080A12] shadow-[0_0_12px_rgba(0,229,255,0.5)]'
-                              : isCurrentMonth
-                              ? 'text-[#F8FAFC]'
-                              : 'text-[#64748B]'
+                              ? 'text-[#00E5FF]'
+                              : isSelectedDay
+                              ? 'text-[#E9D5FF]'
+                              : 'text-[#CBD5E1]'
                           }`}
                         >
                           {day.getDate()}
                         </span>
                         {isToday && (
-                          <span className="rounded-full bg-[#00E5FF]/15 border border-[#00E5FF]/40 px-2 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                          <span className="rounded-full bg-[#00E5FF]/15 border border-[#00E5FF]/45 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#00E5FF]">
                             Hoje
                           </span>
                         )}
                       </div>
 
                       <div className="space-y-1">
-                        {dayItems.slice(0, 4).map((item) => {
+                        {dayItems.slice(0, 3).map((item) => {
                           const folder = folders.find((f) => f.id === item.folder_id)
-                          const color = folder?.color || '#10B981'
+                          const color = folder?.color || '#06B6D4'
                           const isOverdue = !item.is_completed && new Date(item.start_at) < now
-                          const isTask = item.source_type === 'financial' || item.source_type === 'health_medication'
-                          const sharedCount = (participantsMap[item.id] || []).length
 
-                          if (item.all_day) {
-                            const origD = new Date(item.start_at)
-                            const origDay = new Date(origD.getFullYear(), origD.getMonth(), origD.getDate())
-                            const isRolledOver = !item.is_completed && origDay < startOfToday
-                            return (
-                              <div
-                                key={item.id}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleToggleComplete(item)
-                                }}
-                                className={`flex items-center justify-between gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${
-                                  item.is_completed || isOverdue ? 'opacity-50' : ''
-                                } ${item.is_completed ? 'line-through' : ''}`}
-                                style={{ backgroundColor: color }}
-                                title={item.title}
-                              >
-                                <span className="truncate">{item.title}</span>
-                                {isRolledOver && (
-                                  <span className="shrink-0 rounded bg-white/25 px-1 text-[9px]">
-                                    {origD.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                                  </span>
-                                )}
-                              </div>
-                            )
-                          }
-
-                          if (isTask) {
-                            return (
-                              <div
-                                key={item.id}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleToggleComplete(item)
-                                }}
-                                className={`flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${
-                                  item.is_completed || isOverdue ? 'opacity-50' : ''
-                                }`}
-                                style={{ backgroundColor: color }}
-                                title={item.title}
-                              >
-                                <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-white text-[9px] leading-none text-center">
-                                  {item.is_completed ? '✓' : ''}
-                                </span>
-                                <span className={`truncate ${item.is_completed ? 'line-through' : ''}`}>
-                                  {item.title}
-                                </span>
-                              </div>
-                            )
-                          }
-
-                          const timeStr = new Date(item.start_at).toLocaleTimeString('pt-BR', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
                           return (
                             <div
                               key={item.id}
-                              draggable
+                              draggable={!item.all_day}
                               onDragStart={(e) => {
                                 e.stopPropagation()
                                 setDraggedItemId(item.id)
                               }}
                               onClick={(e) => {
                                 e.stopPropagation()
-                                handleToggleComplete(item)
+                                setSelectedDayForModal(day)
                               }}
-                              className={`flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white cursor-grab active:cursor-grabbing ${
+                              className={`flex items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold text-white transition-opacity ${
                                 item.is_completed || isOverdue ? 'opacity-50' : ''
                               }`}
-                              style={{ backgroundColor: color }}
+                              style={{
+                                backgroundColor: `${color}CC`,
+                                border: `1px solid ${color}`,
+                                boxShadow: `0 0 10px ${color}35`,
+                              }}
                               title={item.title}
                             >
-                              <span className="font-bold">{timeStr}</span>
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white/90" />
                               <span className={`truncate ${item.is_completed ? 'line-through' : ''}`}>
                                 {item.title}
                               </span>
-                              {item.shared_from_label && (
-                                <span className="shrink-0 rounded bg-white/25 px-1 text-[9px] font-semibold">
-                                  De: {item.shared_from_label}
-                                </span>
-                              )}
                             </div>
                           )
                         })}
-                        {dayItems.length > 4 && (
-                          <div className="text-[10px] font-semibold text-slate-500 pl-1">
-                            +{dayItems.length - 4} mais
+                        {dayItems.length > 3 && (
+                          <div className="inline-flex rounded-full bg-white/8 border border-white/10 px-2 py-0.5 text-[10px] font-bold text-[#00E5FF] tabular-nums">
+                            +{dayItems.length - 3}
                           </div>
                         )}
                       </div>
@@ -1822,138 +1793,199 @@ export function AgendaPage() {
         </div>
       </div>
 
-      {/* Modal Tarefas do Dia */}
+      {/* Modal Centralizado de Detalhes do Dia (Electric Blue Neon) */}
       {selectedDayForModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <h3 className="text-lg font-bold text-slate-900">
-                Tarefas de {selectedDayForModal.toLocaleDateString('pt-BR')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  const d = selectedDayForModal
-                  setSelectedDayForModal(null)
-                  openQuickCreateForDate(d)
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
-              >
-                <CalendarPlus className="h-3.5 w-3.5" />
-                <span>Adicionar Nova</span>
-              </button>
-            </div>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+          onClick={() => setSelectedDayForModal(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl p-[1.5px] bg-gradient-to-br from-[#00E5FF] via-[#2979FF] to-[#C026D3] shadow-[0_0_50px_rgba(0,229,255,0.22),0_0_70px_rgba(192,38,211,0.28)]"
+          >
+            <div className="w-full rounded-[15px] bg-[#0B0F1C]/96 backdrop-blur-2xl p-5 text-[#F8FAFC] max-h-[85vh] overflow-y-auto">
+              {(() => {
+                const dayTasks = filteredItems.filter((item) => {
+                  const d = new Date(item.start_at)
+                  const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                  const targetDay = new Date(
+                    selectedDayForModal.getFullYear(),
+                    selectedDayForModal.getMonth(),
+                    selectedDayForModal.getDate()
+                  )
+                  if (item.all_day && !item.is_completed && itemDay < startOfToday) {
+                    return targetDay.getTime() === startOfToday.getTime()
+                  }
+                  return itemDay.getTime() === targetDay.getTime()
+                })
 
-            {(() => {
-              const dayTasks = filteredItems.filter((item) => {
-                const d = new Date(item.start_at)
-                const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-                const targetDay = new Date(
-                  selectedDayForModal.getFullYear(),
-                  selectedDayForModal.getMonth(),
-                  selectedDayForModal.getDate()
-                )
-                if (item.all_day && !item.is_completed && itemDay < startOfToday) {
-                  return targetDay.getTime() === startOfToday.getTime()
-                }
-                return itemDay.getTime() === targetDay.getTime()
-              })
-
-              if (dayTasks.length === 0) {
                 return (
-                  <p className="py-6 text-center text-sm text-slate-500">
-                    Nenhuma tarefa ou compromisso para este dia.
-                  </p>
-                )
-              }
-
-              return (
-                <div className="space-y-2">
-                  {dayTasks.map((item) => {
-                    const folder = folders.find((f) => f.id === item.folder_id)
-                    return (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3"
-                        style={{ borderLeftWidth: '4px', borderLeftColor: folder?.color || '#10B981' }}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleComplete(item)}
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border cursor-pointer ${
-                              item.is_completed
-                                ? 'border-emerald-600 bg-emerald-600 text-white'
-                                : 'border-slate-400 bg-white'
-                            }`}
-                          >
-                            {item.is_completed && <Check className="h-3.5 w-3.5" />}
-                          </button>
-                          <div className="min-w-0">
-                            <p
-                              className={`text-sm font-medium truncate ${
-                                item.is_completed ? 'line-through text-slate-400' : 'text-slate-900'
-                              }`}
-                            >
-                              {item.title}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {item.all_day
-                                ? 'Dia inteiro'
-                                : new Date(item.start_at).toLocaleTimeString('pt-BR', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDayForModal(null)
-                              openDuplicateModal(item)
-                            }}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                            title="Duplicar evento"
-                          >
-                            <Copy className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDayForModal(null)
-                              openEditModal(item)
-                            }}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                            title="Editar evento"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem(item.id)}
-                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
-                            title="Excluir evento"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
+                  <>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Calendar className="h-5 w-5 shrink-0 text-[#00E5FF]" strokeWidth={2} />
+                        <h3 className="text-base sm:text-lg font-bold capitalize text-[#F8FAFC] truncate">
+                          {selectedDayForModal.toLocaleDateString('pt-BR', {
+                            weekday: 'short',
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric',
+                          })}
+                        </h3>
                       </div>
-                    )
-                  })}
-                </div>
-              )
-            })()}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDayForModal(null)}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#9BA5BE] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                        aria-label="Fechar"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
 
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedDayForModal(null)}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 cursor-pointer"
-              >
-                Fechar
-              </button>
+                    <div className="mt-2.5 mb-4">
+                      <span className="inline-flex items-center rounded-full border border-[#00E5FF]/50 bg-[#00E5FF]/10 px-3 py-0.5 text-xs font-semibold text-[#00E5FF] tabular-nums">
+                        {dayTasks.length} {dayTasks.length === 1 ? 'evento' : 'eventos'}
+                      </span>
+                    </div>
+
+                    {dayTasks.length === 0 ? (
+                      <div className="rounded-xl border border-white/10 bg-[#141A2B]/80 px-4 py-6 text-center text-xs text-[#9BA5BE]">
+                        Nenhuma tarefa ou compromisso para este dia.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {dayTasks.map((item) => {
+                          const folder = folders.find((f) => f.id === item.folder_id)
+                          const accent = folder?.color || '#9B5CFF'
+                          return (
+                            <div
+                              key={item.id}
+                              onClick={() => {
+                                setSelectedDayForModal(null)
+                                openEditModal(item)
+                              }}
+                              className={`group flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#161C2E]/90 px-3.5 py-3 cursor-pointer hover:border-white/25 transition-all ${
+                                item.is_completed ? 'opacity-50' : ''
+                              }`}
+                              style={{
+                                borderLeftWidth: '5px',
+                                borderLeftColor: accent,
+                                boxShadow: `inset 5px 0 16px -10px ${accent}`,
+                              }}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleToggleComplete(item)
+                                  }}
+                                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 cursor-pointer ${
+                                    item.is_completed
+                                      ? 'border-[#00FF88] bg-[#00FF88] text-[#060810]'
+                                      : 'border-[#7C88A4] hover:border-[#00E5FF]'
+                                  }`}
+                                  aria-label="Concluir"
+                                >
+                                  {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
+                                </button>
+                                <span className="shrink-0 text-sm font-bold tabular-nums text-[#F8FAFC]">
+                                  {item.all_day
+                                    ? 'Dia todo'
+                                    : new Date(item.start_at).toLocaleTimeString('pt-BR', {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })}
+                                </span>
+                                <div className="min-w-0">
+                                  <p
+                                    className={`text-sm font-bold truncate ${
+                                      item.is_completed
+                                        ? 'line-through text-[#9BA5BE]'
+                                        : 'text-[#F8FAFC]'
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </p>
+                                  {item.description && (
+                                    <p className="text-xs text-[#9BA5BE] truncate">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div
+                                className="flex items-center gap-1 shrink-0"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDayForModal(null)
+                                    openEditModal(item)
+                                  }}
+                                  className="rounded-full p-1 text-[#9BA5BE] hover:bg-white/10 hover:text-[#00E5FF] cursor-pointer"
+                                  title="Detalhes / Editar"
+                                >
+                                  <Info className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDayForModal(null)
+                                    openDuplicateModal(item)
+                                  }}
+                                  className="rounded-full p-1 text-[#9BA5BE] hover:bg-white/10 hover:text-white cursor-pointer"
+                                  title="Duplicar evento"
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteItem(item.id)}
+                                  className="rounded-full p-1 text-[#9BA5BE] hover:bg-[#FF35B8]/15 hover:text-[#FF35B8] cursor-pointer"
+                                  title="Excluir evento"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    <div className="mt-5 grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const d = selectedDayForModal
+                          setReferenceDate(d)
+                          setSelectedMobileDay(d)
+                          setSelectedDayForModal(null)
+                          setViewMode('week')
+                        }}
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#00E5FF]/40 bg-[#0D1628] px-3 text-xs font-semibold text-[#E2E8F0] hover:border-[#00E5FF] hover:text-white transition-colors cursor-pointer"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-[#00E5FF]" />
+                        <span>Ver dia completo</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const d = selectedDayForModal
+                          setSelectedDayForModal(null)
+                          openQuickCreateForDate(d)
+                        }}
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#06B6D4] via-[#00E5FF] to-[#38BDF8] px-3 text-xs font-bold text-[#060810] shadow-[0_0_20px_rgba(0,229,255,0.4)] hover:brightness-110 transition-all cursor-pointer"
+                      >
+                        <span>+ Adicionar evento</span>
+                      </button>
+                    </div>
+                  </>
+                )
+              })()}
             </div>
           </div>
         </div>

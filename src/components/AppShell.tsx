@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Plus, Users, Wallet } from 'lucide-react'
+import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Plus, Sparkles, User, Users, Wallet } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 
@@ -23,8 +23,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const [showFamilyModal, setShowFamilyModal] = useState(false)
+  const [showAccountMenu, setShowAccountMenu] = useState(false)
   const [connEmail, setConnEmail] = useState('')
   const [connNickname, setConnNickname] = useState('')
+
+  useEffect(() => {
+    setShowAccountMenu(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!showAccountMenu) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAccountMenu(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showAccountMenu])
 
   async function handleAddConnection(e: React.FormEvent) {
     e.preventDefault()
@@ -43,40 +57,45 @@ export function AppShell({ children }: { children: ReactNode }) {
   ]
 
   return (
-    <div className="min-h-screen text-[#F4F4F4] flex flex-col pb-28">
-      {/* Cabeçalho Global Black Glass Chrome */}
-      <header className="sticky top-0 z-30 bg-gradient-to-b from-[#181A20]/95 via-[#0D0E11]/95 to-[#08090B]/95 backdrop-blur-2xl border-b border-[#C0C0C0]/25 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.95),inset_0_-1px_0_rgba(245,246,247,0.16)]">
-        <div className="mx-auto max-w-7xl h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 sm:gap-8 h-full">
-            <span className="inline-flex items-center gap-2 text-sm sm:text-base font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#8F949D] bg-clip-text text-transparent">
-              <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#C0C0C0] to-[#52565E] shadow-[0_0_10px_rgba(245,246,247,0.65)]" />
-              Hub Familiar
+    <div className="min-h-screen text-[#F4F4F4] flex flex-col pb-28 lg:pb-0">
+      {/* DESKTOP ONLY (>= 1024px): Cabeçalho Global Black Glass Chrome em 3 áreas */}
+      <header className="hidden lg:block sticky top-0 z-30 bg-gradient-to-b from-[#181A20]/95 via-[#0D0E11]/95 to-[#08090B]/95 backdrop-blur-2xl border-b border-[#C0C0C0]/25 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.95),inset_0_-1px_0_rgba(245,246,247,0.18)]">
+        <div className="mx-auto max-w-7xl h-16 px-6 grid grid-cols-[auto_1fr_auto] items-center gap-6">
+          {/* ESQUERDA: Identidade tipográfica HUB FAMILIAR */}
+          <div className="flex flex-col leading-none select-none">
+            <span className="text-lg font-black tracking-[0.14em] bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#8F949D] bg-clip-text text-transparent">
+              HUB
             </span>
-
-            <nav className="hidden md:flex items-center gap-1.5 h-full">
-              {navItems.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }) =>
-                    `inline-flex items-center gap-2 h-9 rounded-full px-3.5 text-xs font-semibold transition-all duration-150 ${
-                      isActive
-                        ? 'chrome-pill-active'
-                        : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/[0.06]'
-                    }`
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </nav>
+            <span className="text-[9px] font-semibold tracking-[0.28em] text-[#B8BBC1] mt-0.5">
+              FAMILIAR
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* CENTRO: 5 módulos em prata cromada (sem neon) */}
+          <nav aria-label="Navegação principal desktop" className="flex items-center justify-center gap-1.5">
+            {navItems.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-2 h-9 rounded-full px-3.5 text-xs font-semibold transition-all duration-150 ${
+                    isActive
+                      ? 'chrome-pill-active'
+                      : 'text-[#C0C0C0] hover:text-[#F5F6F7] hover:bg-white/[0.06]'
+                  }`
+                }
+              >
+                <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+
+          {/* DIREITA: Modo Simples, Família, Sair */}
+          <div className="flex items-center justify-end gap-2">
             <NavLink
               to="/simples"
-              className="chrome-btn-secondary hidden sm:inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition-all duration-150"
+              className="chrome-btn-secondary inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition-all duration-150"
             >
               Modo Simples
             </NavLink>
@@ -91,11 +110,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={signOut}
-              className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#B8BBC1] hover:text-[#F4F4F4] transition-all duration-150 cursor-pointer"
+              className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#C0C0C0] hover:text-[#F5F6F7] transition-all duration-150 cursor-pointer"
               title="Sair"
             >
               <LogOut className="h-3.5 w-3.5" strokeWidth={1.85} />
-              <span className="hidden sm:inline">Sair</span>
+              <span>Sair</span>
             </button>
           </div>
         </div>
@@ -186,91 +205,128 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Barra de Navegação Inferior Flutuante (Cápsula Black Glass Chrome + Neon Categories) */}
+      {/* Menu Conta (Mobile/Tablet < 1024px) */}
+      {showAccountMenu && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 flex items-end justify-end bg-black/55 backdrop-blur-[2px] px-4 pb-24"
+          style={{ paddingBottom: 'calc(6rem + env(safe-area-inset-bottom))' }}
+          onClick={() => setShowAccountMenu(false)}
+        >
+          <div
+            role="menu"
+            aria-label="Opções da conta"
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-52 rounded-2xl p-2 text-[#F4F4F4]"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setShowAccountMenu(false)
+                navigate('/simples')
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#E8E8E8] hover:bg-white/[0.08] transition-colors cursor-pointer"
+            >
+              <Sparkles className="h-4 w-4 text-[#C0C0C0]" strokeWidth={1.85} />
+              <span>Modo Simples</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setShowAccountMenu(false)
+                setShowFamilyModal(true)
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#E8E8E8] hover:bg-white/[0.08] transition-colors cursor-pointer"
+            >
+              <Users className="h-4 w-4 text-[#C0C0C0]" strokeWidth={1.85} />
+              <span>Família</span>
+            </button>
+            <div className="my-1 h-px bg-white/10" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setShowAccountMenu(false)
+                signOut()
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#C0C0C0] hover:bg-white/[0.08] hover:text-[#F5F6F7] transition-colors cursor-pointer"
+            >
+              <LogOut className="h-4 w-4 text-[#C0C0C0]" strokeWidth={1.85} />
+              <span>Sair</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE / TABLET ESTREITO (< 1024px): Barra Inferior Flutuante Black Glass Chrome (5 posições) */}
       <div
-        className="fixed bottom-3 sm:bottom-5 inset-x-0 z-40 flex justify-center px-3 sm:px-4 pointer-events-none"
+        className="lg:hidden fixed bottom-3 inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <nav
-          aria-label="Navegação principal"
-          className="chrome-panel pointer-events-auto relative w-full max-w-[440px] rounded-full px-2.5 sm:px-4 pt-2 pb-2.5"
+          aria-label="Navegação principal mobile"
+          className="chrome-panel pointer-events-auto relative w-full max-w-[460px] rounded-full px-2 pt-1.5 pb-2"
         >
-          {/* Reflexo cromado superior sutil */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-10 right-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#F5F6F7]/65 to-transparent"
+            className="pointer-events-none absolute left-10 right-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#F5F6F7]/70 to-transparent"
           />
 
-          <div className="grid grid-cols-4 items-end gap-1">
-            {/* 1. Agenda — Ciano #00E5FF */}
+          <div className="grid grid-cols-5 items-end gap-0.5">
+            {/* 1. Agenda */}
             <NavLink
               to="/agenda"
               className={({ isActive }) =>
-                `group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
                   isActive
-                    ? 'bg-[#00E5FF]/12 text-[#00E5FF] shadow-[inset_0_0_0_1px_rgba(0,229,255,0.34),0_0_16px_-6px_rgba(0,229,255,0.55)]'
-                    : 'text-[#B8BBC1] hover:bg-white/[0.04] hover:text-[#F4F4F4]'
+                    ? 'bg-white/[0.12] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.34),0_0_14px_-4px_rgba(245,246,247,0.35)]'
+                    : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
                   <Calendar
-                    className={`h-5 w-5 transition-all duration-200 motion-reduce:transition-none ${
-                      isActive ? 'opacity-100 scale-105' : 'opacity-75 group-hover:opacity-100'
+                    className={`h-5 w-5 transition-all duration-200 ${
+                      isActive ? 'text-[#F5F6F7] scale-105' : 'text-[#C0C0C0] opacity-80'
                     }`}
-                    style={{
-                      color: '#00E5FF',
-                      filter: isActive ? 'drop-shadow(0 0 8px rgba(0,229,255,0.8))' : 'none',
-                    }}
-                    strokeWidth={isActive ? 2.15 : 1.85}
+                    strokeWidth={isActive ? 2.1 : 1.8}
                   />
-                  <span
-                    className={`text-[11px] leading-none tracking-tight ${
-                      isActive ? 'font-semibold text-[#F4F4F4]' : 'font-medium text-[#B8BBC1]'
-                    }`}
-                  >
+                  <span className="text-[10px] font-semibold leading-none tracking-tight">
                     Agenda
                   </span>
                 </>
               )}
             </NavLink>
 
-            {/* 2. Financeiro — Violeta #9B5CFF */}
+            {/* 2. Financeiro */}
             <NavLink
               to="/financeiro"
               className={({ isActive }) =>
-                `group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
                   isActive
-                    ? 'bg-[#9B5CFF]/15 text-[#C4B5FD] shadow-[inset_0_0_0_1px_rgba(155,92,255,0.38),0_0_16px_-6px_rgba(155,92,255,0.6)]'
-                    : 'text-[#B8BBC1] hover:bg-white/[0.04] hover:text-[#F4F4F4]'
+                    ? 'bg-white/[0.12] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.34),0_0_14px_-4px_rgba(245,246,247,0.35)]'
+                    : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
                   <Wallet
-                    className={`h-5 w-5 transition-all duration-200 motion-reduce:transition-none ${
-                      isActive ? 'opacity-100 scale-105' : 'opacity-75 group-hover:opacity-100'
+                    className={`h-5 w-5 transition-all duration-200 ${
+                      isActive ? 'text-[#F5F6F7] scale-105' : 'text-[#C0C0C0] opacity-80'
                     }`}
-                    style={{
-                      color: '#9B5CFF',
-                      filter: isActive ? 'drop-shadow(0 0 8px rgba(155,92,255,0.85))' : 'none',
-                    }}
-                    strokeWidth={isActive ? 2.15 : 1.85}
+                    strokeWidth={isActive ? 2.1 : 1.8}
                   />
-                  <span
-                    className={`text-[11px] leading-none tracking-tight ${
-                      isActive ? 'font-semibold text-[#F4F4F4]' : 'font-medium text-[#B8BBC1]'
-                    }`}
-                  >
+                  <span className="text-[10px] font-semibold leading-none tracking-tight">
                     Financeiro
                   </span>
                 </>
               )}
             </NavLink>
 
-            {/* 3. Adicionar — Botão Protagonista Circular Elevado Black Glass Chrome */}
+            {/* 3. + Adicionar — Botão Circular Elevado em Prata Cromada Espelhada com + Preto */}
             <button
               type="button"
               onClick={handleCentralAdd}
@@ -278,58 +334,69 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="group relative flex flex-col items-center justify-end gap-1 pb-1.5 cursor-pointer focus-visible:outline-none"
             >
               <span
-                className="-mt-8 flex h-14 w-14 items-center justify-center rounded-full border-2 border-transparent text-[#00E5FF] transition-all duration-200 group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none motion-reduce:transform-none"
+                className="-mt-7 flex h-13 w-13 items-center justify-center rounded-full border-2 border-[#FFFFFF] text-[#08090B] transition-all duration-200 group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none motion-reduce:transform-none"
                 style={{
                   background:
-                    'linear-gradient(160deg, #2A2D35 0%, #0D0E11 52%, #08090B 100%) padding-box, linear-gradient(135deg, #F5F6F7 0%, #00E5FF 38%, #C0C0C0 68%, #00E5FF 100%) border-box',
+                    'linear-gradient(155deg, #FFFFFF 0%, #E8E8E8 35%, #B8BBC1 72%, #858991 100%)',
                   boxShadow:
-                    '0 0 24px rgba(0,229,255,0.42), 0 12px 24px -6px rgba(0,0,0,0.95), inset 0 1px 1px rgba(245,246,247,0.42)',
+                    '0 0 22px rgba(245,246,247,0.42), 0 12px 24px -6px rgba(0,0,0,0.95), inset 0 2px 2px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(25,27,32,0.45)',
                 }}
               >
-                <Plus
-                  className="h-7 w-7 text-[#00E5FF]"
-                  style={{ filter: 'drop-shadow(0 0 8px rgba(0,229,255,0.85))' }}
-                  strokeWidth={2.5}
-                />
+                <Plus className="h-6 w-6 text-[#08090B]" strokeWidth={2.75} />
               </span>
-              <span className="text-[11px] font-semibold leading-none tracking-tight text-[#E8E8E8] group-hover:text-[#00E5FF] transition-colors">
+              <span className="text-[10px] font-semibold leading-none tracking-tight text-[#E8E8E8]">
                 Adicionar
               </span>
             </button>
 
-            {/* 4. Saúde — Pink #FF35B8 */}
+            {/* 4. Saúde */}
             <NavLink
               to="/saude"
               className={({ isActive }) =>
-                `group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
                   isActive
-                    ? 'bg-[#FF35B8]/14 text-[#FBCFE8] shadow-[inset_0_0_0_1px_rgba(255,53,184,0.38),0_0_16px_-6px_rgba(255,53,184,0.6)]'
-                    : 'text-[#B8BBC1] hover:bg-white/[0.04] hover:text-[#F4F4F4]'
+                    ? 'bg-white/[0.12] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.34),0_0_14px_-4px_rgba(245,246,247,0.35)]'
+                    : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
                   <HeartPulse
-                    className={`h-5 w-5 transition-all duration-200 motion-reduce:transition-none ${
-                      isActive ? 'opacity-100 scale-105' : 'opacity-75 group-hover:opacity-100'
+                    className={`h-5 w-5 transition-all duration-200 ${
+                      isActive ? 'text-[#F5F6F7] scale-105' : 'text-[#C0C0C0] opacity-80'
                     }`}
-                    style={{
-                      color: '#FF35B8',
-                      filter: isActive ? 'drop-shadow(0 0 8px rgba(255,53,184,0.85))' : 'none',
-                    }}
-                    strokeWidth={isActive ? 2.15 : 1.85}
+                    strokeWidth={isActive ? 2.1 : 1.8}
                   />
-                  <span
-                    className={`text-[11px] leading-none tracking-tight ${
-                      isActive ? 'font-semibold text-[#F4F4F4]' : 'font-medium text-[#B8BBC1]'
-                    }`}
-                  >
+                  <span className="text-[10px] font-semibold leading-none tracking-tight">
                     Saúde
                   </span>
                 </>
               )}
             </NavLink>
+
+            {/* 5. Conta — Abre menu compacto (Modo Simples, Família, Sair) */}
+            <button
+              type="button"
+              onClick={() => setShowAccountMenu((v) => !v)}
+              aria-expanded={showAccountMenu}
+              aria-haspopup="menu"
+              className={`group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 cursor-pointer motion-reduce:transition-none ${
+                showAccountMenu
+                  ? 'bg-white/[0.14] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.38),0_0_14px_-4px_rgba(245,246,247,0.4)]'
+                  : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
+              }`}
+            >
+              <User
+                className={`h-5 w-5 transition-all duration-200 ${
+                  showAccountMenu ? 'text-[#F5F6F7] scale-105' : 'text-[#C0C0C0] opacity-80'
+                }`}
+                strokeWidth={showAccountMenu ? 2.1 : 1.8}
+              />
+              <span className="text-[10px] font-semibold leading-none tracking-tight">
+                Conta
+              </span>
+            </button>
           </div>
         </nav>
       </div>

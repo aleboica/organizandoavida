@@ -945,7 +945,54 @@ export function AgendaPage() {
   }, [filteredItems, referenceDate, viewMode])
 
   return (
-    <div className="chrome-stage p-3 sm:p-4 space-y-4">
+    <div
+      className="overflow-auto touch-pan-x touch-pan-y -mx-2.5 sm:mx-0"
+      onTouchStart={(e) => {
+        if (window.innerWidth < 768 && e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX
+          const dy = e.touches[0].clientY - e.touches[1].clientY
+          pinchStartDistRef.current = Math.hypot(dx, dy)
+          pinchStartZoomRef.current = monthZoom
+        }
+      }}
+      onTouchMove={(e) => {
+        if (window.innerWidth < 768 && e.touches.length === 2 && pinchStartDistRef.current) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX
+          const dy = e.touches[0].clientY - e.touches[1].clientY
+          const dist = Math.hypot(dx, dy)
+          const nextZoom = Math.min(2.2, Math.max(1, (dist / pinchStartDistRef.current) * pinchStartZoomRef.current))
+          setMonthZoom(nextZoom)
+        }
+      }}
+      onTouchEnd={() => {
+        pinchStartDistRef.current = null
+      }}
+    >
+      <div
+        className="chrome-stage p-1.5 sm:p-4 space-y-2.5 sm:space-y-4 origin-top-left transition-transform duration-75"
+        style={
+          monthZoom > 1
+            ? {
+                width: `${Math.round(monthZoom * 100)}%`,
+                fontSize: `${Math.round(monthZoom * 100)}%`,
+              }
+            : undefined
+        }
+      >
+        {monthZoom > 1.05 && (
+          <div className="flex items-center justify-between gap-2 px-1 md:hidden">
+            <span className="text-[11px] font-semibold text-[#B8BBC1] tabular-nums">
+              Zoom da página: {Math.round(monthZoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setMonthZoom(1)}
+              className="chrome-btn-secondary rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
+            >
+              Redefinir (100%)
+            </button>
+          </div>
+        )}
       {/* Banner de Alarme Ativo */}
       {activeAlarmTitle && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 shadow-xs">
@@ -1007,12 +1054,138 @@ export function AgendaPage() {
 
         return (
           <div
-            className="chrome-panel rounded-3xl px-3.5 py-3 sm:px-5 sm:py-4 text-[#F4F4F4] overflow-hidden"
+            className="chrome-panel rounded-2xl sm:rounded-3xl px-2.5 py-2 sm:px-5 sm:py-4 text-[#F4F4F4] overflow-hidden"
             style={{
               boxShadow:
                 '0 18px 42px -16px rgba(0,0,0,0.96), 0 0 24px -10px rgba(245,246,247,0.22), inset 0 1px 1px rgba(245,246,247,0.4)',
             }}
           >
+            {/* ==================== CABEÇALHO MOBILE (MÁXIMO 2 LINHAS, SEM BOTÃO CRIAR) ==================== */}
+            <div className="md:hidden space-y-2">
+              {/* Linha 1: Ícone + Agenda + Contador discreto | Sync Google */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E8E8E8]/60 bg-gradient-to-b from-[#24262B] to-[#0D0E11]"
+                    style={{ boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.4)' }}
+                  >
+                    <Calendar className="h-4 w-4 text-[#F5F6F7]" strokeWidth={1.9} />
+                  </span>
+                  <div className="flex items-baseline gap-2 min-w-0">
+                    <div className="flex flex-col">
+                      <h2 className="text-base font-extrabold tracking-tight leading-none bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
+                        Agenda
+                      </h2>
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 h-[2px] w-full rounded-full bg-gradient-to-r from-[#FFFFFF] via-[#C0C0C0] to-transparent"
+                      />
+                    </div>
+                    <span className="text-[10px] font-semibold text-[#B8BBC1] tabular-nums whitespace-nowrap">
+                      {viewMode === 'week'
+                        ? `${weekEventCount} na sem.`
+                        : `${monthEventCount} no mês`}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGoogleSyncMsg('')
+                    setShowGoogleModal(true)
+                  }}
+                  title="Sincronizar Google Agenda"
+                  aria-label="Sincronizar Google Agenda"
+                  className="chrome-btn-secondary relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-0 right-0 h-2 w-2 rounded-full border border-[#08090B] ${
+                      googleConnected
+                        ? 'bg-[#00FF88] shadow-[0_0_6px_#00FF88]'
+                        : 'bg-[#E8E8E8]'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Linha 2: < Mês/Ano > | Semana/Mês | Ícone Categorias e Listas */}
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => navigatePeriod(-1)}
+                    className="chrome-btn-secondary flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                    aria-label="Período anterior"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const today = new Date()
+                      setReferenceDate(today)
+                      setSelectedMobileDay(today)
+                    }}
+                    className="chrome-capsule h-8 rounded-full px-2.5 text-xs font-bold text-[#F4F4F4] capitalize truncate cursor-pointer"
+                  >
+                    {referenceDate
+                      .toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+                      .replace('.', '')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigatePeriod(1)}
+                    className="chrome-btn-secondary flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                    aria-label="Próximo período"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="chrome-capsule inline-flex h-8 items-center rounded-full p-0.5">
+                    {(['week', 'month'] as ViewMode[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setViewMode(mode)}
+                        className={`h-7 rounded-full px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                          viewMode === mode
+                            ? 'chrome-pill-active'
+                            : 'text-[#C0C0C0] hover:text-[#F4F4F4]'
+                        }`}
+                      >
+                        {mode === 'month' ? 'Mês' : 'Sem.'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftCategoryIds(selectedCategoryIds)
+                      setShowMobileCategoriesModal(true)
+                    }}
+                    title="Categorias e Listas"
+                    aria-label="Categorias e Listas"
+                    className="chrome-btn-secondary relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#F4F4F4] cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#E8E8E8]" strokeWidth={2} />
+                    {selectedCategoryIds.length > 0 && (
+                      <span className="chrome-pill-active absolute -top-1 -right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold">
+                        {selectedCategoryIds.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* ==================== CABEÇALHO DESKTOP (>= md — PRESERVADO) ==================== */}
+            <div className="hidden md:block">
             {/* PRIMEIRA LINHA: Identificação | Navegação Mês/Ano | Semana/Mês | Sync Google (ícone) | + Criar (Prata Cromada) */}
             <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
               {/* A. Identificação da Agenda (Prata Cromada Intensa) */}
@@ -1221,6 +1394,7 @@ export function AgendaPage() {
                   : `Eventos do mês: ${monthEventCount}`}
               </span>
             </div>
+            </div>
           </div>
         )
       })()}
@@ -1424,189 +1598,139 @@ export function AgendaPage() {
           Carregando agenda...
         </div>
       ) : viewMode === 'month' ? (
-        /* GRADE MENSAL DESKTOP & MOBILE (BLACK GLASS CHROME + PINCH-TO-ZOOM MOBILE) */
-        <div className="space-y-2.5">
-          {monthZoom > 1.05 && (
-            <div className="flex items-center justify-between gap-2 px-1 md:hidden">
-              <span className="text-[11px] font-semibold text-[#B8BBC1] tabular-nums">
-                Zoom: {Math.round(monthZoom * 100)}%
-              </span>
-              <button
-                type="button"
-                onClick={() => setMonthZoom(1)}
-                className="chrome-btn-secondary rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
-              >
-                Redefinir zoom (100%)
-              </button>
+        /* GRADE MENSAL DESKTOP & MOBILE (LARGURA TOTAL + ALTA LEGIBILIDADE) */
+        <div className="chrome-panel rounded-2xl p-1 sm:p-4">
+          <div className="space-y-1 sm:space-y-2">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-2 text-center text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1] pb-1 border-b border-white/10">
+              {['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map((d) => (
+                <div key={d}>{d}</div>
+              ))}
             </div>
-          )}
 
-          <div
-            className="chrome-panel rounded-2xl p-2 sm:p-4 overflow-auto touch-pan-x touch-pan-y"
-            onTouchStart={(e) => {
-              if (e.touches.length === 2) {
-                const dx = e.touches[0].clientX - e.touches[1].clientX
-                const dy = e.touches[0].clientY - e.touches[1].clientY
-                pinchStartDistRef.current = Math.hypot(dx, dy)
-                pinchStartZoomRef.current = monthZoom
-              }
-            }}
-            onTouchMove={(e) => {
-              if (e.touches.length === 2 && pinchStartDistRef.current) {
-                const dx = e.touches[0].clientX - e.touches[1].clientX
-                const dy = e.touches[0].clientY - e.touches[1].clientY
-                const dist = Math.hypot(dx, dy)
-                const nextZoom = Math.min(2.4, Math.max(1, (dist / pinchStartDistRef.current) * pinchStartZoomRef.current))
-                setMonthZoom(nextZoom)
-              }
-            }}
-            onTouchEnd={() => {
-              pinchStartDistRef.current = null
-            }}
-          >
-            <div
-              className="space-y-1.5 sm:space-y-2 origin-top-left transition-transform duration-75"
-              style={
-                monthZoom > 1
-                  ? {
-                      width: `${Math.round(monthZoom * 100)}%`,
-                      fontSize: `${Math.round(monthZoom * 100)}%`,
-                    }
-                  : undefined
-              }
-            >
-              <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-[11px] font-semibold uppercase tracking-widest text-[#B8BBC1] px-0.5 pb-1 border-b border-white/10">
-                {['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map((d) => (
-                  <div key={d}>{d}</div>
-                ))}
-              </div>
+            {monthWeeks.map((week, wi) => (
+              <div key={wi} className="grid grid-cols-7 gap-0.5 sm:gap-2">
+                {week.map((day) => {
+                  const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
+                  const isCurrentMonth = day.getMonth() === referenceDate.getMonth()
 
-              {monthWeeks.map((week, wi) => (
-                <div key={wi} className="grid grid-cols-7 gap-1 sm:gap-2">
-                  {week.map((day) => {
-                    const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
-                    const isCurrentMonth = day.getMonth() === referenceDate.getMonth()
-
-                    if (!isCurrentMonth) {
-                      return (
-                        <div
-                          key={key}
-                          className="min-h-[68px] sm:min-h-[98px] rounded-xl bg-[#08090B]/60 border border-white/[0.04]"
-                          aria-hidden="true"
-                        />
-                      )
-                    }
-
-                    const isToday = key === todayKey
-                    const activeSelectedDate = mobileDayDetailDate || selectedDayForModal
-                    const isSelectedDay =
-                      activeSelectedDate &&
-                      activeSelectedDate.getFullYear() === day.getFullYear() &&
-                      activeSelectedDate.getMonth() === day.getMonth() &&
-                      activeSelectedDate.getDate() === day.getDate()
-                    const isPastDay = day < startOfToday
-                    const dayItems = filteredItems.filter((item) => {
-                      const d = new Date(item.start_at)
-                      return (
-                        d.getFullYear() === day.getFullYear() &&
-                        d.getMonth() === day.getMonth() &&
-                        d.getDate() === day.getDate()
-                      )
-                    })
-
-                    const handleSelectMonthDay = () => {
-                      setSelectedMobileDay(day)
-                      if (window.innerWidth < 768) {
-                        setMobileDayDetailDate(day)
-                      } else {
-                        setSelectedDayForModal(day)
-                      }
-                    }
-
+                  if (!isCurrentMonth) {
                     return (
                       <div
                         key={key}
-                        onClick={handleSelectMonthDay}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={() => handleDropOnSlot(day)}
-                        className={`min-h-[68px] sm:min-h-[98px] rounded-xl p-1.5 sm:p-2 cursor-pointer transition-all duration-150 ${
-                          isToday
-                            ? 'chrome-today-tile'
-                            : isSelectedDay
-                            ? 'chrome-selected-tile'
-                            : isPastDay
-                            ? 'chrome-card opacity-75 hover:opacity-100'
-                            : 'chrome-card'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1 sm:mb-1.5">
-                          <span
-                            className={`text-[11px] sm:text-sm font-bold tabular-nums leading-none ${
-                              isToday ? 'text-[#08090B]' : 'text-[#F4F4F4]'
+                        className="min-h-[78px] sm:min-h-[98px] rounded-lg sm:rounded-xl bg-[#08090B]/60 border border-white/[0.04]"
+                        aria-hidden="true"
+                      />
+                    )
+                  }
+
+                  const isToday = key === todayKey
+                  const isSelectedDay =
+                    selectedDayForModal &&
+                    selectedDayForModal.getFullYear() === day.getFullYear() &&
+                    selectedDayForModal.getMonth() === day.getMonth() &&
+                    selectedDayForModal.getDate() === day.getDate()
+                  const isPastDay = day < startOfToday
+                  const dayItems = filteredItems.filter((item) => {
+                    const d = new Date(item.start_at)
+                    return (
+                      d.getFullYear() === day.getFullYear() &&
+                      d.getMonth() === day.getMonth() &&
+                      d.getDate() === day.getDate()
+                    )
+                  })
+
+                  const handleSelectMonthDay = () => {
+                    setMonthZoom(1)
+                    setSelectedMobileDay(day)
+                    if (window.innerWidth < 768) {
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }
+                    setSelectedDayForModal(day)
+                  }
+
+                  return (
+                    <div
+                      key={key}
+                      onClick={handleSelectMonthDay}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => handleDropOnSlot(day)}
+                      className={`min-h-[78px] sm:min-h-[98px] rounded-lg sm:rounded-xl p-1 sm:p-2 cursor-pointer transition-all duration-150 ${
+                        isToday
+                          ? 'chrome-today-tile'
+                          : isSelectedDay
+                          ? 'chrome-selected-tile'
+                          : isPastDay
+                          ? 'chrome-card opacity-75 hover:opacity-100'
+                          : 'chrome-card'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1 sm:mb-1.5">
+                        <span
+                          className={`text-xs sm:text-sm font-extrabold tabular-nums leading-none ${
+                            isToday ? 'text-[#08090B]' : 'text-[#F4F4F4]'
+                          }`}
+                        >
+                          {day.getDate()}
+                        </span>
+                        {isToday && (
+                          <span className="hidden sm:inline-block rounded-full bg-[#08090B]/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#F5F6F7]">
+                            Hoje
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-0.5 sm:space-y-1">
+                        {dayItems.slice(0, 3).map((item) => {
+                          const folder = folders.find((f) => f.id === item.folder_id)
+                          const color = folder?.color || '#00E5FF'
+                          const isOverdue = !item.is_completed && new Date(item.start_at) < now
+
+                          return (
+                            <div
+                              key={item.id}
+                              draggable={!item.all_day}
+                              onDragStart={(e) => {
+                                e.stopPropagation()
+                                setDraggedItemId(item.id)
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleSelectMonthDay()
+                              }}
+                              className={`rounded-md sm:rounded-full px-1 sm:px-2 py-0.5 text-[10px] leading-tight font-semibold line-clamp-2 sm:line-clamp-1 transition-opacity ${
+                                item.is_completed || isOverdue ? 'opacity-50' : ''
+                              }`}
+                              style={{
+                                backgroundColor: isToday ? '#08090B' : '#0D0E11',
+                                border: `1px solid ${color}`,
+                                color: '#F4F4F4',
+                                boxShadow: `0 0 6px ${color}45`,
+                              }}
+                              title={item.title}
+                            >
+                              <span className={item.is_completed ? 'line-through' : ''}>
+                                {item.title}
+                              </span>
+                            </div>
+                          )
+                        })}
+                        {dayItems.length > 3 && (
+                          <div
+                            className={`inline-flex rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold tabular-nums ${
+                              isToday
+                                ? 'bg-[#08090B]/80 text-[#F4F4F4]'
+                                : 'bg-white/10 text-[#E8E8E8]'
                             }`}
                           >
-                            {day.getDate()}
-                          </span>
-                          {isToday && (
-                            <span className="hidden sm:inline-block rounded-full bg-[#08090B]/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#F5F6F7]">
-                              Hoje
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="space-y-0.5 sm:space-y-1">
-                          {dayItems.slice(0, 3).map((item) => {
-                            const folder = folders.find((f) => f.id === item.folder_id)
-                            const color = folder?.color || '#00E5FF'
-                            const isOverdue = !item.is_completed && new Date(item.start_at) < now
-
-                            return (
-                              <div
-                                key={item.id}
-                                draggable={!item.all_day}
-                                onDragStart={(e) => {
-                                  e.stopPropagation()
-                                  setDraggedItemId(item.id)
-                                }}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleSelectMonthDay()
-                                }}
-                                className={`truncate rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-semibold transition-opacity ${
-                                  item.is_completed || isOverdue ? 'opacity-50' : ''
-                                }`}
-                                style={{
-                                  backgroundColor: isToday ? '#08090B' : '#0D0E11',
-                                  border: `1px solid ${color}`,
-                                  color: '#F4F4F4',
-                                  boxShadow: `0 0 8px ${color}45`,
-                                }}
-                                title={item.title}
-                              >
-                                <span className={item.is_completed ? 'line-through' : ''}>
-                                  {item.title}
-                                </span>
-                              </div>
-                            )
-                          })}
-                          {dayItems.length > 3 && (
-                            <div
-                              className={`inline-flex rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold tabular-nums ${
-                                isToday
-                                  ? 'bg-[#08090B]/80 text-[#F4F4F4]'
-                                  : 'bg-white/10 text-[#E8E8E8]'
-                              }`}
-                            >
-                              +{dayItems.length - 3}
-                            </div>
-                          )}
-                        </div>
+                            +{dayItems.length - 3}
+                          </div>
+                        )}
                       </div>
-                    )
-                  })}
-                </div>
-              ))}
-            </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
           </div>
         </div>
       ) : viewMode === 'week' ? (
@@ -3077,6 +3201,7 @@ export function AgendaPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   )
 }

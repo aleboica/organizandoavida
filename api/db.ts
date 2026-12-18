@@ -61,6 +61,30 @@ export async function handleDbRequest(body: any) {
     }
 
     if (action === 'load_agenda') {
+      // 1. Regra prioritária: itens de dia inteiro não recorrentes com data final ultrapassada são concluídos automaticamente (idempotente)
+      await sql`
+        UPDATE public.agenda_items
+        SET is_completed = true
+        WHERE user_id = ${userId}
+          AND all_day = true
+          AND is_completed = false
+          AND COALESCE(recurrence_rule, 'none') = 'none'
+          AND end_at IS NOT NULL
+          AND (end_at AT TIME ZONE 'America/Sao_Paulo')::date < (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
+      `
+
+      // 2. Regra de transferência automática: itens de dia inteiro não recorrentes e não concluídos de dias anteriores avançam para hoje sem duplicar (idempotente)
+      await sql`
+        UPDATE public.agenda_items
+        SET start_at = (date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') + interval '9 hours') AT TIME ZONE 'America/Sao_Paulo'
+        WHERE user_id = ${userId}
+          AND all_day = true
+          AND is_completed = false
+          AND COALESCE(recurrence_rule, 'none') = 'none'
+          AND (end_at IS NULL OR (end_at AT TIME ZONE 'America/Sao_Paulo')::date >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date)
+          AND (start_at AT TIME ZONE 'America/Sao_Paulo')::date < (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
+      `
+
       const rows = await sql`
         SELECT * FROM public.agenda_items
         WHERE user_id = ${userId}

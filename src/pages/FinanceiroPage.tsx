@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2 } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { BudgetModule } from '../components/BudgetModule'
 import { PropertiesModule } from '../components/PropertiesModule'
 import { neon } from '../lib/neon'
@@ -457,23 +459,62 @@ export function FinanceiroPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-rose-200/80 bg-[#FFF1F2] p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-rose-800">
+      <div className="grid gap-4 sm:grid-cols-3 items-stretch">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="hub-glass-card p-5 bg-gradient-to-br from-[#FFF1F2]/90 to-white/90"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-800">
             A Pagar (Mês)
           </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-800">
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-rose-700">
             {fmt(summary.toPay)}
           </p>
-        </div>
-        <div className="rounded-xl border border-emerald-200/80 bg-[#ECFDF5] p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-[#0F4C5C]">
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05 }}
+          className="hub-glass-card p-5 bg-gradient-to-br from-[#ECFDF5]/90 to-white/90"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0F4C5C]">
             A Receber (Mês)
           </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[#0F4C5C]">
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-[#0F4C5C]">
             {fmt(summary.toReceive)}
           </p>
-        </div>
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="hub-glass-card p-4 flex items-center justify-between"
+        >
+          <div className="text-xs">
+            <p className="font-semibold uppercase tracking-wider text-zinc-500">Proporção</p>
+            <p className="text-zinc-600 mt-1">Pagar vs. Receber</p>
+          </div>
+          <div className="h-20 w-24">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={[
+                    { name: 'A Pagar', value: Math.max(0.01, summary.toPay) },
+                    { name: 'A Receber', value: Math.max(0.01, summary.toReceive) },
+                  ]}
+                  innerRadius={22}
+                  outerRadius={34}
+                  dataKey="value"
+                >
+                  <Cell fill="#F43F5E" />
+                  <Cell fill="#10B981" />
+                </Pie>
+                <Tooltip formatter={(v) => fmt(Number(v || 0))} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </motion.div>
       </div>
 
       {loading ? (

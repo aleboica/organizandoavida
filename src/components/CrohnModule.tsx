@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Bell, Mic, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../contexts/AuthContext'
 
 export interface CrohnLog {
@@ -321,6 +322,45 @@ export function CrohnModule() {
           <p className="text-lg font-bold tabular-nums text-rose-700">{stats.max}x</p>
         </div>
       </div>
+
+      {filteredLogs.length > 0 && (
+        <div className="hub-glass-card p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-3">
+            Evolução de Idas ao Banheiro
+          </p>
+          <div className="h-44 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={[...filteredLogs].reverse().map((l) => ({
+                  date: new Date(l.log_date + 'T12:00:00').toLocaleDateString('pt-BR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                  }),
+                  idas: l.bathroom_count,
+                  refeicoes: l.meals_text,
+                }))}
+              >
+                <defs>
+                  <linearGradient id="crohnGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0F4C5C" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#0F4C5C" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={24} />
+                <Tooltip />
+                <Area
+                  type="monotone"
+                  dataKey="idas"
+                  stroke="#0F4C5C"
+                  strokeWidth={2}
+                  fill="url(#crohnGrad)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
 
       {aiAnalysis && (
         <div className="rounded-xl border border-violet-200 bg-[#F5F3FF] p-4 text-xs text-zinc-800 whitespace-pre-wrap">

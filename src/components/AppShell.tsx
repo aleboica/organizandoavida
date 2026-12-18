@@ -29,8 +29,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   ]
 
   return (
-    <div className="min-h-screen bg-[#F8FAF9] text-zinc-900 flex flex-col pb-20 md:pb-0">
-      <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-sm sticky top-0 z-30">
+    <div className="min-h-screen text-zinc-900 flex flex-col pb-20 md:pb-0">
+      <header className="border-b border-white/60 bg-white/80 backdrop-blur-lg sticky top-0 z-30 shadow-[0_4px_20px_-10px_rgba(15,76,92,0.08)]">
         <div className="mx-auto max-w-7xl h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-8 h-full">
             <span className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-[#0F4C5C]">
@@ -172,7 +172,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Navegação Mobile Inferior */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-zinc-200 bg-white flex justify-around py-2">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/60 bg-white/85 backdrop-blur-lg flex justify-around py-2 shadow-[0_-4px_20px_-10px_rgba(15,76,92,0.1)]">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}

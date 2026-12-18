@@ -114,7 +114,7 @@ export function AgendaPage() {
     setEditingListItemId(null)
     setListTitle('')
     setListDescription('')
-    setListFolderId(folders[0]?.id || '')
+    setListFolderId('')
     setListDate('')
     setListTime('')
     setListFormError('')
@@ -125,7 +125,7 @@ export function AgendaPage() {
     setEditingListItemId(item.id)
     setListTitle(item.title)
     setListDescription(item.description || '')
-    setListFolderId(item.folder_id || folders[0]?.id || '')
+    setListFolderId(item.folder_id || '')
     setListDate('')
     setListTime('')
     setListFormError('')
@@ -136,99 +136,11 @@ export function AgendaPage() {
     e.preventDefault()
     if (!user || !listTitle.trim() || savingListTask) return
 
-    // CENÁRIO D: somente horário preenchido -> impedir salvamento
-    if (!listDate && listTime) {
-      setListFormError('Selecione uma data para utilizar este horário.')
-      return
-    }
-    setListFormError('')
-    setSavingListTask(true)
-
-    try {
-      const targetFolderId = listFolderId || folders[0]?.id || null
-      const nowLocal = new Date()
-
-      // Calcular data/horário local sem deslocamento UTC
-      let computedStart: Date
-      let computedEnd: Date | null = null
-      let computedAllDay = true
-
-      if (!listDate && !listTime) {
-        // CENÁRIO A: nenhum campo preenchido -> hoje como Dia inteiro
-        computedStart = new Date(
-          nowLocal.getFullYear(),
-          nowLocal.getMonth(),
-          nowLocal.getDate(),
-          9,
-          0,
-          0,
-          0
-        )
-        computedEnd = new Date(computedStart.getTime() + 3600000)
-        computedAllDay = true
-      } else if (listDate && !listTime) {
-        // CENÁRIO B: somente data preenchida -> data escolhida como Dia inteiro
-        const [y, m, d] = listDate.split('-').map(Number)
-        computedStart = new Date(y, (m || 1) - 1, d || 1, 9, 0, 0, 0)
-        computedEnd = new Date(computedStart.getTime() + 3600000)
-        computedAllDay = true
-      } else {
-        // CENÁRIO C: data e horário preenchidos -> data e horário exatos, não Dia inteiro
-        const [y, m, d] = listDate.split('-').map(Number)
-        const [hh, mm] = listTime.split(':').map(Number)
-        computedStart = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0)
-        computedEnd = new Date(computedStart.getTime() + 3600000)
-        computedAllDay = false
-      }
-
-      if (editingListItemId) {
-        const existing = items.find((i) => i.id === editingListItemId)
-        const movingToAgenda = Boolean(listDate)
-        const res = await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'update_agenda',
-            userId: user.id,
-            payload: {
-              id: editingListItemId,
-              title: listTitle.trim(),
-              description: listDescription.trim() || null,
-              location: existing?.location || null,
-              folder_id: targetFolderId,
-              start_at: movingToAgenda ? computedStart.toISOString() : existing?.start_at || computedStart.toISOString(),
-              end_at: movingToAgenda ? computedEnd?.toISOString() || null : existing?.end_at || null,
-              all_day: movingToAgenda ? computedAllDay : true,
-              recurrence_rule: 'none',
-            },
-          }),
-        })
-        const data = await res.json()
-        if (!res.ok || !data.row) {
-          showToastMessage('err', data.error || 'Erro ao atualizar tarefa.')
-          return
-        }
-        let updatedRow = data.row as AgendaItem
-        if (movingToAgenda && existing?.source_type === 'list') {
-          const tr = await fetch('/api/db', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'transfer_list_to_agenda',
-              userId: user.id,
-              payload: {
-                id: editingListItemId,
-                start_at: computedStart.toISOString(),
-                end_at: computedEnd?.toISOString() || null,
-              },
-            }),
-          })
-          const trData = await tr.json()
-          if (tr.ok && trData.row) updatedRow = trData.row as AgendaItem
-        }
-        setItems((prev) => prev.map((i) => (i.id === editingListItemId ? updatedRow : i)))
-      } else {
-        // Nova Tarefa: salva diretamente na Agenda (Cenários A, B ou C) sem deixar em Listas
+    // MODO CRIAÇÃO (NOVA TAREFA): somente título -> cria em Listas sem data, horário ou categoria
+    if (!editingListItemId) {
+      setSavingListTask(true)
+      try {
+        const nowIso = new Date().toISOString()
         const res = await fetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -237,13 +149,13 @@ export function AgendaPage() {
             userId: user.id,
             payload: {
               title: listTitle.trim(),
-              description: listDescription.trim() || null,
-              folder_id: targetFolderId,
-              start_at: computedStart.toISOString(),
-              end_at: computedEnd?.toISOString() || null,
-              all_day: computedAllDay,
+              description: null,
+              folder_id: null,
+              start_at: nowIso,
+              end_at: null,
+              all_day: true,
               recurrence_rule: 'none',
-              source_type: 'manual',
+              source_type: 'list',
             },
           }),
         })
@@ -252,18 +164,94 @@ export function AgendaPage() {
           showToastMessage('err', data.error || 'Erro ao criar tarefa.')
           return
         }
-        setItems((prev) =>
-          [...prev, data.row as AgendaItem].sort(
-            (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
-          )
-        )
-        showToastMessage(
-          'ok',
-          !listDate && !listTime
-            ? 'Tarefa adicionada à Agenda de hoje.'
-            : 'Tarefa adicionada à Agenda.'
-        )
+        setItems((prev) => [...prev, data.row as AgendaItem])
+        setShowListModal(false)
+        setListTitle('')
+      } catch {
+        showToastMessage('err', 'Falha de conexão ao salvar tarefa.')
+      } finally {
+        setSavingListTask(false)
       }
+      return
+    }
+
+    // MODO EDIÇÃO (EDITAR TAREFA): valida regras de data/horário
+    if (!listDate && listTime) {
+      setListFormError('Selecione uma data para utilizar este horário.')
+      return
+    }
+    setListFormError('')
+    setSavingListTask(true)
+
+    try {
+      const existing = items.find((i) => i.id === editingListItemId)
+      const targetFolderId = listFolderId || null
+      const movingToAgenda = Boolean(listDate)
+
+      let computedStart = existing ? new Date(existing.start_at) : new Date()
+      let computedEnd: Date | null = existing?.end_at ? new Date(existing.end_at) : null
+      let computedAllDay = true
+
+      if (listDate && !listTime) {
+        const [y, m, d] = listDate.split('-').map(Number)
+        computedStart = new Date(y, (m || 1) - 1, d || 1, 9, 0, 0, 0)
+        computedEnd = new Date(computedStart.getTime() + 3600000)
+        computedAllDay = true
+      } else if (listDate && listTime) {
+        const [y, m, d] = listDate.split('-').map(Number)
+        const [hh, mm] = listTime.split(':').map(Number)
+        computedStart = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0)
+        computedEnd = new Date(computedStart.getTime() + 3600000)
+        computedAllDay = false
+      }
+
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_agenda',
+          userId: user.id,
+          payload: {
+            id: editingListItemId,
+            title: listTitle.trim(),
+            description: listDescription.trim() || null,
+            location: existing?.location || null,
+            folder_id: targetFolderId,
+            start_at: computedStart.toISOString(),
+            end_at: computedEnd?.toISOString() || null,
+            all_day: computedAllDay,
+            recurrence_rule: 'none',
+          },
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.row) {
+        showToastMessage('err', data.error || 'Erro ao atualizar tarefa.')
+        return
+      }
+      let updatedRow = data.row as AgendaItem
+      if (movingToAgenda && existing?.source_type === 'list') {
+        const tr = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'transfer_list_to_agenda',
+            userId: user.id,
+            payload: {
+              id: editingListItemId,
+              start_at: computedStart.toISOString(),
+              end_at: computedEnd?.toISOString() || null,
+              all_day: computedAllDay,
+            },
+          }),
+        })
+        const trData = await tr.json()
+        if (tr.ok && trData.row) {
+          updatedRow = trData.row as AgendaItem
+          showToastMessage('ok', 'Tarefa agendada na Agenda.')
+        }
+      }
+      setItems((prev) => prev.map((i) => (i.id === editingListItemId ? updatedRow : i)))
       setShowListModal(false)
       setListTitle('')
       setListDescription('')
@@ -3128,99 +3116,104 @@ export function AgendaPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Comprar ração, Ligar para o médico..."
+                  autoFocus
+                  placeholder="Ex.: Comprar ração, ligar para o médico..."
                   value={listTitle}
                   onChange={(e) => setListTitle(e.target.value)}
                   className="chrome-input w-full h-10 rounded-xl px-3 text-sm placeholder:text-[#858991]"
                 />
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
-                  Descrição / Observações
-                </label>
-                <textarea
-                  placeholder="Informações complementares (opcional)..."
-                  value={listDescription}
-                  onChange={(e) => setListDescription(e.target.value)}
-                  rows={2}
-                  className="chrome-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm placeholder:text-[#858991]"
-                />
-              </div>
-
-              {/* NOVA SEÇÃO COMPACTA: DATA E HORÁRIO (OPCIONAL) */}
-              <div className="chrome-card rounded-xl p-2.5 space-y-1.5">
-                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#E8E8E8]">
-                  Data e Horário
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="min-w-0">
-                    <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
-                      Data (opcional)
+              {/* MODO EDIÇÃO COMPLETO: somente quando editingListItemId estiver definido */}
+              {editingListItemId && (
+                <>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
+                      Descrição / Observações
                     </label>
-                    <input
-                      type="date"
-                      value={listDate}
-                      onChange={(e) => {
-                        setListDate(e.target.value)
-                        if (e.target.value) setListFormError('')
-                      }}
-                      className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                    <textarea
+                      placeholder="Informações complementares (opcional)..."
+                      value={listDescription}
+                      onChange={(e) => setListDescription(e.target.value)}
+                      rows={2}
+                      className="chrome-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm placeholder:text-[#858991]"
                     />
                   </div>
-                  <div className="min-w-0">
-                    <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
-                      Horário (opcional)
-                    </label>
-                    <input
-                      type="time"
-                      value={listTime}
-                      onChange={(e) => {
-                        setListTime(e.target.value)
-                        if (!e.target.value) setListFormError('')
-                      }}
-                      className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
-                    />
-                  </div>
-                </div>
-                <p className="text-[10px] text-[#858991] leading-snug">
-                  Opcional. Sem data e horário, a tarefa será adicionada à Agenda de hoje como dia inteiro.
-                </p>
-                {listFormError && (
-                  <p className="rounded-lg border border-[#FF334F]/55 bg-[#FF334F]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#F4F4F4]">
-                    {listFormError}
-                  </p>
-                )}
-              </div>
 
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
-                  Categoria
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {folders.map((f) => {
-                    const selected = (listFolderId || folders[0]?.id) === f.id
-                    return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setListFolderId(f.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
-                          selected ? 'text-white' : 'text-[#B8BBC1] hover:text-white'
-                        }`}
-                        style={{
-                          backgroundColor: selected ? `${f.color}28` : '#0D0E11',
-                          border: `1.5px solid ${selected ? f.color : `${f.color}60`}`,
-                          boxShadow: selected ? `0 0 12px ${f.color}65` : 'none',
-                        }}
-                      >
-                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: f.color }} />
-                        <span>{f.name}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+                  <div className="chrome-card rounded-xl p-2.5 space-y-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#E8E8E8]">
+                      Data e Horário
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="min-w-0">
+                        <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
+                          Data (opcional)
+                        </label>
+                        <input
+                          type="date"
+                          value={listDate}
+                          onChange={(e) => {
+                            setListDate(e.target.value)
+                            if (e.target.value) setListFormError('')
+                          }}
+                          className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
+                          Horário (opcional)
+                        </label>
+                        <input
+                          type="time"
+                          value={listTime}
+                          onChange={(e) => {
+                            setListTime(e.target.value)
+                            if (!e.target.value) setListFormError('')
+                          }}
+                          className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-[#858991] leading-snug">
+                      Sem data e horário, permanece em Listas. Com data, é enviada para a Agenda.
+                    </p>
+                    {listFormError && (
+                      <p className="rounded-lg border border-[#FF334F]/55 bg-[#FF334F]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#F4F4F4]">
+                        {listFormError}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                      Categoria
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {folders.map((f) => {
+                        const selected = listFolderId === f.id
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setListFolderId(selected ? '' : f.id)}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                              selected ? 'text-white' : 'text-[#B8BBC1] hover:text-white'
+                            }`}
+                            style={{
+                              backgroundColor: selected ? `${f.color}28` : '#0D0E11',
+                              border: `1.5px solid ${selected ? f.color : `${f.color}60`}`,
+                              boxShadow: selected ? `0 0 12px ${f.color}65` : 'none',
+                            }}
+                          >
+                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: f.color }} />
+                            <span>{f.name}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <button

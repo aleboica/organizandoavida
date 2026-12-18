@@ -96,11 +96,11 @@ export async function handleDbRequest(body: any) {
     }
 
     if (action === 'transfer_list_to_agenda') {
-      // Operação atômica e idempotente: transfere a mesma linha de Listas para a Agenda do dia vigente (sem duplicar)
+      // Operação atômica e idempotente: transfere a mesma linha de Listas para a Agenda (sem duplicar)
       const [row] = await sql`
         UPDATE public.agenda_items
         SET source_type = 'manual',
-            all_day = true,
+            all_day = ${payload.all_day !== undefined ? Boolean(payload.all_day) : true},
             start_at = ${payload.start_at},
             end_at = ${payload.end_at || null}
         WHERE id = ${payload.id}

@@ -1847,255 +1847,201 @@ export function AgendaPage() {
                 </div>
               </div>
 
-              {/* Lista de Compromissos do Dia (Largura Total — sem painel lateral) */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <h3 className="text-sm sm:text-base font-bold tracking-tight text-[#F4F4F4] capitalize">
-                    Compromissos de {selectedWeekday}, {selectedDayMonth}
-                  </h3>
-                  <div className="hidden sm:block flex-1 h-px bg-gradient-to-r from-[#C0C0C0]/35 via-[#777B82]/20 to-transparent" />
-                  <button
-                    type="button"
-                    onClick={() => openQuickCreateForDate(selectedMobileDay)}
-                    className="chrome-btn-secondary shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold cursor-pointer"
-                  >
-                    + Adicionar neste dia
-                  </button>
-                </div>
+              {/* Lista Completa Cronológica do Dia Selecionado até Domingo (Desktop e Mobile) */}
+              {(() => {
+                const selectedIdx = weekDays.findIndex(
+                  (d) =>
+                    d.getFullYear() === selectedMobileDay.getFullYear() &&
+                    d.getMonth() === selectedMobileDay.getMonth() &&
+                    d.getDate() === selectedMobileDay.getDate()
+                )
+                const remainingDays = selectedIdx >= 0 ? weekDays.slice(selectedIdx) : weekDays
 
-                {allDayTasks.length === 0 && timedTasks.length === 0 ? (
-                  <div className="chrome-card flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl px-5 py-4">
-                    <div className="text-center sm:text-left">
-                      <p className="text-sm font-semibold text-[#F4F4F4]">
-                        Nenhum compromisso para este dia
-                      </p>
-                      <p className="text-xs text-[#858991]">
-                        Adicione um compromisso com horário ou um item de dia inteiro.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openQuickCreateForDate(selectedMobileDay)}
-                      className="chrome-pill-active shrink-0 rounded-full px-4 py-1.5 text-xs font-bold cursor-pointer"
-                    >
-                      + Novo compromisso
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {/* 1. Itens de Dia Inteiro no topo da lista */}
-                    {allDayTasks.map((item) => {
-                      const folder = folders.find((f) => f.id === item.folder_id)
-                      const accent = folder?.color || '#00E5FF'
-                      const hasRecurrence = item.recurrence_rule && item.recurrence_rule !== 'none'
-                      const hasAlarm = item.alarm_minutes_before !== null
+                return (
+                  <div className="space-y-5">
+                    {remainingDays.map((day, idx) => {
+                      const dayKey = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
+                      const isDayToday = dayKey === todayKey
+                      const weekdayName = day.toLocaleDateString('pt-BR', { weekday: 'long' })
+                      const fullDateStr = day.toLocaleDateString('pt-BR', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })
+
+                      const itemsForDay = filteredItems.filter((item) => {
+                        const d = new Date(item.start_at)
+                        return (
+                          d.getFullYear() === day.getFullYear() &&
+                          d.getMonth() === day.getMonth() &&
+                          d.getDate() === day.getDate()
+                        )
+                      })
+                      const dayAllDay = itemsForDay.filter((t) => t.all_day)
+                      const dayTimed = itemsForDay
+                        .filter((t) => !t.all_day)
+                        .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+                      const orderedDayItems = [...dayAllDay, ...dayTimed]
+
                       return (
-                        <div
-                          key={item.id}
-                          onClick={() => openEditModal(item)}
-                          className={`chrome-card relative flex items-center justify-between gap-3 rounded-2xl pl-4 pr-4 py-3.5 cursor-pointer overflow-hidden ${
-                            item.is_completed ? 'opacity-50' : ''
-                          }`}
-                          style={{
-                            boxShadow: `inset 7px 0 20px -12px ${accent}, 0 12px 26px -14px rgba(0,0,0,0.92)`,
-                          }}
+                        <section
+                          key={dayKey}
+                          className={`space-y-2.5 ${idx > 0 ? 'pt-3 border-t border-white/10' : ''}`}
                         >
-                          <span
-                            aria-hidden="true"
-                            className="absolute left-0 top-1.5 bottom-1.5 w-1.5 rounded-r-full"
-                            style={{
-                              backgroundColor: accent,
-                              boxShadow: `0 0 12px ${accent}`,
-                            }}
-                          />
-                          <div className="flex items-start gap-3 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleToggleComplete(item)
-                              }}
-                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
-                                item.is_completed
-                                  ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
-                                  : 'border-[#858991] hover:border-[#E8E8E8]'
-                              }`}
-                              aria-label="Marcar como concluído"
-                            >
-                              {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
-                            </button>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full border border-[#C0C0C0]/40 bg-[#191B20] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E8E8E8]">
-                                  Dia inteiro
+                          {/* Cabeçalho do dia */}
+                          <div className="flex items-center justify-between gap-2 px-0.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <h3 className="text-sm sm:text-base font-bold tracking-tight text-[#F4F4F4] capitalize truncate">
+                                {weekdayName}, {fullDateStr}
+                              </h3>
+                              {isDayToday && (
+                                <span className="chrome-pill-active shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                                  Hoje
                                 </span>
-                                {folder && (
-                                  <span
-                                    className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-                                    style={{
-                                      backgroundColor: '#0D0E11',
-                                      color: '#F4F4F4',
-                                      border: `1px solid ${accent}`,
-                                      boxShadow: `0 0 8px ${accent}40`,
-                                    }}
-                                  >
-                                    {folder.name}
-                                  </span>
-                                )}
-                                {hasRecurrence && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#B8BBC1]">
-                                    <Repeat className="h-3 w-3" /> Recorrente
-                                  </span>
-                                )}
-                                {hasAlarm && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#B8BBC1]">
-                                    <Bell className="h-3 w-3" /> Lembrete
-                                  </span>
-                                )}
-                                {item.shared_from_label && (
-                                  <span className="rounded-full border border-[#C0C0C0]/40 bg-[#24262B] px-2 py-0.5 text-[10px] font-semibold text-[#E8E8E8]">
-                                    De: {item.shared_from_label}
-                                  </span>
-                                )}
-                              </div>
-                              <p
-                                className={`mt-1 text-sm sm:text-[15px] font-bold leading-snug ${
-                                  item.is_completed ? 'line-through text-[#858991]' : 'text-[#F4F4F4]'
-                                }`}
-                              >
-                                {item.title}
-                              </p>
-                              {item.location && (
-                                <p className="mt-0.5 text-xs text-[#B8BBC1] truncate">
-                                  Local: {item.location}
-                                </p>
-                              )}
-                              {item.description && (
-                                <p className="mt-0.5 text-xs text-[#858991] line-clamp-2">
-                                  {item.description}
-                                </p>
                               )}
                             </div>
-                          </div>
-                          <span className="text-base font-semibold text-[#B8BBC1] shrink-0">›</span>
-                        </div>
-                      )
-                    })}
-
-                    {/* 2. Compromissos com Horário em ordem cronológica crescente */}
-                    {timedTasks.map((item) => {
-                      const folder = folders.find((f) => f.id === item.folder_id)
-                      const accent = folder?.color || '#00E5FF'
-                      const isOverdue = !item.is_completed && new Date(item.start_at) < now
-                      const startD = new Date(item.start_at)
-                      const endD = item.end_at
-                        ? new Date(item.end_at)
-                        : new Date(startD.getTime() + 3600000)
-                      const hasRecurrence = item.recurrence_rule && item.recurrence_rule !== 'none'
-                      const hasAlarm = item.alarm_minutes_before !== null
-                      return (
-                        <div
-                          key={item.id}
-                          onClick={() => openEditModal(item)}
-                          className={`chrome-card relative flex items-center justify-between gap-3 rounded-2xl pl-4 pr-4 py-3.5 cursor-pointer overflow-hidden ${
-                            item.is_completed || isOverdue ? 'opacity-55' : ''
-                          }`}
-                          style={{
-                            boxShadow: `inset 7px 0 20px -12px ${accent}, 0 12px 26px -14px rgba(0,0,0,0.92)`,
-                          }}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="absolute left-0 top-1.5 bottom-1.5 w-1.5 rounded-r-full"
-                            style={{
-                              backgroundColor: accent,
-                              boxShadow: `0 0 12px ${accent}`,
-                            }}
-                          />
-                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <div className="hidden sm:block flex-1 h-px bg-gradient-to-r from-[#C0C0C0]/30 via-[#777B82]/15 to-transparent" />
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleToggleComplete(item)
-                              }}
-                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
-                                item.is_completed
-                                  ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
-                                  : 'border-[#858991] hover:border-[#E8E8E8]'
-                              }`}
-                              aria-label="Marcar como concluído"
+                              onClick={() => openQuickCreateForDate(day)}
+                              className="chrome-btn-secondary shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
                             >
-                              {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
+                              + Adicionar
                             </button>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-xs font-bold tabular-nums text-[#E8E8E8]">
-                                  {startD.toLocaleTimeString('pt-BR', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}{' '}
-                                  –{' '}
-                                  {endD.toLocaleTimeString('pt-BR', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
-                                </span>
-                                {folder && (
-                                  <span
-                                    className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                          </div>
+
+                          {/* Compromissos do dia ou indicação discreta */}
+                          {orderedDayItems.length === 0 ? (
+                            <div className="chrome-card rounded-xl px-4 py-2.5 text-xs text-[#858991]">
+                              Nenhum compromisso
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              {orderedDayItems.map((item) => {
+                                const folder = folders.find((f) => f.id === item.folder_id)
+                                const accent = folder?.color || '#00E5FF'
+                                const isOverdue = !item.all_day && !item.is_completed && new Date(item.start_at) < now
+                                const startD = new Date(item.start_at)
+                                const endD = item.end_at
+                                  ? new Date(item.end_at)
+                                  : new Date(startD.getTime() + 3600000)
+                                const hasRecurrence = item.recurrence_rule && item.recurrence_rule !== 'none'
+                                const hasAlarm = item.alarm_minutes_before !== null
+
+                                return (
+                                  <div
+                                    key={item.id}
+                                    onClick={() => openEditModal(item)}
+                                    className={`chrome-card relative flex items-center justify-between gap-3 rounded-2xl pl-4 pr-3.5 py-3 cursor-pointer overflow-hidden ${
+                                      item.is_completed || isOverdue ? 'opacity-55' : ''
+                                    }`}
                                     style={{
-                                      backgroundColor: '#0D0E11',
-                                      color: '#F4F4F4',
-                                      border: `1px solid ${accent}`,
-                                      boxShadow: `0 0 8px ${accent}40`,
+                                      boxShadow: `inset 7px 0 20px -12px ${accent}, 0 10px 24px -14px rgba(0,0,0,0.92)`,
                                     }}
                                   >
-                                    {folder.name}
-                                  </span>
-                                )}
-                                {hasRecurrence && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#B8BBC1]">
-                                    <Repeat className="h-3 w-3" /> Recorrente
-                                  </span>
-                                )}
-                                {hasAlarm && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#B8BBC1]">
-                                    <Bell className="h-3 w-3" /> Lembrete
-                                  </span>
-                                )}
-                                {item.shared_from_label && (
-                                  <span className="rounded-full border border-[#C0C0C0]/40 bg-[#24262B] px-2 py-0.5 text-[10px] font-semibold text-[#E8E8E8]">
-                                    De: {item.shared_from_label}
-                                  </span>
-                                )}
-                              </div>
-                              <p
-                                className={`mt-1 text-sm sm:text-[15px] font-bold leading-snug ${
-                                  item.is_completed ? 'line-through text-[#858991]' : 'text-[#F4F4F4]'
-                                }`}
-                              >
-                                {item.title}
-                              </p>
-                              {item.location && (
-                                <p className="mt-0.5 text-xs text-[#B8BBC1] truncate">
-                                  Local: {item.location}
-                                </p>
-                              )}
-                              {item.description && (
-                                <p className="mt-0.5 text-xs text-[#858991] line-clamp-2">
-                                  {item.description}
-                                </p>
-                              )}
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute left-0 top-1.5 bottom-1.5 w-1.5 rounded-r-full"
+                                      style={{
+                                        backgroundColor: accent,
+                                        boxShadow: `0 0 12px ${accent}`,
+                                      }}
+                                    />
+                                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          handleToggleComplete(item)
+                                        }}
+                                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
+                                          item.is_completed
+                                            ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
+                                            : 'border-[#858991] hover:border-[#E8E8E8]'
+                                        }`}
+                                        aria-label="Marcar como concluído"
+                                      >
+                                        {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
+                                      </button>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          {item.all_day ? (
+                                            <span className="rounded-full border border-[#C0C0C0]/40 bg-[#191B20] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E8E8E8]">
+                                              Dia inteiro
+                                            </span>
+                                          ) : (
+                                            <span className="text-xs font-bold tabular-nums text-[#E8E8E8]">
+                                              {startD.toLocaleTimeString('pt-BR', {
+                                                hour: '2-digit',
+                                                minute: '2-digit',
+                                              })}{' '}
+                                              –{' '}
+                                              {endD.toLocaleTimeString('pt-BR', {
+                                                hour: '2-digit',
+                                                minute: '2-digit',
+                                              })}
+                                            </span>
+                                          )}
+                                          {folder && (
+                                            <span
+                                              className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                                              style={{
+                                                backgroundColor: '#0D0E11',
+                                                color: '#F4F4F4',
+                                                border: `1px solid ${accent}`,
+                                                boxShadow: `0 0 8px ${accent}40`,
+                                              }}
+                                            >
+                                              {folder.name}
+                                            </span>
+                                          )}
+                                          {hasRecurrence && (
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#B8BBC1]">
+                                              <Repeat className="h-3 w-3" /> Recorrente
+                                            </span>
+                                          )}
+                                          {hasAlarm && (
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#B8BBC1]">
+                                              <Bell className="h-3 w-3" /> Lembrete
+                                            </span>
+                                          )}
+                                          {item.shared_from_label && (
+                                            <span className="rounded-full border border-[#C0C0C0]/40 bg-[#24262B] px-2 py-0.5 text-[10px] font-semibold text-[#E8E8E8]">
+                                              De: {item.shared_from_label}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p
+                                          className={`mt-1 text-sm sm:text-[15px] font-bold leading-snug ${
+                                            item.is_completed ? 'line-through text-[#858991]' : 'text-[#F4F4F4]'
+                                          }`}
+                                        >
+                                          {item.title}
+                                        </p>
+                                        {item.location && (
+                                          <p className="mt-0.5 text-xs text-[#B8BBC1] truncate">
+                                            Local: {item.location}
+                                          </p>
+                                        )}
+                                        {item.description && (
+                                          <p className="mt-0.5 text-xs text-[#858991] line-clamp-2">
+                                            {item.description}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <span className="text-base font-semibold text-[#B8BBC1] shrink-0">›</span>
+                                  </div>
+                                )
+                              })}
                             </div>
-                          </div>
-                          <span className="text-base font-semibold text-[#B8BBC1] shrink-0">›</span>
-                        </div>
+                          )}
+                        </section>
                       )
                     })}
                   </div>
-                )}
-              </div>
+                )
+              })()}
             </div>
           )
         })()

@@ -38,7 +38,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import type { AgendaItem, EventShareRequest } from '../types/database'
 
-type ViewMode = 'month' | 'week'
+type ViewMode = 'month' | 'week' | 'lists'
 
 const FIXED_COLORS = [
   '#00E5FF', // Ciano
@@ -88,6 +88,146 @@ export function AgendaPage() {
   const [showModal, setShowModal] = useState(false)
   const [locationConfirmed, setLocationConfirmed] = useState(false)
   const [savingItem, setSavingItem] = useState(false)
+
+  // Aba Listas (tarefas sem data/horário)
+  const [listStatusFilter, setListStatusFilter] = useState<'all' | 'pending' | 'completed'>('all')
+  const [showListModal, setShowListModal] = useState(false)
+  const [editingListItemId, setEditingListItemId] = useState<string | null>(null)
+  const [listTitle, setListTitle] = useState('')
+  const [listDescription, setListDescription] = useState('')
+  const [listFolderId, setListFolderId] = useState('')
+  const [savingListTask, setSavingListTask] = useState(false)
+  const [transferringListId, setTransferringListId] = useState<string | null>(null)
+  const [listToast, setListToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  function showToastMessage(type: 'ok' | 'err', text: string) {
+    setListToast({ type, text })
+    window.setTimeout(() => {
+      setListToast((curr) => (curr?.text === text ? null : curr))
+    }, 3500)
+  }
+
+  function openNewListModal() {
+    setEditingListItemId(null)
+    setListTitle('')
+    setListDescription('')
+    setListFolderId(folders[0]?.id || '')
+    setShowListModal(true)
+  }
+
+  function openEditListModal(item: AgendaItem) {
+    setEditingListItemId(item.id)
+    setListTitle(item.title)
+    setListDescription(item.description || '')
+    setListFolderId(item.folder_id || folders[0]?.id || '')
+    setShowListModal(true)
+  }
+
+  async function handleSaveListTask(e: FormEvent) {
+    e.preventDefault()
+    if (!user || !listTitle.trim() || savingListTask) return
+    setSavingListTask(true)
+    try {
+      const nowIso = new Date().toISOString()
+      const targetFolderId = listFolderId || folders[0]?.id || null
+      if (editingListItemId) {
+        const existing = items.find((i) => i.id === editingListItemId)
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: {
+              id: editingListItemId,
+              title: listTitle.trim(),
+              description: listDescription.trim() || null,
+              location: existing?.location || null,
+              folder_id: targetFolderId,
+              start_at: existing?.start_at || nowIso,
+              end_at: existing?.end_at || null,
+              all_day: true,
+              recurrence_rule: 'none',
+            },
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.row) {
+          showToastMessage('err', data.error || 'Erro ao atualizar tarefa.')
+          return
+        }
+        setItems((prev) => prev.map((i) => (i.id === editingListItemId ? (data.row as AgendaItem) : i)))
+      } else {
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_agenda',
+            userId: user.id,
+            payload: {
+              title: listTitle.trim(),
+              description: listDescription.trim() || null,
+              folder_id: targetFolderId,
+              start_at: nowIso,
+              end_at: null,
+              all_day: true,
+              recurrence_rule: 'none',
+              source_type: 'list',
+            },
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.row) {
+          showToastMessage('err', data.error || 'Erro ao criar tarefa.')
+          return
+        }
+        setItems((prev) => [...prev, data.row as AgendaItem])
+      }
+      setShowListModal(false)
+      setListTitle('')
+      setListDescription('')
+      setEditingListItemId(null)
+    } catch {
+      showToastMessage('err', 'Falha de conexão ao salvar tarefa.')
+    } finally {
+      setSavingListTask(false)
+    }
+  }
+
+  async function handleTransferListToAgenda(item: AgendaItem) {
+    if (!user || transferringListId || item.is_completed) return
+    setTransferringListId(item.id)
+    try {
+      const todayLocal = new Date()
+      todayLocal.setHours(9, 0, 0, 0)
+      const endLocal = new Date(todayLocal.getTime() + 3600000)
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'transfer_list_to_agenda',
+          userId: user.id,
+          payload: {
+            id: item.id,
+            start_at: todayLocal.toISOString(),
+            end_at: endLocal.toISOString(),
+          },
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.row) {
+        showToastMessage('err', data.error || 'Não foi possível transferir a tarefa.')
+        return
+      }
+      const updated = data.row as AgendaItem
+      setItems((prev) => prev.map((i) => (i.id === item.id ? updated : i)))
+      showToastMessage('ok', 'Tarefa adicionada à Agenda de hoje.')
+    } catch {
+      showToastMessage('err', 'Erro de conexão. Tente novamente.')
+    } finally {
+      setTransferringListId(null)
+    }
+  }
 
   useEffect(() => {
     if (!selectedDayForModal && !showMobileCategoriesModal && !showModal) return
@@ -284,6 +424,7 @@ export function AgendaPage() {
 
   const filteredItems = useMemo(() => {
     return expandedItems.filter((item) => {
+      if (item.source_type === 'list') return false
       if (selectedMemberId !== 'all') {
         const shared = participantsMap[item.id] || []
         if (item.family_member_id !== selectedMemberId && !shared.includes(selectedMemberId)) {
@@ -1084,7 +1225,9 @@ export function AgendaPage() {
                     <span className="text-[10px] font-semibold text-[#B8BBC1] tabular-nums whitespace-nowrap">
                       {viewMode === 'week'
                         ? `${weekEventCount} na sem.`
-                        : `${monthEventCount} no mês`}
+                        : viewMode === 'month'
+                        ? `${monthEventCount} no mês`
+                        : `${items.filter((i) => i.source_type === 'list' && !i.is_completed).length} pend.`}
                     </span>
                   </div>
                 </div>
@@ -1147,18 +1290,18 @@ export function AgendaPage() {
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <div className="chrome-capsule inline-flex h-8 items-center rounded-full p-0.5">
-                    {(['week', 'month'] as ViewMode[]).map((mode) => (
+                    {(['week', 'month', 'lists'] as ViewMode[]).map((mode) => (
                       <button
                         key={mode}
                         type="button"
                         onClick={() => setViewMode(mode)}
-                        className={`h-7 rounded-full px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                        className={`h-7 rounded-full px-2 text-[11px] font-semibold transition-all cursor-pointer ${
                           viewMode === mode
                             ? 'chrome-pill-active'
                             : 'text-[#C0C0C0] hover:text-[#F4F4F4]'
                         }`}
                       >
-                        {mode === 'month' ? 'Mês' : 'Sem.'}
+                        {mode === 'month' ? 'Mês' : mode === 'lists' ? 'Listas' : 'Sem.'}
                       </button>
                     ))}
                   </div>
@@ -1245,7 +1388,7 @@ export function AgendaPage() {
               {/* C. Seletor Semana | Mês + D. Sync Google (ícone) + E. + Criar (Prata Cromada Intensa) */}
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 ml-auto sm:ml-0">
                 <div className="chrome-capsule inline-flex h-9 sm:h-10 items-center rounded-full p-1">
-                  {(['week', 'month'] as ViewMode[]).map((mode) => (
+                  {(['week', 'month', 'lists'] as ViewMode[]).map((mode) => (
                     <button
                       key={mode}
                       type="button"
@@ -1256,8 +1399,7 @@ export function AgendaPage() {
                           : 'text-[#C0C0C0] hover:text-[#F4F4F4]'
                       }`}
                     >
-                      <Calendar className="h-3.5 w-3.5" strokeWidth={1.9} />
-                      <span>{mode === 'month' ? 'Mês' : 'Semana'}</span>
+                      <span>{mode === 'month' ? 'Mês' : mode === 'lists' ? 'Listas' : 'Semanal'}</span>
                     </button>
                   ))}
                 </div>
@@ -1391,7 +1533,9 @@ export function AgendaPage() {
               <span className="shrink-0 text-xs font-semibold text-[#C0C0C0] tabular-nums whitespace-nowrap">
                 {viewMode === 'week'
                   ? `Eventos da semana: ${weekEventCount}`
-                  : `Eventos do mês: ${monthEventCount}`}
+                  : viewMode === 'month'
+                  ? `Eventos do mês: ${monthEventCount}`
+                  : `Tarefas pendentes: ${items.filter((i) => i.source_type === 'list' && !i.is_completed).length}`}
               </span>
             </div>
             </div>
@@ -1772,8 +1916,8 @@ export function AgendaPage() {
 
           return (
             <div className="space-y-4">
-              {/* Faixa horizontal dos sete dias (SEG | TER | QUA | QUI | SEX | SÁB | DOM) */}
-              <div className="overflow-x-auto no-scrollbar pb-1">
+              {/* Faixa horizontal fixa no topo com os sete dias (SEG | TER | QUA | QUI | SEX | SÁB | DOM) */}
+              <div className="sticky top-0 lg:top-16 z-20 bg-[#08090B]/95 backdrop-blur-xl py-1.5 -mx-1 px-1 overflow-x-auto no-scrollbar">
                 <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5 min-w-[330px]">
                   {weekDays.map((day) => {
                     const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
@@ -2042,6 +2186,205 @@ export function AgendaPage() {
                   </div>
                 )
               })()}
+            </div>
+          )
+        })()
+      ) : viewMode === 'lists' ? (
+        /* ABA LISTAS — CENTRAL DE TAREFAS SEM DATA E SEM HORÁRIO */
+        (() => {
+          const allListTasks = items.filter((item) => {
+            if (item.source_type !== 'list') return false
+            if (selectedCategoryIds.length > 0) {
+              if (!item.folder_id || !selectedCategoryIds.includes(item.folder_id)) return false
+            } else if (selectedCategoryId !== 'all' && item.folder_id !== selectedCategoryId) {
+              return false
+            }
+            return true
+          })
+
+          const pendingCount = allListTasks.filter((t) => !t.is_completed).length
+          const completedCount = allListTasks.filter((t) => t.is_completed).length
+          const visibleListTasks = allListTasks.filter((t) => {
+            if (listStatusFilter === 'pending') return !t.is_completed
+            if (listStatusFilter === 'completed') return t.is_completed
+            return true
+          })
+
+          return (
+            <div className="space-y-4">
+              {/* Cabeçalho Listas + Botão + NOVA TAREFA */}
+              <div className="chrome-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h3 className="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
+                    LISTAS
+                  </h3>
+                  <p className="text-xs text-[#B8BBC1] mt-0.5">
+                    Suas tarefas pendentes, sem data marcada.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openNewListModal}
+                  className="chrome-pill-active inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-5 text-xs font-extrabold tracking-wide uppercase cursor-pointer"
+                >
+                  <span>+ NOVA TAREFA</span>
+                </button>
+              </div>
+
+              {/* Filtros de Status com Contadores Reais */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { key: 'all', label: 'TODAS', count: allListTasks.length },
+                    { key: 'pending', label: 'PENDENTES', count: pendingCount },
+                    { key: 'completed', label: 'CONCLUÍDAS', count: completedCount },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setListStatusFilter(tab.key)}
+                    className={`inline-flex items-center gap-2 h-8 rounded-full px-3.5 text-[11px] font-bold tracking-wider transition-all cursor-pointer ${
+                      listStatusFilter === tab.key
+                        ? 'chrome-pill-active'
+                        : 'chrome-btn-secondary text-[#B8BBC1]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="tabular-nums opacity-85">{tab.count}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Lista / Grade de Cards de Tarefas */}
+              {visibleListTasks.length === 0 ? (
+                <div className="chrome-card rounded-2xl px-5 py-8 text-center space-y-2.5">
+                  <p className="text-sm font-semibold text-[#F4F4F4]">
+                    {listStatusFilter === 'completed'
+                      ? 'Nenhuma tarefa concluída ainda.'
+                      : 'Nenhuma tarefa pendente nesta lista.'}
+                  </p>
+                  <p className="text-xs text-[#858991]">
+                    Registre aqui o que precisa fazer sem data marcada e envie para a Agenda quando decidir.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openNewListModal}
+                    className="chrome-pill-active inline-flex h-9 items-center rounded-full px-4 text-xs font-bold cursor-pointer mt-1"
+                  >
+                    + Nova tarefa
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {visibleListTasks.map((item) => {
+                    const folder = folders.find((f) => f.id === item.folder_id)
+                    const accent = folder?.color || '#00E5FF'
+                    const isTransferring = transferringListId === item.id
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={`chrome-card relative flex flex-col justify-between gap-3 rounded-2xl pl-4 pr-3.5 py-3.5 overflow-hidden ${
+                          item.is_completed ? 'opacity-60' : ''
+                        }`}
+                        style={{
+                          boxShadow: `inset 7px 0 20px -12px ${accent}, 0 12px 26px -14px rgba(0,0,0,0.92)`,
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-1.5 rounded-r-full"
+                          style={{
+                            backgroundColor: accent,
+                            boxShadow: `0 0 12px ${accent}`,
+                          }}
+                        />
+
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleComplete(item)}
+                              aria-label={item.is_completed ? 'Reabrir tarefa' : 'Marcar tarefa como concluída'}
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
+                                item.is_completed
+                                  ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
+                                  : 'border-[#858991] hover:border-[#E8E8E8]'
+                              }`}
+                            >
+                              {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`text-sm font-bold leading-snug ${
+                                  item.is_completed ? 'line-through text-[#858991]' : 'text-[#F4F4F4]'
+                                }`}
+                              >
+                                {item.title}
+                              </p>
+                              {folder && (
+                                <span
+                                  className="mt-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                                  style={{
+                                    backgroundColor: '#0D0E11',
+                                    color: '#F4F4F4',
+                                    border: `1px solid ${accent}`,
+                                    boxShadow: `0 0 8px ${accent}40`,
+                                  }}
+                                >
+                                  {folder.name}
+                                </span>
+                              )}
+                              {item.description && (
+                                <p className="mt-1.5 text-xs text-[#B8BBC1] leading-relaxed">
+                                  {item.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openEditListModal(item)}
+                              title="Editar tarefa"
+                              aria-label="Editar tarefa"
+                              className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#C0C0C0] hover:text-white cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem(item.id)}
+                              title="Excluir tarefa"
+                              aria-label="Excluir tarefa"
+                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#FF334F]/45 bg-[#FF334F]/15 text-[#FF334F] hover:bg-[#FF334F]/25 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Ação Principal: COLOCAR NA AGENDA (somente pendentes) */}
+                        {!item.is_completed && (
+                          <div className="pt-2 border-t border-white/10 flex justify-end">
+                            <button
+                              type="button"
+                              disabled={isTransferring}
+                              onClick={() => handleTransferListToAgenda(item)}
+                              className="chrome-pill-active inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-extrabold tracking-wide uppercase disabled:opacity-50 cursor-pointer"
+                            >
+                              <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2.25} />
+                              <span>{isTransferring ? 'Transferindo...' : 'Colocar na Agenda'}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )
         })()
@@ -2651,6 +2994,122 @@ export function AgendaPage() {
                 </>
               )
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* Toast discreto de confirmação (Listas -> Agenda) */}
+      {listToast && (
+        <div className="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4">
+          <div
+            role="status"
+            className={`chrome-panel rounded-full px-4 py-2 text-xs font-semibold shadow-2xl ${
+              listToast.type === 'err' ? 'text-[#FF99AA]' : 'text-[#F4F4F4]'
+            }`}
+          >
+            {listToast.text}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Nova / Editar Tarefa da Aba Listas (Black Glass Chrome — sem data/horário) */}
+      {showListModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3"
+          onClick={() => setShowListModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-md rounded-2xl sm:rounded-3xl p-4 sm:p-5 text-[#F4F4F4]"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <h3 className="text-base font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
+                {editingListItemId ? 'Editar Tarefa' : 'Nova Tarefa'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowListModal(false)}
+                className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveListTask} className="mt-3.5 space-y-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
+                  Título
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Comprar ração, Ligar para o médico..."
+                  value={listTitle}
+                  onChange={(e) => setListTitle(e.target.value)}
+                  className="chrome-input w-full h-10 rounded-xl px-3 text-sm placeholder:text-[#858991]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
+                  Descrição / Observações
+                </label>
+                <textarea
+                  placeholder="Informações complementares (opcional)..."
+                  value={listDescription}
+                  onChange={(e) => setListDescription(e.target.value)}
+                  rows={2}
+                  className="chrome-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm placeholder:text-[#858991]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                  Categoria
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {folders.map((f) => {
+                    const selected = (listFolderId || folders[0]?.id) === f.id
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setListFolderId(f.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                          selected ? 'text-white' : 'text-[#B8BBC1] hover:text-white'
+                        }`}
+                        style={{
+                          backgroundColor: selected ? `${f.color}28` : '#0D0E11',
+                          border: `1.5px solid ${selected ? f.color : `${f.color}60`}`,
+                          boxShadow: selected ? `0 0 12px ${f.color}65` : 'none',
+                        }}
+                      >
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: f.color }} />
+                        <span>{f.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowListModal(false)}
+                  className="chrome-btn-secondary h-10 rounded-full text-xs font-bold uppercase cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingListTask}
+                  className="chrome-pill-active h-10 rounded-full text-xs font-extrabold uppercase disabled:opacity-60 cursor-pointer"
+                >
+                  {savingListTask ? 'Salvando...' : 'Salvar'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

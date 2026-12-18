@@ -66,6 +66,7 @@ export async function handleDbRequest(body: any) {
         UPDATE public.agenda_items
         SET is_completed = true
         WHERE user_id = ${userId}
+          AND COALESCE(source_type, 'manual') <> 'list'
           AND all_day = true
           AND is_completed = false
           AND COALESCE(recurrence_rule, 'none') = 'none'
@@ -78,6 +79,7 @@ export async function handleDbRequest(body: any) {
         UPDATE public.agenda_items
         SET start_at = (date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') + interval '9 hours') AT TIME ZONE 'America/Sao_Paulo'
         WHERE user_id = ${userId}
+          AND COALESCE(source_type, 'manual') <> 'list'
           AND all_day = true
           AND is_completed = false
           AND COALESCE(recurrence_rule, 'none') = 'none'
@@ -91,6 +93,26 @@ export async function handleDbRequest(body: any) {
         ORDER BY start_at ASC
       `
       return { status: 200, data: { rows } }
+    }
+
+    if (action === 'transfer_list_to_agenda') {
+      // Operação atômica e idempotente: transfere a mesma linha de Listas para a Agenda do dia vigente (sem duplicar)
+      const [row] = await sql`
+        UPDATE public.agenda_items
+        SET source_type = 'manual',
+            all_day = true,
+            start_at = ${payload.start_at},
+            end_at = ${payload.end_at || null}
+        WHERE id = ${payload.id}
+          AND user_id = ${userId}
+          AND source_type = 'list'
+          AND is_completed = false
+        RETURNING *
+      `
+      if (!row) {
+        return { status: 409, data: { error: 'Tarefa já transferida ou indisponível.' } }
+      }
+      return { status: 200, data: { row } }
     }
 
     if (action === 'create_agenda') {

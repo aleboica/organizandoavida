@@ -19,7 +19,7 @@ export interface Folder {
   created_at: string
 }
 
-export type AgendaSourceType = 'manual' | 'financial' | 'health_appointment' | 'health_medication'
+export type AgendaSourceType = 'manual' | 'financial' | 'health_appointment' | 'health_medication' | 'list'
 
 export interface AgendaItem {
   id: string

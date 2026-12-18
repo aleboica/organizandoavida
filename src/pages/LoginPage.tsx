@@ -33,18 +33,18 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] flex flex-col justify-between p-4 sm:p-6">
+    <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6">
       <div className="flex justify-end">
         <AccessibilityBar />
       </div>
 
-      <div className="mx-auto w-full max-w-md rounded-lg border border-[#E7E2DA] bg-white p-6 sm:p-8 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#1E3A2F] text-white mb-3">
+      <div className="mx-auto w-full max-w-md hub-glass-card p-7 sm:p-9">
+        <div className="flex flex-col items-center text-center mb-7">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0F4C5C] to-[#10B981] text-white shadow-[0_8px_20px_-6px_rgba(15,76,92,0.45)] mb-3.5">
             <CalendarHeart className="h-6 w-6" strokeWidth={1.75} />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#1C1917]">Hub Familiar</h1>
-          <p className="text-xs text-stone-500 mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Hub Familiar</h1>
+          <p className="text-xs text-zinc-500 mt-1">
             Acesso privado · Agenda, Financeiro e Saúde
           </p>
         </div>
@@ -119,7 +119,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-10 rounded-md bg-[#1E3A2F] px-4 text-sm font-medium text-white hover:bg-[#162B23] disabled:opacity-60 transition-colors cursor-pointer"
+            className="w-full h-11 rounded-xl bg-gradient-to-r from-[#0F4C5C] to-[#115E59] px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-6px_rgba(15,76,92,0.45)] hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
           >
             {submitting ? 'Verificando...' : 'Entrar / Ativar Acesso'}
           </button>

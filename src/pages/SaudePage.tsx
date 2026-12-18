@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { CalendarCheck, Camera, FileText, Mail, Pill, Plus, Stethoscope, Trash2 } from 'lucide-react'
+import { CrohnModule } from '../components/CrohnModule'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
@@ -11,7 +12,7 @@ import type {
   HealthRecordType,
 } from '../types/database'
 
-type SaudeTab = 'appointments' | 'medications' | 'records'
+type SaudeTab = 'appointments' | 'medications' | 'records' | 'crohn'
 
 export function SaudePage() {
   const { user } = useAuth()
@@ -523,6 +524,17 @@ export function SaudePage() {
           <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>Receitas e Prontuário</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('crohn')}
+          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === 'crohn'
+              ? 'bg-[#0F4C5C] text-white'
+              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+          }`}
+        >
+          <span>Controle Diário</span>
+        </button>
       </div>
 
       {loading ? (
@@ -688,6 +700,8 @@ export function SaudePage() {
             })
           )}
         </div>
+      ) : activeTab === 'crohn' ? (
+        <CrohnModule />
       ) : (
         <div className="space-y-3">
           <form onSubmit={handleQuickSymptomSubmit} className="flex flex-wrap gap-2">

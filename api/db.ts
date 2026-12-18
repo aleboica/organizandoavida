@@ -514,6 +514,33 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { ok: true } }
     }
 
+    if (action === 'load_crohn') {
+      const rows = await sql`
+        SELECT * FROM public.crohn_daily_logs
+        WHERE user_id = ${userId}
+        ORDER BY log_date DESC, created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_crohn') {
+      const [row] = await sql`
+        INSERT INTO public.crohn_daily_logs (
+          user_id, log_date, bathroom_count, meals_text, notes
+        ) VALUES (
+          ${userId}, ${payload.log_date}, ${payload.bathroom_count || 0},
+          ${payload.meals_text}, ${payload.notes || null}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_crohn') {
+      await sql`DELETE FROM public.crohn_daily_logs WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

@@ -1,11 +1,23 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { parseIcsText } from './api/importar-google-agenda'
 import { processAuthAcesso } from './api/auth-acesso'
 import { handleDbRequest } from './api/db'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  if (env.DATABASE_URL && !process.env.DATABASE_URL) {
+    process.env.DATABASE_URL = env.DATABASE_URL
+  }
+  if (env.ADMIN_BOOTSTRAP_PASSWORD && !process.env.ADMIN_BOOTSTRAP_PASSWORD) {
+    process.env.ADMIN_BOOTSTRAP_PASSWORD = env.ADMIN_BOOTSTRAP_PASSWORD
+  }
+  if (env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY) {
+    process.env.GEMINI_API_KEY = env.GEMINI_API_KEY
+  }
+
+  return {
   plugins: [
     react(),
     tailwindcss(),
@@ -83,4 +95,5 @@ export default defineConfig({
       },
     },
   ],
+  }
 })

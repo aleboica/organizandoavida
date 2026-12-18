@@ -1291,16 +1291,6 @@ export function AgendaPage() {
                     aria-label={`Cor ${c}`}
                   />
                 ))}
-                <label className="inline-flex items-center gap-1 text-[11px] text-[#B8BBC1] cursor-pointer ml-1">
-                  <input
-                    type="color"
-                    value={newGroupColor}
-                    onChange={(e) => setNewGroupColor(e.target.value)}
-                    className="h-6 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0"
-                    title="Cor personalizada"
-                  />
-                  <span>Livre</span>
-                </label>
               </div>
               <div className="flex items-center gap-2">
                 <button

@@ -51,9 +51,7 @@ export function AgendaPage() {
   const [items, setItems] = useState<AgendaItem[]>([])
   const [participantsMap, setParticipantsMap] = useState<Record<string, string[]>>({})
   const [loading, setLoading] = useState(true)
-  const [viewMode, setViewMode] = useState<ViewMode>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'week' : 'month'
-  )
+  const [viewMode, setViewMode] = useState<ViewMode>('week')
   const [selectedMobileDay, setSelectedMobileDay] = useState<Date>(() => new Date())
   const [referenceDate, setReferenceDate] = useState(() => new Date())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all')
@@ -906,8 +904,8 @@ export function AgendaPage() {
         </div>
       )}
 
-      {/* Barra Superior Visual Expressiva */}
-      <div className="rounded-3xl bg-gradient-to-r from-[#0F4C5C] via-[#115E59] to-[#0D9488] p-5 sm:p-6 text-white shadow-[0_20px_40px_-15px_rgba(15,76,92,0.35)] flex flex-wrap items-center justify-between gap-4">
+      {/* Barra Superior Visual Expressiva (Electric Blue) */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#111522] via-[#191F30] to-[#111522] border border-[#2979FF]/35 p-5 sm:p-6 text-[#F4F7FF] shadow-[0_16px_40px_-12px_rgba(41,121,255,0.3)] flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -993,7 +991,7 @@ export function AgendaPage() {
           <button
             type="button"
             onClick={() => openQuickCreateForDate(referenceDate)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#A7F3D0] px-4 text-xs font-bold text-[#0F4C5C] shadow-md hover:bg-[#6EE7B7] transition-colors duration-150 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2979FF] to-[#00E5FF] px-4 text-xs font-bold text-[#080A12] shadow-[0_4px_16px_rgba(0,229,255,0.35)] hover:opacity-95 transition-all duration-150 cursor-pointer"
           >
             <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2} />
             <span>Criar</span>

@@ -40,11 +40,11 @@ export function LoginPage() {
 
       <div className="mx-auto w-full max-w-md hub-glass-card p-7 sm:p-9">
         <div className="flex flex-col items-center text-center mb-7">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0F4C5C] to-[#10B981] text-white shadow-[0_8px_20px_-6px_rgba(15,76,92,0.45)] mb-3.5">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2979FF] to-[#00E5FF] text-white shadow-[0_8px_24px_-4px_rgba(41,121,255,0.55)] mb-3.5">
             <CalendarHeart className="h-6 w-6" strokeWidth={1.75} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Hub Familiar</h1>
-          <p className="text-xs text-zinc-500 mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-[#F4F7FF]">Hub Familiar</h1>
+          <p className="text-xs text-[#A5AEC3] mt-1">
             Acesso privado · Agenda, Financeiro e Saúde
           </p>
         </div>
@@ -119,7 +119,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-11 rounded-xl bg-gradient-to-r from-[#0F4C5C] to-[#115E59] px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-6px_rgba(15,76,92,0.45)] hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
+            className="w-full h-11 rounded-xl bg-gradient-to-r from-[#2979FF] to-[#00E5FF] px-4 text-sm font-semibold text-[#080A12] shadow-[0_8px_24px_-4px_rgba(41,121,255,0.5)] hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
           >
             {submitting ? 'Verificando...' : 'Entrar / Ativar Acesso'}
           </button>

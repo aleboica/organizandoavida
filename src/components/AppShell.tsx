@@ -29,12 +29,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   ]
 
   return (
-    <div className="min-h-screen text-zinc-900 flex flex-col pb-20 md:pb-0">
-      <header className="border-b border-white/60 bg-white/80 backdrop-blur-lg sticky top-0 z-30 shadow-[0_4px_20px_-10px_rgba(15,76,92,0.08)]">
+    <div className="min-h-screen text-[#F4F7FF] flex flex-col pb-20 md:pb-0">
+      <header className="border-b border-[#2979FF]/20 bg-[#111522]/85 backdrop-blur-lg sticky top-0 z-30 shadow-[0_4px_24px_-8px_rgba(0,229,255,0.12)]">
         <div className="mx-auto max-w-7xl h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-8 h-full">
-            <span className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-[#0F4C5C]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#6EE7B7]" />
+            <span className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-[#F4F7FF]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#00E5FF] shadow-[0_0_8px_#00E5FF]" />
               Hub Familiar
             </span>
 
@@ -46,8 +46,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className={({ isActive }) =>
                     `inline-flex items-center gap-2 h-full border-b-2 text-sm font-medium transition-colors duration-150 ${
                       isActive
-                        ? 'border-[#0F4C5C] text-[#0F4C5C]'
-                        : 'border-transparent text-zinc-500 hover:text-zinc-900'
+                        ? 'border-[#00E5FF] text-[#00E5FF]'
+                        : 'border-transparent text-[#A5AEC3] hover:text-[#F4F7FF]'
                     }`
                   }
                 >
@@ -68,15 +68,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setShowFamilyModal(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors duration-150 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#2979FF]/30 bg-[#191F30] px-2.5 text-xs font-medium text-[#F4F7FF] hover:border-[#00E5FF] transition-colors duration-150 cursor-pointer"
             >
-              <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Users className="h-3.5 w-3.5 text-[#00E5FF]" strokeWidth={1.75} />
               <span>Família</span>
             </button>
             <button
               type="button"
               onClick={signOut}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors duration-150 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#2979FF]/30 bg-[#191F30] px-2.5 text-xs font-medium text-[#A5AEC3] hover:text-[#F4F7FF] transition-colors duration-150 cursor-pointer"
               title="Sair"
             >
               <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -172,14 +172,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Navegação Mobile Inferior */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/60 bg-white/85 backdrop-blur-lg flex justify-around py-2 shadow-[0_-4px_20px_-10px_rgba(15,76,92,0.1)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#2979FF]/25 bg-[#111522]/90 backdrop-blur-lg flex justify-around py-2">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${
-                isActive ? 'text-zinc-900' : 'text-zinc-400'
+                isActive ? 'text-[#00E5FF]' : 'text-[#A5AEC3]'
               }`
             }
           >

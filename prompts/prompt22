@@ -1,0 +1,329 @@
+# REDESIGN COMPLETO DO HUB FAMILIAR | DIREÇÃO DE ARTE ELECTRIC BLUE
+
+Você é o responsável pelo redesign visual e pela experiência de interface do Hub Familiar. Trabalhe como um Senior Product Designer e Senior Frontend Engineer, com foco em interfaces premium, arquitetura visual, UX e qualidade de implementação.
+
+**OBJETIVO:** transformar significativamente a aparência do Hub Familiar, criando uma experiência visual moderna, sofisticada, vibrante, intuitiva e consistente.
+
+Não quero uma simples atualização de cores, fontes, bordas ou gradientes. Quero uma reconstrução real da camada de apresentação, com nova composição visual, hierarquia, espaçamento, componentes e experiência de navegação.
+
+## 1. PRIMEIRA ETAPA OBRIGATÓRIA: ANALISAR O PROJETO
+
+Antes de modificar qualquer arquivo:
+
+1. Analise a arquitetura existente e identifique os componentes, páginas, layouts, rotas e estilos atuais.
+2. Leia integralmente a Skill instalada em `.agents/skills/frontend-design/SKILL.md`.
+3. Utilize efetivamente as orientações dessa Skill durante todo o trabalho.
+4. Identifique como a Agenda, o calendário mensal, a visualização semanal, os eventos, as categorias e a navegação estão implementados.
+5. Identifique os componentes compartilhados e os pontos em que o redesign pode ser feito sem afetar a lógica existente.
+6. Faça um diagnóstico da interface atual e estabeleça uma estratégia de implementação.
+
+Não recrie o projeto. Não substitua sua arquitetura.
+
+## 2. REGRA INEGOCIÁVEL: PRESERVAR O SISTEMA
+
+O projeto já funciona. O objetivo é redesenhar sua interface.
+
+Preserve integralmente:
+
+- React, Vite, TypeScript, Tailwind CSS e Shadcn/UI.
+- Banco Neon Postgres, estrutura de dados e registros existentes.
+- Autenticação, login e isolamento de dados por usuário.
+- Permissões, compartilhamentos e regras familiares.
+- APIs, integrações e serviços.
+- Rotas, navegação funcional e fluxos existentes.
+- Funcionalidades, ações e comportamentos atuais.
+- Responsividade e funcionamento como PWA.
+
+Não apague, simplifique, substitua ou desative funcionalidades.
+
+Não utilize dados fictícios para substituir dados reais.
+
+Não altere regras de negócio existentes por conveniência estética.
+
+Se alguma mudança visual exigir alteração estrutural, preserve a compatibilidade com o sistema atual.
+
+## 3. DIREÇÃO DE ARTE: ELECTRIC BLUE
+
+A identidade visual escolhida é ELECTRIC BLUE.
+
+A interface deverá combinar:
+
+- Preto profundo e grafite.
+- Azul elétrico.
+- Ciano luminoso.
+- Roxo neon.
+- Pink neon.
+- Gradientes intensos e bem construídos.
+- Superfícies escuras com profundidade.
+- Transparências e efeitos de vidro utilizados com moderação.
+- Brilhos neon controlados.
+
+Paleta de referência:
+
+- Fundo principal: #080A12
+- Superfícies: #111522
+- Superfícies elevadas: #191F30
+- Azul elétrico: #2979FF
+- Ciano: #00E5FF
+- Roxo: #9B5CFF
+- Pink: #FF35B8
+- Verde laser: #00FF88
+- Laranja: #FF6B00
+- Texto principal: #F4F7FF
+- Texto secundário: #A5AEC3
+
+Não transforme tudo em azul. A identidade deve ter variedade cromática, com preto como base e neon como elemento de destaque.
+
+O resultado deve parecer um produto digital premium, não um tema gamer infantil.
+
+Evite:
+- Visual pastel.
+- Cards brancos.
+- Gradientes genéricos aplicados indiscriminadamente.
+- Excesso de sombras.
+- Bordas arredondadas em absolutamente tudo.
+- Aparência de template administrativo genérico.
+- Calendário com aparência de papel.
+
+## 4. AGENDA: TELA PRINCIPAL DO HUB
+
+A Agenda será a tela de abertura do Hub Familiar.
+
+Ao entrar no aplicativo, o usuário deverá visualizar diretamente a Agenda na modalidade SEMANAL, com o dia atual selecionado automaticamente.
+
+A visualização semanal deve seguir a referência visual já apresentada durante a definição do projeto:
+
+- Faixa horizontal com os sete dias da semana.
+- Dia selecionado com destaque neon.
+- Data e dia da semana claramente identificáveis.
+- Compromissos do dia selecionado apresentados abaixo.
+- Organização em linha do tempo vertical.
+- Interface escura, moderna e colorida.
+- Navegação simples entre os dias.
+- Botão para alternar entre Semana e Mês.
+
+Não utilizar uma grade tradicional de calendário de papel como visualização semanal.
+
+### 4.1. Eventos e categorias
+
+A cor dos eventos deverá ser herdada da categoria cadastrada.
+
+Cada categoria terá uma cor neon configurável.
+
+Os eventos deverão apresentar:
+- Fundo preto ou grafite.
+- Borda visual grossa na cor da categoria.
+- Horário destacado.
+- Título legível.
+- Hierarquia visual clara.
+- Informações adicionais sem poluir o card.
+
+A alteração da cor de uma categoria deverá atualizar automaticamente a apresentação de todos os eventos relacionados.
+
+Não criar cores individuais para eventos quando já existir uma categoria associada.
+
+A legenda deverá apresentar o nome e a cor de cada categoria.
+
+Se houver tentativa de utilizar uma cor já atribuída a outra categoria, apresentar um aviso visual.
+
+### 4.2. Organização dos compromissos
+
+No dia selecionado, organizar os itens nesta ordem:
+
+1. Primeiro, compromissos e tarefas sem horário definido.
+2. Depois, compromissos com horário, organizados cronologicamente.
+
+Os itens sem horário devem ter uma seção visual própria no topo, sem serem misturados à linha do tempo.
+
+### 4.3. Itens não concluídos
+
+Existe uma necessidade funcional adicional: itens pendentes que não forem concluídos deverão ser transferidos automaticamente para o dia seguinte.
+
+Antes de implementar, inspecione a lógica atual e identifique se já existe alguma funcionalidade de adiamento ou transferência de pendências.
+
+A implementação deverá:
+
+- Aplicar a transferência a tarefas e pendências não concluídas.
+- Não transferir itens já concluídos.
+- Não duplicar registros.
+- Preservar todas as informações do item.
+- Atualizar a data de maneira consistente.
+- Respeitar recorrências e regras já existentes.
+- Evitar transferir compromissos com horário fixo ou eventos agendados como se fossem tarefas pendentes.
+- Garantir que a transferência aconteça uma única vez por virada de dia.
+- Não gerar múltiplas cópias em acessos simultâneos ou recarregamentos.
+- Registrar a operação de forma segura e compatível com o banco atual.
+
+Não implemente uma rotina paralela se o sistema já tiver uma solução equivalente. Faça a integração correta com a arquitetura existente.
+
+### 4.4. Clique em um evento
+
+Ao clicar em um evento, abrir um painel flutuante detalhado, não uma barra lateral.
+
+Esse painel deverá apresentar as informações existentes e as ações disponíveis, preservando os comandos atuais, como editar e concluir.
+
+A aparência deverá seguir a identidade Electric Blue.
+
+## 5. VISUALIZAÇÃO MENSAL
+
+A visualização mensal também deverá ser reconstruída.
+
+Direção visual:
+- Fundo escuro.
+- Dias distribuídos em grade moderna.
+- Eventos apresentados como chips ou pequenos cards coloridos.
+- Cores herdadas das categorias.
+- Destaque neon para o dia atual.
+- Destaque diferenciado para o dia selecionado.
+- Navegação entre meses.
+- Boa legibilidade mesmo quando houver muitos eventos.
+
+Não reproduzir a aparência de calendário de papel.
+
+## 6. DASHBOARD
+
+A Dashboard não será uma tela genérica de indicadores.
+
+A Agenda será o conteúdo principal e a porta de entrada do aplicativo.
+
+Ao abrir o Hub, o usuário deverá cair diretamente na visualização semanal da Agenda, com hoje selecionado.
+
+Não criar uma segunda tela inicial que obrigue o usuário a clicar novamente para acessar a Agenda.
+
+Preserve os demais módulos e suas funcionalidades.
+
+## 7. NAVEGAÇÃO INFERIOR FLUTUANTE
+
+Implementar uma navegação inferior flutuante, fixa à tela e independente do scroll.
+
+Modelo escolhido: barra flutuante com botão central destacado.
+
+Características:
+
+- Fundo grafite translúcido.
+- Efeito de vidro.
+- Cantos arredondados.
+- Sombra e profundidade sutis.
+- Ícones e textos legíveis.
+- Módulo ativo com destaque neon.
+- Todos os módulos existentes acessíveis.
+- Adaptação para desktop e celular.
+- Respeito à safe area dos dispositivos móveis.
+- Espaçamento inferior no conteúdo para que nenhum elemento fique escondido atrás da barra.
+
+### Botão central
+
+O botão central será um botão circular de adicionar.
+
+Visual:
+- Círculo escuro.
+- Contorno azul-ciano luminoso.
+- Símbolo de adição (+).
+- Brilho neon controlado.
+- Destaque visual superior aos demais ícones.
+
+Sua função deverá aproveitar os fluxos de criação já existentes no aplicativo. Não inventar ações ou módulos.
+
+## 8. BOTÕES E CONTROLES
+
+Estilo escolhido: minimalista neon.
+
+- Fundo preto ou grafite.
+- Contorno neon fino.
+- Ícones luminosos.
+- Texto de alto contraste.
+- Estados de hover, foco, pressionado e desabilitado bem definidos.
+- Feedback visual claro.
+
+Os controles não devem competir visualmente com os eventos da Agenda.
+
+## 9. RESPONSIVIDADE E ACESSIBILIDADE
+
+A experiência deverá funcionar bem em:
+- Desktop.
+- Tablet.
+- Smartphone.
+
+Não basta reduzir o tamanho da interface desktop.
+
+Reorganize a composição conforme o espaço disponível.
+
+Considere:
+- Legibilidade.
+- Áreas de toque adequadas.
+- Contraste.
+- Navegação intuitiva.
+- Hierarquia visual.
+- Usuários com pouca familiaridade tecnológica.
+
+Não sacrifique simplicidade e clareza em nome de efeitos visuais.
+
+## 10. EXECUÇÃO E QUALIDADE
+
+Não faça apenas alterações cosméticas em CSS.
+
+Reconstrua a apresentação dos componentes necessários para alcançar o resultado visual solicitado.
+
+Trabalhe de maneira organizada:
+
+1. Inspecione a aplicação.
+2. Leia e aplique a Skill frontend-design.
+3. Identifique os componentes que precisam ser reconstruídos.
+4. Implemente a nova identidade visual.
+5. Reconstrua a Agenda semanal e mensal.
+6. Implemente a navegação inferior.
+7. Ajuste os demais módulos para manter consistência visual.
+8. Teste responsividade.
+9. Teste as interações existentes.
+10. Corrija erros encontrados.
+
+Não remova funcionalidades que pareçam visualmente desnecessárias.
+
+Não deixe botões sem ação.
+
+Não substitua interações reais por elementos decorativos.
+
+## 11. VALIDAÇÃO VISUAL OBRIGATÓRIA
+
+Utilize o navegador disponível no ambiente de desenvolvimento para visualizar o projeto em execução.
+
+Não considere o trabalho concluído apenas porque o código compila.
+
+Abra a aplicação local, navegue pelas telas e avalie o resultado visual.
+
+Verifique:
+- Agenda semanal.
+- Agenda mensal.
+- Seleção de dias.
+- Abertura de eventos.
+- Cores das categorias.
+- Botão central de adicionar.
+- Barra inferior.
+- Versões desktop e mobile.
+
+Compare o resultado com a direção de arte descrita neste documento.
+
+Se a interface ainda parecer um calendário tradicional, um template administrativo ou apenas a versão antiga com novas cores, o redesign não foi concluído.
+
+Continue refinando a composição até alcançar uma transformação visual perceptível.
+
+## 12. RELATÓRIO FINAL
+
+Ao terminar, apresente:
+
+1. Quais componentes foram reconstruídos.
+2. Quais arquivos foram modificados.
+3. Quais funcionalidades foram preservadas.
+4. Se a transferência automática de pendências foi implementada ou se já existia.
+5. Quais testes foram executados.
+6. Quais problemas ainda precisam de atenção.
+
+**DIRETRIZ FINAL:**
+
+Quero um Hub Familiar com identidade visual própria, forte, premium e reconhecível.
+
+A interface deve transmitir tecnologia, organização e modernidade, usando preto, gradientes e neon de maneira intencional.
+
+Não quero uma maquiagem no sistema atual. Quero uma nova experiência visual sobre a estrutura funcional que já existe.
+
+Preserve o que funciona. Transforme profundamente o que o usuário vê e sente ao utilizar o aplicativo.

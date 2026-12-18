@@ -50,7 +50,12 @@
 
 ---
 
-## 4. Design System (Etapa 2 concluída)
+## 5. Validação Final (Etapa Concluída)
+- **Banco Real Neon Postgres:** Todas as operações principais (`agenda_items`, `folders`, `financial_entries`, `budget_transactions`, `properties`, `health_appointments`, `health_medications`, `health_records`, `health_doctors`, `documents_vault`, `family_connections`, `event_share_requests`) conectadas via `/api/db`.
+- **Build:** `npm run build` (`tsc -b && vite build`) aprovado sem erros.
+- **PWA:** `manifest.webmanifest`, `icon.svg` e `sw.js` ativos para instalação no Samsung Android.
+- **Pendências futuras (não bloqueantes):** migração de anexos grandes de base64 para Object Storage e agendamento de Web Push com VAPID keys no servidor.
+
 - Tokens globais em `src/index.css` (`--hub-primary: #1E3A2F`, `--hub-primary-soft: #EAF2EE`, `--hub-bg: #FAF8F5`, `--hub-border: #E7E2DA`, `--hub-text: #1C1917`), foco visível para navegação por teclado, `Fonte A+` e `Alto Contraste`.
 - Componentes base em `src/components/ui/`: `Button`, `Card`, `Badge`, `EmptyState`.
 

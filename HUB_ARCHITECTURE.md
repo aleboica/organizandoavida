@@ -21,6 +21,10 @@
   - `/agenda` → `AgendaPage.tsx` (protegida).
   - `/financeiro` → `FinanceiroPage.tsx` + `BudgetModule.tsx` (protegida).
   - `/saude` → `SaudePage.tsx` (protegida).
+  - `/documentos` → `DocumentosPage.tsx` (protegida).
+  - `/assistente` → `AssistentePage.tsx` (protegida).
+  - `/simples` → `ModoSimplificadoPage.tsx`.
+- **PWA:** `public/manifest.webmanifest`, `public/icon.svg`, `public/sw.js`.
 
 ---
 

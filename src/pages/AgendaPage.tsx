@@ -1126,22 +1126,19 @@ export function AgendaPage() {
           Carregando agenda...
         </div>
       ) : viewMode === 'month' ? (
-        /* GRADE MENSAL ABERTA ESTILO GOOGLE AGENDA */
-        <div className="hub-glass-card overflow-x-auto overflow-hidden">
-          <div className="min-w-[700px]">
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-[#F0F9FF] text-center text-xs font-semibold text-[#0F4C5C]">
+        /* GRADE MENSAL BENTO-GRID PREMIUM */
+        <div className="overflow-x-auto pb-2">
+          <div className="min-w-[740px] space-y-2.5">
+            <div className="grid grid-cols-7 gap-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#0F4C5C] px-1">
               {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
-                <div key={d} className="py-2.5 border-r border-slate-200 last:border-r-0">
+                <div key={d} className="py-1.5 rounded-xl bg-[#E0F2FE]/70 border border-[#BAE6FD]/60">
                   {d}
                 </div>
               ))}
             </div>
 
             {monthWeeks.map((week, wi) => (
-              <div
-                key={wi}
-                className="grid grid-cols-7 border-b border-slate-200 last:border-b-0"
-              >
+              <div key={wi} className="grid grid-cols-7 gap-2.5">
                 {week.map((day) => {
                   const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
                   const isToday = key === todayKey
@@ -1168,22 +1165,31 @@ export function AgendaPage() {
                       onClick={() => setSelectedDayForModal(day)}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => handleDropOnSlot(day)}
-                      className={`min-h-[108px] border-r border-slate-200 last:border-r-0 p-1.5 cursor-pointer hover:bg-slate-50/80 transition ${
-                        isPastDay ? 'opacity-55 bg-slate-50/40' : 'bg-white'
+                      className={`min-h-[124px] rounded-2xl p-2.5 cursor-pointer transition-all duration-200 ${
+                        isToday
+                          ? 'bg-gradient-to-b from-[#ECFDF5] to-white ring-2 ring-[#0F4C5C]/40 shadow-[0_12px_28px_-8px_rgba(15,76,92,0.22)]'
+                          : isPastDay
+                          ? 'bg-slate-100/60 border border-slate-200/50 opacity-55'
+                          : 'bg-white/90 border border-slate-200/70 shadow-[0_4px_14px_-6px_rgba(15,76,92,0.08)] hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-8px_rgba(15,76,92,0.16)]'
                       }`}
                     >
-                      <div className="flex justify-center mb-1">
+                      <div className="flex items-center justify-between mb-1.5">
                         <span
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
                             isToday
-                              ? 'bg-blue-600 text-white'
+                              ? 'bg-[#0F4C5C] text-white shadow-sm'
                               : isCurrentMonth
-                              ? 'text-slate-800'
-                              : 'text-slate-400'
+                              ? 'text-zinc-800'
+                              : 'text-zinc-400'
                           }`}
                         >
                           {day.getDate()}
                         </span>
+                        {isToday && (
+                          <span className="rounded-full bg-[#A7F3D0] px-2 py-0.5 text-[10px] font-bold text-[#0F4C5C]">
+                            Hoje
+                          </span>
+                        )}
                       </div>
 
                       <div className="space-y-1">

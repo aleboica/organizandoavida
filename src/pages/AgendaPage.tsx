@@ -19,7 +19,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import type { AgendaItem, EventShareRequest } from '../types/database'
 
-type ViewMode = 'month' | 'week' | 'day'
+type ViewMode = 'month' | 'week'
 
 const FIXED_COLORS = [
   '#DC2626', // Vermelho
@@ -876,12 +876,8 @@ export function AgendaPage() {
     ref.setHours(0, 0, 0, 0)
     return filteredItems.filter((item) => {
       const d = new Date(item.start_at)
-      if (viewMode === 'day') {
-        return (
-          d.getFullYear() === ref.getFullYear() &&
-          d.getMonth() === ref.getMonth() &&
-          d.getDate() === ref.getDate()
-        )
+      if (false) {
+        return false
       }
       const startOfWeek = new Date(ref)
       startOfWeek.setDate(ref.getDate() - ref.getDay())
@@ -950,7 +946,7 @@ export function AgendaPage() {
             className="h-9 w-40 sm:w-48 rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:border-zinc-400 focus:outline-none"
           />
           <div className="inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white p-0.5">
-            {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
+            {(['month', 'week'] as ViewMode[]).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -961,7 +957,7 @@ export function AgendaPage() {
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
-                {mode === 'month' ? 'Mês' : mode === 'week' ? 'Semana' : 'Dia'}
+                {mode === 'month' ? 'Mês' : 'Semana'}
               </button>
             ))}
           </div>
@@ -1003,80 +999,65 @@ export function AgendaPage() {
         </div>
       </div>
 
-      {/* Resumo & Gráfico Semanal da Agenda */}
-      <div className="grid gap-3 sm:grid-cols-[1fr_2fr] items-stretch">
-        <div className="rounded-xl border border-sky-200/80 bg-gradient-to-br from-[#F0F9FF] to-[#ECFDF5] p-4 flex flex-col justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0F4C5C]">
-              Resumo da Agenda
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-zinc-900">
-              {filteredItems.filter((i) => !i.is_completed).length}{' '}
-              <span className="text-sm font-medium text-zinc-600">pendentes</span>
-            </p>
-          </div>
-          <p className="text-xs text-zinc-600 mt-2">
-            {filteredItems.filter((i) => i.is_completed).length} concluído(s)
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
-            Compromissos na Semana (Seg–Dom)
-          </p>
-          {(() => {
-            const startW = new Date(referenceDate)
-            const diff = startW.getDay() === 0 ? -6 : 1 - startW.getDay()
-            startW.setDate(startW.getDate() + diff)
-            startW.setHours(0, 0, 0, 0)
-            const counts = Array.from({ length: 7 }, (_, idx) => {
-              const d = new Date(startW)
-              d.setDate(startW.getDate() + idx)
-              const count = filteredItems.filter((it) => {
-                const idate = new Date(it.start_at)
+      <div className="space-y-4">
+        {/* Barra Horizontal de Categorias no Topo */}
+        <div className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-1">
+              <button
+                type="button"
+                onClick={() => setSelectedCategoryId('all')}
+                className={`shrink-0 h-8 rounded-full px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  selectedCategoryId === 'all'
+                    ? 'bg-[#0F4C5C] text-white'
+                    : 'bg-[#F0F9FF] text-[#0F4C5C] border border-[#BAE6FD] hover:bg-[#BAE6FD]/40'
+                }`}
+              >
+                Todas
+              </button>
+              {folders.map((folder) => {
+                const active = selectedCategoryId === folder.id
                 return (
-                  idate.getFullYear() === d.getFullYear() &&
-                  idate.getMonth() === d.getMonth() &&
-                  idate.getDate() === d.getDate()
-                )
-              }).length
-              return {
-                label: d.toLocaleDateString('pt-BR', { weekday: 'short' }).slice(0, 3),
-                count,
-              }
-            })
-            const maxC = Math.max(1, ...counts.map((c) => c.count))
-            return (
-              <div className="grid grid-cols-7 gap-2 items-end h-16 pt-2">
-                {counts.map((c, idx) => (
-                  <div key={idx} className="flex flex-col items-center gap-1 h-full justify-end">
-                    <div
-                      className="w-full max-w-[28px] rounded-t-md bg-[#0F4C5C]/85 transition-all"
-                      style={{ height: `${Math.max(12, (c.count / maxC) * 100)}%` }}
-                      title={`${c.label}: ${c.count}`}
-                    />
-                    <span className="text-[10px] font-medium uppercase text-zinc-500">
-                      {c.label}
-                    </span>
+                  <div
+                    key={folder.id}
+                    className={`group shrink-0 inline-flex items-center gap-1.5 h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[#0F4C5C] text-white'
+                        : 'bg-slate-100 text-zinc-800 hover:bg-slate-200/80'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategoryId(folder.id)}
+                      className="inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: folder.color }}
+                      />
+                      <span>{folder.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingFolderId(folder.id)
+                        setNewGroupName(folder.name)
+                        setNewGroupColor(folder.color)
+                        setShowNewGroup(true)
+                      }}
+                      className="opacity-60 hover:opacity-100 cursor-pointer"
+                      title="Editar categoria"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </button>
                   </div>
-                ))}
-              </div>
-            )
-          })()}
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
-        {/* Lista de Categorias: chips horizontais no mobile, sidebar no desktop */}
-        <aside className="rounded-lg border border-zinc-200/80 bg-white p-3 lg:p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5 lg:space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-              Categorias
-            </h3>
+                )
+              })}
+            </div>
             <button
               type="button"
               onClick={() => setShowNewGroup((v) => !v)}
-              className="rounded px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+              className="shrink-0 h-8 rounded-full border border-[#0F4C5C]/30 bg-[#ECFDF5] px-3 text-xs font-semibold text-[#0F4C5C] hover:bg-[#A7F3D0]/50 transition-colors cursor-pointer"
             >
               + Criar
             </button>
@@ -1135,58 +1116,7 @@ export function AgendaPage() {
             </div>
           )}
 
-          <div className="flex lg:flex-col gap-1.5 lg:gap-0.5 overflow-x-auto flex-nowrap pb-1 lg:pb-0">
-            <button
-              type="button"
-              onClick={() => setSelectedCategoryId('all')}
-              className={`shrink-0 flex items-center justify-between rounded-full lg:rounded-md px-3 lg:px-2.5 py-1.5 text-left text-xs lg:text-sm transition-colors duration-150 cursor-pointer ${
-                selectedCategoryId === 'all'
-                  ? 'bg-[#1E3A2F] text-white lg:bg-zinc-100 lg:text-zinc-900 font-medium'
-                  : 'bg-zinc-100 lg:bg-transparent text-zinc-600 hover:bg-zinc-200/70 lg:hover:bg-zinc-50 hover:text-zinc-900'
-              }`}
-            >
-              <span>Todas</span>
-            </button>
-            {folders.map((folder) => {
-              const active = selectedCategoryId === folder.id
-              return (
-                <div
-                  key={folder.id}
-                  className={`group shrink-0 flex items-center justify-between rounded-full lg:rounded-md px-3 lg:px-2.5 py-1.5 text-xs lg:text-sm transition-colors duration-150 ${
-                    active
-                      ? 'bg-[#1E3A2F] text-white lg:bg-zinc-100 lg:text-zinc-900 font-medium'
-                      : 'bg-zinc-100 lg:bg-transparent text-zinc-600 hover:bg-zinc-200/70 lg:hover:bg-zinc-50 hover:text-zinc-900'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategoryId(folder.id)}
-                    className="flex flex-1 items-center gap-2 truncate text-left cursor-pointer"
-                  >
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: folder.color }}
-                    />
-                    <span className="truncate">{folder.name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingFolderId(folder.id)
-                      setNewGroupName(folder.name)
-                      setNewGroupColor(folder.color)
-                      setShowNewGroup(true)
-                    }}
-                    className="hidden lg:inline-flex opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-1 text-zinc-400 hover:bg-white hover:text-zinc-700 transition cursor-pointer"
-                    title="Editar categoria"
-                  >
-                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </button>
-                </div>
-              )
-            })}
           </div>
-        </aside>
 
         <div>
           {loading ? (
@@ -1197,10 +1127,9 @@ export function AgendaPage() {
         /* GRADE MENSAL ABERTA ESTILO GOOGLE AGENDA */
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
           <div className="min-w-[700px]">
-            <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold text-slate-500">
-              <div className="py-2 border-r border-slate-200">Sem</div>
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-[#F0F9FF] text-center text-xs font-semibold text-[#0F4C5C]">
               {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
-                <div key={d} className="py-2 border-r border-slate-200 last:border-r-0">
+                <div key={d} className="py-2.5 border-r border-slate-200 last:border-r-0">
                   {d}
                 </div>
               ))}
@@ -1209,11 +1138,8 @@ export function AgendaPage() {
             {monthWeeks.map((week, wi) => (
               <div
                 key={wi}
-                className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-b border-slate-200 last:border-b-0"
+                className="grid grid-cols-7 border-b border-slate-200 last:border-b-0"
               >
-                <div className="flex items-start justify-center pt-2 text-[11px] font-medium text-slate-400 border-r border-slate-200 bg-slate-50/50">
-                  {getWeekNumber(week[0])}
-                </div>
                 {week.map((day) => {
                   const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
                   const isToday = key === todayKey
@@ -1544,10 +1470,8 @@ export function AgendaPage() {
               <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
               <div className="min-w-[760px]">
                 {/* Cabeçalho dos dias */}
-                <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/70">
-                  <div className="py-3 text-center text-[11px] font-medium text-slate-400 border-r border-slate-200">
-                    Sem {getWeekNumber(weekDays[0])}
-                  </div>
+                <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-[#F0F9FF]">
+                  <div className="py-3 text-center text-[11px] font-medium text-slate-400 border-r border-slate-200" />
                   {weekDays.map((day) => {
                     const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
                     const isToday = key === todayKey

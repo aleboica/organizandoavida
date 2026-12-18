@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom'
 import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Users, Wallet } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
-import { AccessibilityBar } from './AccessibilityBar'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth()
@@ -69,12 +68,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setShowFamilyModal(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors duration-150 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors duration-150 cursor-pointer"
             >
               <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>Família</span>
             </button>
-            <AccessibilityBar />
             <button
               type="button"
               onClick={signOut}

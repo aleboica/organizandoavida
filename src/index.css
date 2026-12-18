@@ -1,14 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --hub-primary: #1E3A2F;
-  --hub-primary-hover: #162B23;
-  --hub-primary-soft: #EAF2EE;
-  --hub-bg: #FAF8F5;
+  --hub-primary: #0F4C5C;
+  --hub-primary-hover: #0B3A47;
+  --hub-mint: #A7F3D0;
+  --hub-mint-soft: #ECFDF5;
+  --hub-blue: #BAE6FD;
+  --hub-blue-soft: #F0F9FF;
+  --hub-lavender: #DDD6FE;
+  --hub-lavender-soft: #F5F3FF;
+  --hub-coral: #FECDD3;
+  --hub-coral-soft: #FFF1F2;
+  --hub-butter: #FEF08A;
+  --hub-butter-soft: #FEFCE8;
+  --hub-bg: #F8FAF9;
   --hub-surface: #FFFFFF;
-  --hub-border: #E7E2DA;
-  --hub-text: #1C1917;
-  --hub-muted: #78716C;
+  --hub-border: #E2E8F0;
+  --hub-text: #18181B;
+  --hub-muted: #52525B;
 }
 
 @layer base {

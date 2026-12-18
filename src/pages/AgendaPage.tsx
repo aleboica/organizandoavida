@@ -957,8 +957,8 @@ export function AgendaPage() {
                 onClick={() => setViewMode(mode)}
                 className={`h-8 rounded px-3 text-xs font-medium transition-colors duration-150 cursor-pointer ${
                   viewMode === mode
-                    ? 'bg-[#1E3A2F] text-white'
-                    : 'text-stone-600 hover:text-[#1C1917]'
+                    ? 'bg-[#0F4C5C] text-white'
+                    : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 {mode === 'month' ? 'Mês' : mode === 'week' ? 'Semana' : 'Dia'}
@@ -995,11 +995,74 @@ export function AgendaPage() {
           <button
             type="button"
             onClick={() => openQuickCreateForDate(referenceDate)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] transition-colors duration-150 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0F4C5C] px-3.5 text-xs font-medium text-white hover:bg-[#0B3A47] transition-colors duration-150 cursor-pointer"
           >
             <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>Criar</span>
           </button>
+        </div>
+      </div>
+
+      {/* Resumo & Gráfico Semanal da Agenda */}
+      <div className="grid gap-3 sm:grid-cols-[1fr_2fr] items-stretch">
+        <div className="rounded-xl border border-sky-200/80 bg-gradient-to-br from-[#F0F9FF] to-[#ECFDF5] p-4 flex flex-col justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0F4C5C]">
+              Resumo da Agenda
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-zinc-900">
+              {filteredItems.filter((i) => !i.is_completed).length}{' '}
+              <span className="text-sm font-medium text-zinc-600">pendentes</span>
+            </p>
+          </div>
+          <p className="text-xs text-zinc-600 mt-2">
+            {filteredItems.filter((i) => i.is_completed).length} concluído(s)
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/80 bg-white p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
+            Compromissos na Semana (Seg–Dom)
+          </p>
+          {(() => {
+            const startW = new Date(referenceDate)
+            const diff = startW.getDay() === 0 ? -6 : 1 - startW.getDay()
+            startW.setDate(startW.getDate() + diff)
+            startW.setHours(0, 0, 0, 0)
+            const counts = Array.from({ length: 7 }, (_, idx) => {
+              const d = new Date(startW)
+              d.setDate(startW.getDate() + idx)
+              const count = filteredItems.filter((it) => {
+                const idate = new Date(it.start_at)
+                return (
+                  idate.getFullYear() === d.getFullYear() &&
+                  idate.getMonth() === d.getMonth() &&
+                  idate.getDate() === d.getDate()
+                )
+              }).length
+              return {
+                label: d.toLocaleDateString('pt-BR', { weekday: 'short' }).slice(0, 3),
+                count,
+              }
+            })
+            const maxC = Math.max(1, ...counts.map((c) => c.count))
+            return (
+              <div className="grid grid-cols-7 gap-2 items-end h-16 pt-2">
+                {counts.map((c, idx) => (
+                  <div key={idx} className="flex flex-col items-center gap-1 h-full justify-end">
+                    <div
+                      className="w-full max-w-[28px] rounded-t-md bg-[#0F4C5C]/85 transition-all"
+                      style={{ height: `${Math.max(12, (c.count / maxC) * 100)}%` }}
+                      title={`${c.label}: ${c.count}`}
+                    />
+                    <span className="text-[10px] font-medium uppercase text-zinc-500">
+                      {c.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
         </div>
       </div>
 

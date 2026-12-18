@@ -30,11 +30,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   ]
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] flex flex-col pb-20 md:pb-0">
-      <header className="border-b border-[#E7E2DA] bg-white sticky top-0 z-30">
+    <div className="min-h-screen bg-[#F8FAF9] text-zinc-900 flex flex-col pb-20 md:pb-0">
+      <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-sm sticky top-0 z-30">
         <div className="mx-auto max-w-7xl h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-8 h-full">
-            <span className="text-sm font-semibold tracking-tight text-zinc-900">
+            <span className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-[#0F4C5C]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#6EE7B7]" />
               Hub Familiar
             </span>
 
@@ -46,8 +47,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className={({ isActive }) =>
                     `inline-flex items-center gap-2 h-full border-b-2 text-sm font-medium transition-colors duration-150 ${
                       isActive
-                        ? 'border-[#1E3A2F] text-[#1E3A2F]'
-                        : 'border-transparent text-stone-500 hover:text-[#1C1917]'
+                        ? 'border-[#0F4C5C] text-[#0F4C5C]'
+                        : 'border-transparent text-zinc-500 hover:text-zinc-900'
                     }`
                   }
                 >

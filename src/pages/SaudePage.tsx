@@ -447,27 +447,27 @@ export function SaudePage() {
 
       {/* Dashboard de Saúde */}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+        <div className="rounded-xl border border-violet-200/80 bg-[#F5F3FF] p-3.5">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-violet-800">
             Próximas Consultas
           </p>
           <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-900">
             {appointments.filter((a) => a.status === 'scheduled').length}
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+        <div className="rounded-xl border border-emerald-200/80 bg-[#ECFDF5] p-3.5">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#0F4C5C]">
             Medicações Ativas
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-[#1E3A2F]">
+          <p className="mt-1 text-lg font-semibold tabular-nums text-[#0F4C5C]">
             {medications.length}
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+        <div className="rounded-xl border border-rose-200/80 bg-[#FFF1F2] p-3.5">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-rose-800">
             Reembolsos Pendentes
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-amber-700">
+          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-800">
             {
               appointments.filter(
                 (a) => a.reimbursement_eligible && a.reimbursement_status !== 'reimbursed'
@@ -475,7 +475,7 @@ export function SaudePage() {
             }
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
             Prontuário
           </p>

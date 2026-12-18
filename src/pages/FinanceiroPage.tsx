@@ -490,6 +490,57 @@ export function FinanceiroPage() {
         </div>
       </div>
 
+      {/* Gráfico Receitas vs Despesas */}
+      <div className="rounded-xl border border-slate-200/80 bg-white p-4">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            Receitas vs. Despesas (Pendentes + Realizadas)
+          </p>
+          <span className="text-xs text-zinc-500 tabular-nums">
+            {entries.length} lançamento(s)
+          </span>
+        </div>
+        {entries.length === 0 ? (
+          <p className="text-xs text-zinc-400 py-2">
+            Cadastre contas para visualizar o comparativo.
+          </p>
+        ) : (
+          (() => {
+            const totalRec = summary.toReceive + summary.totalReceived
+            const totalPay = summary.toPay + summary.totalPaid
+            const maxVal = Math.max(1, totalRec, totalPay)
+            return (
+              <div className="space-y-2">
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="w-20 text-zinc-600 font-medium">Receitas</span>
+                  <div className="flex-1 h-3 rounded-full bg-zinc-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#6EE7B7]"
+                      style={{ width: `${(totalRec / maxVal) * 100}%` }}
+                    />
+                  </div>
+                  <span className="w-24 text-right font-semibold tabular-nums text-emerald-800">
+                    {fmt(totalRec)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="w-20 text-zinc-600 font-medium">Despesas</span>
+                  <div className="flex-1 h-3 rounded-full bg-zinc-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#FB7185]"
+                      style={{ width: `${(totalPay / maxVal) * 100}%` }}
+                    />
+                  </div>
+                  <span className="w-24 text-right font-semibold tabular-nums text-rose-700">
+                    {fmt(totalPay)}
+                  </span>
+                </div>
+              </div>
+            )
+          })()
+        )}
+      </div>
+
       {/* Filtros Rápidos */}
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         {(

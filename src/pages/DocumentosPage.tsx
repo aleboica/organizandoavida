@@ -124,7 +124,7 @@ export function DocumentosPage() {
         <button
           type="button"
           onClick={() => setShowModal(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] cursor-pointer"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F4C5C] to-[#115E59] px-4 text-xs font-semibold text-white shadow-[0_6px_16px_-4px_rgba(15,76,92,0.35)] hover:opacity-95 cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>Novo Documento</span>
@@ -186,7 +186,7 @@ export function DocumentosPage() {
             return (
               <div
                 key={d.id}
-                className="rounded-lg border border-zinc-200 bg-white p-4 flex flex-wrap items-start justify-between gap-3"
+                className="hub-glass-card p-4 flex flex-wrap items-start justify-between gap-3"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">

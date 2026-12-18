@@ -92,7 +92,7 @@ export function AssistentePage() {
         ))}
       </div>
 
-      <div className="rounded-lg border border-zinc-200 bg-white p-4 min-h-[300px] max-h-[480px] overflow-y-auto space-y-3">
+      <div className="hub-glass-card p-5 min-h-[300px] max-h-[480px] overflow-y-auto space-y-3">
         {messages.length === 0 ? (
           <div className="py-12 text-center text-sm text-zinc-400 flex flex-col items-center gap-2">
             <Bot className="h-8 w-8" strokeWidth={1.5} />
@@ -136,7 +136,7 @@ export function AssistentePage() {
         <button
           type="submit"
           disabled={loading}
-          className="h-10 rounded-md bg-[#1E3A2F] px-4 text-sm font-medium text-white cursor-pointer"
+          className="h-10 rounded-xl bg-gradient-to-r from-[#0F4C5C] to-[#115E59] px-4 text-sm font-medium text-white shadow-[0_6px_16px_-4px_rgba(15,76,92,0.35)] cursor-pointer"
         >
           <Send className="h-4 w-4" />
         </button>

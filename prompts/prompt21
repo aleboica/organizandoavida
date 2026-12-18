@@ -1,0 +1,515 @@
+# HUB FAMILIAR | PREMIUM VISUAL REDESIGN
+## TRANSFORMAÇÃO VISUAL COMPLETA | PRESERVAÇÃO FUNCIONAL ABSOLUTA
+
+Assuma simultaneamente os papéis de:
+
+- Creative Director especializado em produtos digitais premium.
+- Senior Product Designer.
+- Especialista em UX/UI.
+- Senior Frontend Engineer.
+- Especialista em design systems e interfaces interativas.
+
+Sua missão é transformar visualmente o Hub Familiar em um aplicativo premium, colorido, sofisticado, moderno e extremamente agradável de utilizar.
+
+IMPORTANTE: O projeto já está desenvolvido e possui funcionalidades implementadas. NÃO quero reconstruir a aplicação nem alterar seu funcionamento.
+
+Quero uma transformação visual profunda, não uma atualização cosmética.
+
+==================================================
+1. OBJETIVO CENTRAL
+==================================================
+
+A aplicação deve apresentar uma mudança visual evidente.
+
+Quero sair de uma interface simples, genérica e pouco expressiva para uma experiência digital com acabamento profissional.
+
+A referência de qualidade é um produto SaaS premium, combinando:
+
+- Dashboards modernos.
+- Design colorido e sofisticado.
+- Bento grids.
+- Cards com personalidade.
+- Gradientes refinados.
+- Painéis com profundidade.
+- Elementos flutuantes.
+- Gráficos interativos.
+- Microanimações.
+- Transições elegantes.
+- Tipografia expressiva.
+- Excelente organização visual.
+
+Não quero um template administrativo convencional.
+
+Não quero uma interface minimalista demais.
+
+Não quero somente trocar a cor dos componentes existentes.
+
+Quero uma reconstrução visual da experiência.
+
+==================================================
+2. REGRA INEGOCIÁVEL: PRESERVAR O FUNCIONAMENTO
+==================================================
+
+A aplicação atual é a fonte de verdade.
+
+Preservar integralmente:
+
+- Todas as funcionalidades existentes.
+- Todos os comandos e ações.
+- Todos os botões e seus comportamentos.
+- Todos os campos e formulários.
+- Todas as operações de cadastro, edição e exclusão.
+- Todas as regras de negócio.
+- Todas as rotas.
+- Todas as integrações.
+- Todas as APIs.
+- Todos os dados.
+- Todo o banco de dados.
+- Toda a autenticação.
+- Todas as permissões.
+- Todos os fluxos existentes.
+- Todas as automações e notificações.
+
+NÃO criar funcionalidades novas.
+
+NÃO remover funcionalidades.
+
+NÃO mudar a finalidade de nenhum componente.
+
+NÃO alterar textos funcionais ou nomes de comandos sem autorização.
+
+NÃO simplificar operações.
+
+NÃO modificar backend ou banco de dados.
+
+NÃO realizar migrations.
+
+NÃO substituir dados reais por exemplos fictícios.
+
+A liberdade criativa está na apresentação visual.
+
+Você pode reconstruir a estrutura visual de uma página, mas deve manter todos os elementos funcionais, seus dados, propriedades, callbacks, eventos e comportamentos.
+
+Se um componente mistura lógica e apresentação, preserve sua lógica e altere somente a camada visual.
+
+==================================================
+3. DIREÇÃO CRIATIVA: PREMIUM COLORIDO
+==================================================
+
+Desenvolva uma identidade visual própria para o Hub Familiar.
+
+A interface deve ser colorida, mas sofisticada.
+
+A paleta deve explorar:
+
+- Verde petróleo profundo.
+- Verde menta.
+- Azul suave.
+- Azul profundo.
+- Lavanda.
+- Lilás.
+- Coral.
+- Pêssego.
+- Amarelo manteiga.
+- Off-white.
+- Grafite.
+
+Crie uma paleta com cores principais, secundárias, superfícies, fundos, bordas e estados.
+
+Utilize gradientes elegantes em pontos estratégicos.
+
+Não utilizar gradientes aleatórios em todos os componentes.
+
+Crie profundidade através de:
+- Diferentes níveis de superfície.
+- Sombras suaves.
+- Sobreposição de elementos.
+- Bordas delicadas.
+- Contrastes.
+- Camadas visuais.
+- Destaques cromáticos.
+
+Cada módulo pode ter sua própria personalidade cromática, mas todos devem pertencer à mesma identidade visual.
+
+==================================================
+4. DESIGN SYSTEM COMPLETO
+==================================================
+
+Criar um Design System consistente para toda a aplicação.
+
+Definir:
+
+- Cores e tokens.
+- Tipografia.
+- Escala de espaçamento.
+- Bordas e arredondamentos.
+- Sombras.
+- Elevação.
+- Ícones.
+- Botões.
+- Cards.
+- Campos.
+- Tabelas.
+- Listas.
+- Gráficos.
+- Modais.
+- Popovers.
+- Tooltips.
+- Menus.
+- Notificações.
+- Estados de carregamento.
+- Estados vazios.
+- Estados de erro.
+- Estados de sucesso.
+
+Os componentes devem ter aparência refinada, com consistência entre os módulos.
+
+Evitar componentes genéricos sem personalidade.
+
+Criar variações visuais de cards de acordo com sua finalidade.
+
+==================================================
+5. DASHBOARD MEU DIA
+==================================================
+
+Transformar a página inicial em uma experiência visualmente marcante.
+
+Quero uma composição de dashboard premium com:
+
+- Área de boas-vindas.
+- Indicadores principais.
+- Cards de compromissos.
+- Tarefas.
+- Contas e vencimentos.
+- Medicamentos.
+- Consultas.
+- Pendências.
+- Informações da família.
+
+Utilizar composição visual em grid, cards com tamanhos diferentes, áreas de destaque e hierarquia clara.
+
+Os indicadores devem ter números em evidência e elementos gráficos quando existirem dados reais.
+
+Os cards devem ter identidade própria.
+
+A página deve parecer um dashboard de produto premium, não uma lista de informações empilhadas.
+
+Preservar todas as informações e ações atuais da página.
+
+==================================================
+6. AGENDA
+==================================================
+
+Transformar visualmente a agenda em uma experiência moderna e agradável.
+
+Trabalhar:
+
+- Calendário mensal.
+- Visualização semanal.
+- Visualização diária.
+- Lista de compromissos.
+- Categorias coloridas.
+- Indicadores de eventos.
+- Filtros.
+- Detalhes dos eventos.
+- Formulários existentes.
+- Modais e janelas.
+
+Criar uma apresentação visual mais rica para os eventos.
+
+Utilizar cores de maneira inteligente para diferenciar categorias.
+
+Os eventos devem ter boa legibilidade e identificação imediata.
+
+Não alterar recorrências, horários, alarmes, comandos ou operações existentes.
+
+==================================================
+7. FINANCEIRO
+==================================================
+
+Criar uma experiência visual de gestão financeira premium.
+
+Melhorar a apresentação de:
+
+- Saldo.
+- Contas a pagar.
+- Contas a receber.
+- Saldo previsto.
+- Despesas.
+- Receitas.
+- Orçamento.
+- Categorias.
+- Faturas.
+- Imóveis.
+
+Utilizar cards de indicadores, gráficos modernos, legendas, tooltips e visualizações de evolução.
+
+Explorar:
+- Gráficos de barras.
+- Gráficos de linhas.
+- Gráficos de rosca.
+- Gráficos de área.
+- Indicadores de progresso.
+
+Criar uma composição visual que facilite a compreensão das informações financeiras.
+
+Todos os gráficos devem usar exclusivamente dados reais e cálculos existentes.
+
+Não modificar valores, fórmulas ou regras financeiras.
+
+==================================================
+8. SAÚDE
+==================================================
+
+Criar uma experiência visual organizada, acolhedora e sofisticada.
+
+Redesenhar visualmente:
+
+- Medicamentos.
+- Horários.
+- Confirmação de doses.
+- Consultas.
+- Exames.
+- Receitas.
+- Histórico.
+- Alertas.
+- Documentos médicos.
+
+Utilizar cards com boa hierarquia, indicadores, timelines e identificação visual dos estados existentes.
+
+Criar uma apresentação clara para as informações mais importantes.
+
+Preservar integralmente os registros e as operações atuais.
+
+==================================================
+9. FAMÍLIA E DOCUMENTOS
+==================================================
+
+Melhorar a apresentação visual de:
+
+- Perfis.
+- Convites.
+- Compartilhamentos.
+- Permissões.
+- Responsabilidades.
+- Documentos.
+- Categorias.
+- Arquivos.
+- Informações de validade.
+
+Utilizar cards, avatares, identificadores visuais, painéis e componentes elegantes.
+
+Não alterar o sistema de permissões ou compartilhamento.
+
+==================================================
+10. INTERATIVIDADE VISUAL
+==================================================
+
+Quero que o aplicativo tenha vida visual.
+
+Adicionar, onde apropriado:
+
+- Hover refinado nos cards.
+- Microanimações.
+- Transições suaves.
+- Animações de entrada.
+- Feedback visual de seleção.
+- Gráficos animados.
+- Tooltips.
+- Popovers.
+- Menus com transições.
+- Modais com animações.
+- Painéis laterais deslizantes.
+- Bottom sheets em dispositivos móveis.
+- Notificações visuais elegantes.
+- Feedback de carregamento.
+- Estados de sucesso e erro mais bem apresentados.
+
+As animações devem ser rápidas, suaves e discretas.
+
+Evitar efeitos exagerados, lentidão e movimentos que prejudiquem a acessibilidade.
+
+Não criar novas ações de negócio.
+
+==================================================
+11. MODAIS, FORMULÁRIOS E POP-UPS
+==================================================
+
+Não quero formulários com aparência padrão e sem personalidade.
+
+Redesenhar visualmente todos os formulários existentes.
+
+Criar:
+
+- Melhor hierarquia dos campos.
+- Separação visual por seções.
+- Botões de ação destacados.
+- Ícones apropriados.
+- Espaçamentos bem definidos.
+- Estados de foco.
+- Estados de erro.
+- Estados de seleção.
+- Modais com composição profissional.
+
+No desktop, utilizar modais e painéis bem dimensionados.
+
+No celular, utilizar bottom sheets ou telas adaptadas quando isso não alterar o fluxo funcional.
+
+Preservar todos os campos, validações e operações.
+
+==================================================
+12. NAVEGAÇÃO
+==================================================
+
+Redesenhar visualmente a navegação atual.
+
+Quero uma sidebar elegante no desktop, com ícones consistentes, estados ativos, hierarquia e acabamento premium.
+
+No mobile, preservar as opções e o comportamento de navegação existentes, melhorando somente sua apresentação.
+
+Não remover, renomear ou reorganizar opções de maneira que altere o fluxo de utilização.
+
+==================================================
+13. ACESSIBILIDADE E RESPONSIVIDADE
+==================================================
+
+A interface deve continuar simples de utilizar.
+
+Preservar:
+
+- Modo simplificado.
+- Fontes ampliadas.
+- Alto contraste.
+- Botões grandes.
+- Legibilidade.
+- Navegação acessível.
+- Adaptação para celular e tablet.
+
+Não sacrificar usabilidade em nome da estética.
+
+O aplicativo deve continuar excelente em desktop, tablet e smartphone.
+
+Respeitar preferências de redução de movimento do sistema.
+
+==================================================
+14. TECNOLOGIA E IMPLEMENTAÇÃO
+==================================================
+
+Antes de instalar qualquer biblioteca, analisar o que já existe no projeto.
+
+Avaliar o aproveitamento das tecnologias atuais.
+
+Se necessário e compatível, considerar:
+- Framer Motion ou Motion.
+- Recharts.
+- Lucide React.
+- Shadcn/UI.
+- Radix UI.
+
+Não instalar bibliotecas apenas por estética.
+
+Priorizar reutilização e consistência.
+
+Trabalhar preferencialmente na camada de apresentação, estilos, tokens e componentes visuais.
+
+Não fazer refatorações funcionais.
+
+==================================================
+15. EXECUÇÃO COM INSPEÇÃO VISUAL REAL
+==================================================
+
+Não quero que você apenas altere código e declare o trabalho concluído.
+
+Utilize o navegador para visualizar a aplicação e verificar o resultado.
+
+Para cada página:
+
+1. Abrir a tela atual.
+2. Registrar uma referência visual do estado anterior.
+3. Implementar o redesign.
+4. Abrir novamente no navegador.
+5. Avaliar a qualidade visual.
+6. Corrigir os problemas encontrados.
+7. Testar os componentes funcionais.
+8. Verificar desktop e mobile.
+
+Avaliar especialmente:
+
+- Hierarquia visual.
+- Uso das cores.
+- Espaçamento.
+- Alinhamento.
+- Profundidade.
+- Consistência.
+- Legibilidade.
+- Acabamento dos componentes.
+- Qualidade das animações.
+
+Se a diferença visual entre antes e depois for pequena, o trabalho ainda não está concluído.
+
+Não pare após modificar apenas o dashboard.
+
+Aplicar o redesign em todos os módulos existentes.
+
+==================================================
+16. CRITÉRIOS DE ACEITAÇÃO
+==================================================
+
+Considerar o redesign concluído somente quando:
+
+- A mudança visual for evidente.
+- Todas as páginas tiverem identidade consistente.
+- Os cards tiverem acabamento profissional.
+- Os gráficos tiverem apresentação moderna.
+- Os modais e formulários estiverem visualmente renovados.
+- A navegação estiver refinada.
+- As interações visuais estiverem funcionando.
+- O mobile estiver bem resolvido.
+- Nenhuma funcionalidade tiver sido perdida.
+- Todos os comandos e ações continuarem funcionando.
+- Os dados reais continuarem sendo utilizados.
+
+Executar testes de regressão.
+
+Se alguma mudança visual tiver causado alteração funcional, corrigir antes de concluir.
+
+==================================================
+17. ENTREGÁVEIS
+==================================================
+
+Criar ou atualizar:
+
+HUB_DESIGN_SYSTEM.md
+
+Documentar a identidade visual e os componentes.
+
+HUB_VISUAL_REDESIGN.md
+
+Documentar as páginas transformadas, decisões visuais e validações.
+
+Não sobrescrever ou apagar a documentação existente do projeto.
+
+Antes de iniciar, verificar o estado do Git e preservar uma possibilidade de retorno.
+
+Não executar operações destrutivas.
+
+Ao concluir, apresentar:
+- Páginas transformadas.
+- Componentes visuais reconstruídos.
+- Alterações de identidade visual.
+- Interações visuais implementadas.
+- Testes realizados.
+- Confirmação de preservação funcional.
+- Pendências encontradas.
+
+INSTRUÇÃO FINAL:
+
+Não interprete este trabalho como uma simples atualização de tema.
+
+Quero uma transformação visual de alto impacto.
+
+Tenha liberdade para ser criativo na apresentação, ousado na composição e sofisticado nos detalhes.
+
+Mas preserve absolutamente o funcionamento do Hub Familiar.
+
+O resultado precisa parecer um novo produto digital, mesmo sendo a mesma aplicação por dentro.

@@ -906,21 +906,21 @@ export function AgendaPage() {
         </div>
       )}
 
-      {/* Barra Superior estilo Google Agenda */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Barra Superior Visual Expressiva */}
+      <div className="rounded-3xl bg-gradient-to-r from-[#0F4C5C] via-[#115E59] to-[#0D9488] p-5 sm:p-6 text-white shadow-[0_20px_40px_-15px_rgba(15,76,92,0.35)] flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => setReferenceDate(new Date())}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="h-9 rounded-xl bg-white/15 backdrop-blur-md border border-white/25 px-3.5 text-sm font-medium text-white hover:bg-white/25 transition-colors cursor-pointer"
           >
             Hoje
           </button>
-          <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white">
+          <div className="inline-flex h-9 items-center rounded-xl bg-white/15 backdrop-blur-md border border-white/25">
             <button
               type="button"
               onClick={() => navigatePeriod(-1)}
-              className="px-2 h-full text-slate-600 hover:bg-slate-50 cursor-pointer rounded-l-lg"
+              className="px-2.5 h-full text-white hover:bg-white/20 cursor-pointer rounded-l-xl"
               aria-label="Período anterior"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -928,13 +928,15 @@ export function AgendaPage() {
             <button
               type="button"
               onClick={() => navigatePeriod(1)}
-              className="px-2 h-full text-slate-600 hover:bg-slate-50 cursor-pointer rounded-r-lg"
+              className="px-2.5 h-full text-white hover:bg-white/20 cursor-pointer rounded-r-xl"
               aria-label="Próximo período"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">{monthLabel}</h2>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white ml-1">
+            {monthLabel}
+          </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -943,18 +945,18 @@ export function AgendaPage() {
             value={agendaSearch}
             onChange={(e) => setAgendaSearch(e.target.value)}
             placeholder="Buscar evento..."
-            className="h-9 w-40 sm:w-48 rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:border-zinc-400 focus:outline-none"
+            className="h-9 w-40 sm:w-48 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md px-3 text-xs text-white placeholder:text-white/70 focus:bg-white/25 focus:outline-none"
           />
-          <div className="inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white p-0.5">
+          <div className="inline-flex h-9 items-center rounded-xl bg-white/15 backdrop-blur-md border border-white/25 p-0.5">
             {(['month', 'week'] as ViewMode[]).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setViewMode(mode)}
-                className={`h-8 rounded px-3 text-xs font-medium transition-colors duration-150 cursor-pointer ${
+                className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                   viewMode === mode
-                    ? 'bg-[#0F4C5C] text-white'
-                    : 'text-zinc-600 hover:text-zinc-900'
+                    ? 'bg-white text-[#0F4C5C] shadow-xs'
+                    : 'text-white/85 hover:text-white'
                 }`}
               >
                 {mode === 'month' ? 'Mês' : 'Semana'}
@@ -965,12 +967,12 @@ export function AgendaPage() {
           <button
             type="button"
             onClick={() => setShowInvitesModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors duration-150 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md px-3 text-xs font-medium text-white hover:bg-white/25 transition-colors duration-150 cursor-pointer"
           >
             <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>Convites de eventos</span>
             {pendingRequests.length > 0 && (
-              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#1E3A2F] px-1 text-[10px] font-semibold text-white">
+              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FEF08A] px-1 text-[10px] font-bold text-[#0F4C5C]">
                 {pendingRequests.length}
               </span>
             )}
@@ -982,7 +984,7 @@ export function AgendaPage() {
               setGoogleSyncMsg('')
               setShowGoogleModal(true)
             }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors duration-150 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md px-3 text-xs font-medium text-white hover:bg-white/25 transition-colors duration-150 cursor-pointer"
           >
             <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>Sincronizar Google Agenda</span>
@@ -991,9 +993,9 @@ export function AgendaPage() {
           <button
             type="button"
             onClick={() => openQuickCreateForDate(referenceDate)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0F4C5C] px-3.5 text-xs font-medium text-white hover:bg-[#0B3A47] transition-colors duration-150 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#A7F3D0] px-4 text-xs font-bold text-[#0F4C5C] shadow-md hover:bg-[#6EE7B7] transition-colors duration-150 cursor-pointer"
           >
-            <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2} />
             <span>Criar</span>
           </button>
         </div>
@@ -1001,7 +1003,7 @@ export function AgendaPage() {
 
       <div className="space-y-4">
         {/* Barra Horizontal de Categorias no Topo */}
-        <div className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5">
+        <div className="hub-glass-card p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-1">
               <button
@@ -1125,7 +1127,7 @@ export function AgendaPage() {
         </div>
       ) : viewMode === 'month' ? (
         /* GRADE MENSAL ABERTA ESTILO GOOGLE AGENDA */
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="hub-glass-card overflow-x-auto overflow-hidden">
           <div className="min-w-[700px]">
             <div className="grid grid-cols-7 border-b border-slate-200 bg-[#F0F9FF] text-center text-xs font-semibold text-[#0F4C5C]">
               {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (

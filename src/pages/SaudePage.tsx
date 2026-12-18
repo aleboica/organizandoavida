@@ -31,6 +31,12 @@ export function SaudePage() {
   const [showMedModal, setShowMedModal] = useState(false)
   const [showRecordModal, setShowRecordModal] = useState(false)
 
+  useEffect(() => {
+    const onOpenCreate = () => setShowApptModal(true)
+    window.addEventListener('hub:open-create', onOpenCreate)
+    return () => window.removeEventListener('hub:open-create', onOpenCreate)
+  }, [])
+
   // AI Email extraction
   const [emailRaw, setEmailRaw] = useState('')
   const [extracting, setExtracting] = useState(false)

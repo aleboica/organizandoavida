@@ -41,6 +41,12 @@ export function FinanceiroPage() {
   const [scanningBoleto, setScanningBoleto] = useState(false)
   const [scanError, setScanError] = useState('')
 
+  useEffect(() => {
+    const onOpenCreate = () => setShowModal(true)
+    window.addEventListener('hub:open-create', onOpenCreate)
+    return () => window.removeEventListener('hub:open-create', onOpenCreate)
+  }, [])
+
   const loadEntries = useCallback(async () => {
     if (!user) return
     setLoading(true)

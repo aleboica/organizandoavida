@@ -1,12 +1,26 @@
 import { useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
-import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Users, Wallet } from 'lucide-react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Plus, Users, Wallet } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth()
   const { connections, addConnection, acceptConnection } = useFamily()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  function handleCentralAdd() {
+    if (
+      location.pathname === '/agenda' ||
+      location.pathname === '/financeiro' ||
+      location.pathname === '/saude'
+    ) {
+      window.dispatchEvent(new CustomEvent('hub:open-create'))
+    } else {
+      navigate('/agenda', { state: { openCreate: true } })
+    }
+  }
 
   const [showFamilyModal, setShowFamilyModal] = useState(false)
   const [connEmail, setConnEmail] = useState('')
@@ -29,7 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   ]
 
   return (
-    <div className="min-h-screen text-[#F4F7FF] flex flex-col pb-20 md:pb-0">
+    <div className="min-h-screen text-[#F4F7FF] flex flex-col pb-28">
       <header className="border-b border-[#2979FF]/20 bg-[#111522]/85 backdrop-blur-lg sticky top-0 z-30 shadow-[0_4px_24px_-8px_rgba(0,229,255,0.12)]">
         <div className="mx-auto max-w-7xl h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-8 h-full">
@@ -171,23 +185,149 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Navegação Mobile Inferior */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#2979FF]/25 bg-[#111522]/90 backdrop-blur-lg flex justify-around py-2">
-        {navItems.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${
-                isActive ? 'text-[#00E5FF]' : 'text-[#A5AEC3]'
-              }`
-            }
-          >
-            <Icon className="h-5 w-5" strokeWidth={1.75} />
-            <span>{label}</span>
-          </NavLink>
-        ))}
-      </nav>
+      {/* Barra de Navegação Inferior Flutuante (Cápsula Electric Blue Glass) */}
+      <div
+        className="fixed bottom-3 sm:bottom-5 inset-x-0 z-40 flex justify-center px-3 sm:px-4 pointer-events-none"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <nav
+          aria-label="Navegação principal"
+          className="pointer-events-auto relative w-full max-w-[440px] rounded-full border border-white/12 bg-[#0C101C]/88 px-2.5 sm:px-4 pt-2 pb-2.5 backdrop-blur-2xl shadow-[0_18px_44px_-12px_rgba(0,0,0,0.85),0_0_24px_-8px_rgba(0,229,255,0.22),0_0_24px_-8px_rgba(255,53,184,0.18),inset_0_1px_0_rgba(255,255,255,0.12)]"
+        >
+          {/* Brilho neon sutil nas extremidades da cápsula */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-px top-1/2 -translate-y-1/2 h-8 w-[2px] rounded-full bg-gradient-to-b from-transparent via-[#00E5FF] to-transparent opacity-80 blur-[0.5px]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-px top-1/2 -translate-y-1/2 h-8 w-[2px] rounded-full bg-gradient-to-b from-transparent via-[#FF35B8] to-transparent opacity-80 blur-[0.5px]"
+          />
+
+          <div className="grid grid-cols-4 items-end gap-1">
+            {/* 1. Agenda — Ciano #00E5FF */}
+            <NavLink
+              to="/agenda"
+              className={({ isActive }) =>
+                `group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                  isActive
+                    ? 'bg-[#00E5FF]/12 text-[#00E5FF] shadow-[inset_0_0_0_1px_rgba(0,229,255,0.28),0_0_16px_-6px_rgba(0,229,255,0.55)]'
+                    : 'text-[#B8C2D8] hover:bg-white/[0.04] hover:text-[#F4F7FF]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Calendar
+                    className={`h-5 w-5 transition-all duration-200 motion-reduce:transition-none ${
+                      isActive ? 'opacity-100 scale-105' : 'opacity-75 group-hover:opacity-100'
+                    }`}
+                    style={{
+                      color: '#00E5FF',
+                      filter: isActive ? 'drop-shadow(0 0 8px rgba(0,229,255,0.75))' : 'none',
+                    }}
+                    strokeWidth={isActive ? 2.15 : 1.85}
+                  />
+                  <span
+                    className={`text-[11px] leading-none tracking-tight ${
+                      isActive ? 'font-semibold text-[#E0FBFF]' : 'font-medium text-[#A9B4CC]'
+                    }`}
+                  >
+                    Agenda
+                  </span>
+                </>
+              )}
+            </NavLink>
+
+            {/* 2. Financeiro — Violeta #9B5CFF */}
+            <NavLink
+              to="/financeiro"
+              className={({ isActive }) =>
+                `group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                  isActive
+                    ? 'bg-[#9B5CFF]/15 text-[#C4B5FD] shadow-[inset_0_0_0_1px_rgba(155,92,255,0.34),0_0_16px_-6px_rgba(155,92,255,0.6)]'
+                    : 'text-[#B8C2D8] hover:bg-white/[0.04] hover:text-[#F4F7FF]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Wallet
+                    className={`h-5 w-5 transition-all duration-200 motion-reduce:transition-none ${
+                      isActive ? 'opacity-100 scale-105' : 'opacity-75 group-hover:opacity-100'
+                    }`}
+                    style={{
+                      color: '#9B5CFF',
+                      filter: isActive ? 'drop-shadow(0 0 8px rgba(155,92,255,0.8))' : 'none',
+                    }}
+                    strokeWidth={isActive ? 2.15 : 1.85}
+                  />
+                  <span
+                    className={`text-[11px] leading-none tracking-tight ${
+                      isActive ? 'font-semibold text-[#EDE9FE]' : 'font-medium text-[#A9B4CC]'
+                    }`}
+                  >
+                    Financeiro
+                  </span>
+                </>
+              )}
+            </NavLink>
+
+            {/* 3. Adicionar — Botão Protagonista Circular Elevado (#00E5FF) */}
+            <button
+              type="button"
+              onClick={handleCentralAdd}
+              aria-label="Adicionar"
+              className="group relative flex flex-col items-center justify-end gap-1 pb-1.5 cursor-pointer focus-visible:outline-none"
+            >
+              <span className="-mt-8 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#00E5FF] bg-gradient-to-b from-[#172442] via-[#0C1222] to-[#070A14] text-[#00E5FF] shadow-[0_0_24px_rgba(0,229,255,0.48),0_12px_24px_-6px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.3)] transition-all duration-200 group-hover:scale-105 group-hover:shadow-[0_0_30px_rgba(0,229,255,0.68),0_14px_28px_-6px_rgba(0,0,0,0.95),inset_0_1px_1px_rgba(255,255,255,0.38)] group-active:scale-95 motion-reduce:transition-none motion-reduce:transform-none">
+                <Plus
+                  className="h-7 w-7 text-[#00E5FF]"
+                  style={{ filter: 'drop-shadow(0 0 8px rgba(0,229,255,0.85))' }}
+                  strokeWidth={2.5}
+                />
+              </span>
+              <span className="text-[11px] font-semibold leading-none tracking-tight text-[#BAE6FD] group-hover:text-[#00E5FF] transition-colors">
+                Adicionar
+              </span>
+            </button>
+
+            {/* 4. Saúde — Pink #FF35B8 */}
+            <NavLink
+              to="/saude"
+              className={({ isActive }) =>
+                `group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                  isActive
+                    ? 'bg-[#FF35B8]/14 text-[#FBCFE8] shadow-[inset_0_0_0_1px_rgba(255,53,184,0.34),0_0_16px_-6px_rgba(255,53,184,0.6)]'
+                    : 'text-[#B8C2D8] hover:bg-white/[0.04] hover:text-[#F4F7FF]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <HeartPulse
+                    className={`h-5 w-5 transition-all duration-200 motion-reduce:transition-none ${
+                      isActive ? 'opacity-100 scale-105' : 'opacity-75 group-hover:opacity-100'
+                    }`}
+                    style={{
+                      color: '#FF35B8',
+                      filter: isActive ? 'drop-shadow(0 0 8px rgba(255,53,184,0.8))' : 'none',
+                    }}
+                    strokeWidth={isActive ? 2.15 : 1.85}
+                  />
+                  <span
+                    className={`text-[11px] leading-none tracking-tight ${
+                      isActive ? 'font-semibold text-[#FCE7F3]' : 'font-medium text-[#A9B4CC]'
+                    }`}
+                  >
+                    Saúde
+                  </span>
+                </>
+              )}
+            </NavLink>
+          </div>
+        </nav>
+      </div>
     </div>
   )
 }

@@ -96,6 +96,9 @@ export function AgendaPage() {
   const [listTitle, setListTitle] = useState('')
   const [listDescription, setListDescription] = useState('')
   const [listFolderId, setListFolderId] = useState('')
+  const [listDate, setListDate] = useState('')
+  const [listTime, setListTime] = useState('')
+  const [listFormError, setListFormError] = useState('')
   const [savingListTask, setSavingListTask] = useState(false)
   const [transferringListId, setTransferringListId] = useState<string | null>(null)
   const [listToast, setListToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -112,6 +115,9 @@ export function AgendaPage() {
     setListTitle('')
     setListDescription('')
     setListFolderId(folders[0]?.id || '')
+    setListDate('')
+    setListTime('')
+    setListFormError('')
     setShowListModal(true)
   }
 
@@ -120,18 +126,64 @@ export function AgendaPage() {
     setListTitle(item.title)
     setListDescription(item.description || '')
     setListFolderId(item.folder_id || folders[0]?.id || '')
+    setListDate('')
+    setListTime('')
+    setListFormError('')
     setShowListModal(true)
   }
 
   async function handleSaveListTask(e: FormEvent) {
     e.preventDefault()
     if (!user || !listTitle.trim() || savingListTask) return
+
+    // CENÁRIO D: somente horário preenchido -> impedir salvamento
+    if (!listDate && listTime) {
+      setListFormError('Selecione uma data para utilizar este horário.')
+      return
+    }
+    setListFormError('')
     setSavingListTask(true)
+
     try {
-      const nowIso = new Date().toISOString()
       const targetFolderId = listFolderId || folders[0]?.id || null
+      const nowLocal = new Date()
+
+      // Calcular data/horário local sem deslocamento UTC
+      let computedStart: Date
+      let computedEnd: Date | null = null
+      let computedAllDay = true
+
+      if (!listDate && !listTime) {
+        // CENÁRIO A: nenhum campo preenchido -> hoje como Dia inteiro
+        computedStart = new Date(
+          nowLocal.getFullYear(),
+          nowLocal.getMonth(),
+          nowLocal.getDate(),
+          9,
+          0,
+          0,
+          0
+        )
+        computedEnd = new Date(computedStart.getTime() + 3600000)
+        computedAllDay = true
+      } else if (listDate && !listTime) {
+        // CENÁRIO B: somente data preenchida -> data escolhida como Dia inteiro
+        const [y, m, d] = listDate.split('-').map(Number)
+        computedStart = new Date(y, (m || 1) - 1, d || 1, 9, 0, 0, 0)
+        computedEnd = new Date(computedStart.getTime() + 3600000)
+        computedAllDay = true
+      } else {
+        // CENÁRIO C: data e horário preenchidos -> data e horário exatos, não Dia inteiro
+        const [y, m, d] = listDate.split('-').map(Number)
+        const [hh, mm] = listTime.split(':').map(Number)
+        computedStart = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0)
+        computedEnd = new Date(computedStart.getTime() + 3600000)
+        computedAllDay = false
+      }
+
       if (editingListItemId) {
         const existing = items.find((i) => i.id === editingListItemId)
+        const movingToAgenda = Boolean(listDate)
         const res = await fetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -144,9 +196,9 @@ export function AgendaPage() {
               description: listDescription.trim() || null,
               location: existing?.location || null,
               folder_id: targetFolderId,
-              start_at: existing?.start_at || nowIso,
-              end_at: existing?.end_at || null,
-              all_day: true,
+              start_at: movingToAgenda ? computedStart.toISOString() : existing?.start_at || computedStart.toISOString(),
+              end_at: movingToAgenda ? computedEnd?.toISOString() || null : existing?.end_at || null,
+              all_day: movingToAgenda ? computedAllDay : true,
               recurrence_rule: 'none',
             },
           }),
@@ -156,8 +208,27 @@ export function AgendaPage() {
           showToastMessage('err', data.error || 'Erro ao atualizar tarefa.')
           return
         }
-        setItems((prev) => prev.map((i) => (i.id === editingListItemId ? (data.row as AgendaItem) : i)))
+        let updatedRow = data.row as AgendaItem
+        if (movingToAgenda && existing?.source_type === 'list') {
+          const tr = await fetch('/api/db', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'transfer_list_to_agenda',
+              userId: user.id,
+              payload: {
+                id: editingListItemId,
+                start_at: computedStart.toISOString(),
+                end_at: computedEnd?.toISOString() || null,
+              },
+            }),
+          })
+          const trData = await tr.json()
+          if (tr.ok && trData.row) updatedRow = trData.row as AgendaItem
+        }
+        setItems((prev) => prev.map((i) => (i.id === editingListItemId ? updatedRow : i)))
       } else {
+        // Nova Tarefa: salva diretamente na Agenda (Cenários A, B ou C) sem deixar em Listas
         const res = await fetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -168,11 +239,11 @@ export function AgendaPage() {
               title: listTitle.trim(),
               description: listDescription.trim() || null,
               folder_id: targetFolderId,
-              start_at: nowIso,
-              end_at: null,
-              all_day: true,
+              start_at: computedStart.toISOString(),
+              end_at: computedEnd?.toISOString() || null,
+              all_day: computedAllDay,
               recurrence_rule: 'none',
-              source_type: 'list',
+              source_type: 'manual',
             },
           }),
         })
@@ -181,11 +252,24 @@ export function AgendaPage() {
           showToastMessage('err', data.error || 'Erro ao criar tarefa.')
           return
         }
-        setItems((prev) => [...prev, data.row as AgendaItem])
+        setItems((prev) =>
+          [...prev, data.row as AgendaItem].sort(
+            (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+          )
+        )
+        showToastMessage(
+          'ok',
+          !listDate && !listTime
+            ? 'Tarefa adicionada à Agenda de hoje.'
+            : 'Tarefa adicionada à Agenda.'
+        )
       }
       setShowListModal(false)
       setListTitle('')
       setListDescription('')
+      setListDate('')
+      setListTime('')
+      setListFormError('')
       setEditingListItemId(null)
     } catch {
       showToastMessage('err', 'Falha de conexão ao salvar tarefa.')
@@ -3062,6 +3146,51 @@ export function AgendaPage() {
                   rows={2}
                   className="chrome-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm placeholder:text-[#858991]"
                 />
+              </div>
+
+              {/* NOVA SEÇÃO COMPACTA: DATA E HORÁRIO (OPCIONAL) */}
+              <div className="chrome-card rounded-xl p-2.5 space-y-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#E8E8E8]">
+                  Data e Horário
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
+                      Data (opcional)
+                    </label>
+                    <input
+                      type="date"
+                      value={listDate}
+                      onChange={(e) => {
+                        setListDate(e.target.value)
+                        if (e.target.value) setListFormError('')
+                      }}
+                      className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
+                      Horário (opcional)
+                    </label>
+                    <input
+                      type="time"
+                      value={listTime}
+                      onChange={(e) => {
+                        setListTime(e.target.value)
+                        if (!e.target.value) setListFormError('')
+                      }}
+                      className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                    />
+                  </div>
+                </div>
+                <p className="text-[10px] text-[#858991] leading-snug">
+                  Opcional. Sem data e horário, a tarefa será adicionada à Agenda de hoje como dia inteiro.
+                </p>
+                {listFormError && (
+                  <p className="rounded-lg border border-[#FF334F]/55 bg-[#FF334F]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#F4F4F4]">
+                    {listFormError}
+                  </p>
+                )}
               </div>
 
               <div>

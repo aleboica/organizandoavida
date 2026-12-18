@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Camera, CheckCircle2, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2 } from 'lucide-react'
 import { BudgetModule } from '../components/BudgetModule'
 import { PropertiesModule } from '../components/PropertiesModule'
 import { neon } from '../lib/neon'
@@ -14,6 +14,7 @@ export function FinanceiroPage() {
   const [entries, setEntries] = useState<FinancialEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [finTab, setFinTab] = useState<'entries' | 'budget' | 'properties'>('entries')
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [typeFilter, setTypeFilter] = useState<'all' | FinancialType>('all')
   const [quickFilter, setQuickFilter] = useState<'all' | 'due5' | 'pending' | 'overdue' | 'settled'>('all')
   const [showModal, setShowModal] = useState(false)
@@ -61,51 +62,30 @@ export function FinanceiroPage() {
   }, [loadEntries])
 
   const filteredEntries = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const in5Days = new Date(today)
-    in5Days.setDate(today.getDate() + 5)
-
     return entries.filter((entry) => {
-      if (selectedMemberId !== 'all' && entry.family_member_id !== selectedMemberId) {
-        return false
-      }
+      if (!entry.due_date.startsWith(selectedMonth)) return false
       if (typeFilter !== 'all' && entry.type !== typeFilter) return false
-      const due = new Date(entry.due_date + 'T12:00:00')
-      if (quickFilter === 'pending' && entry.status !== 'pending') return false
-      if (quickFilter === 'settled' && entry.status === 'pending') return false
-      if (quickFilter === 'overdue' && !(entry.status === 'pending' && due < today)) return false
-      if (quickFilter === 'due5' && !(entry.status === 'pending' && due >= today && due <= in5Days)) {
-        return false
-      }
       return true
     })
-  }, [entries, selectedMemberId, typeFilter, quickFilter])
+  }, [entries, selectedMonth, typeFilter])
 
   const summary = useMemo(() => {
     let toPay = 0
     let toReceive = 0
-    let totalPaid = 0
-    let totalReceived = 0
-    let overdueCount = 0
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    for (const e of entries) {
-      if (selectedMemberId !== 'all' && e.family_member_id !== selectedMemberId) continue
-      const amt = Number(e.amount)
+    for (const e of filteredEntries) {
       if (e.status === 'pending') {
-        if (e.type === 'payable') toPay += amt
-        else toReceive += amt
-        if (new Date(e.due_date + 'T12:00:00') < today) overdueCount++
-      } else if (e.status === 'paid') {
-        totalPaid += amt
-      } else if (e.status === 'received') {
-        totalReceived += amt
+        if (e.type === 'payable') toPay += Number(e.amount)
+        else toReceive += Number(e.amount)
       }
     }
-    return { toPay, toReceive, balance: toReceive - toPay, totalPaid, totalReceived, overdueCount }
-  }, [entries, selectedMemberId])
+    return { toPay, toReceive }
+  }, [filteredEntries])
+
+  function shiftMonth(dir: -1 | 1) {
+    const [y, m] = selectedMonth.split('-').map(Number)
+    const d = new Date(y, m - 1 + dir, 1)
+    setSelectedMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+  }
 
   async function handleCreateEntry(e: FormEvent) {
     e.preventDefault()
@@ -434,146 +414,66 @@ export function FinanceiroPage() {
         <PropertiesModule onRentGenerated={loadEntries} />
       ) : (
         <>
-      {/* Resumo Rápido */}
-      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            A Pagar
+      {/* Seletor de Mês + Resumo Simples (A Pagar e A Receber) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white">
+          <button
+            type="button"
+            onClick={() => shiftMonth(-1)}
+            className="px-2.5 h-full text-zinc-600 hover:bg-zinc-50 cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="px-3 text-xs font-semibold text-zinc-800 capitalize tabular-nums">
+            {new Date(`${selectedMonth}-15T12:00:00`).toLocaleDateString('pt-BR', {
+              month: 'long',
+              year: 'numeric',
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={() => shiftMonth(1)}
+            className="px-2.5 h-full text-zinc-600 hover:bg-zinc-50 cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex gap-1.5 print:hidden">
+          {(['all', 'payable', 'receivable'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTypeFilter(t)}
+              className={`h-8 rounded-full px-3 text-xs font-medium cursor-pointer ${
+                typeFilter === t
+                  ? 'bg-[#0F4C5C] text-white'
+                  : 'border border-zinc-200 bg-white text-zinc-600'
+              }`}
+            >
+              {t === 'all' ? 'Todos' : t === 'payable' ? 'A Pagar' : 'A Receber'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-rose-200/80 bg-[#FFF1F2] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-rose-800">
+            A Pagar (Mês)
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-700">
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-800">
             {fmt(summary.toPay)}
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            A Receber
+        <div className="rounded-xl border border-emerald-200/80 bg-[#ECFDF5] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#0F4C5C]">
+            A Receber (Mês)
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-800">
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-[#0F4C5C]">
             {fmt(summary.toReceive)}
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            Saldo Previsto
-          </p>
-          <p
-            className={`mt-1 text-lg font-semibold tabular-nums ${
-              summary.balance >= 0 ? 'text-zinc-900' : 'text-rose-700'
-            }`}
-          >
-            {fmt(summary.balance)}
-          </p>
-        </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            Total Pago
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-800">
-            {fmt(summary.totalPaid)}
-          </p>
-        </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            Total Recebido
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-800">
-            {fmt(summary.totalReceived)}
-          </p>
-        </div>
-        <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            Vencidas
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-700">
-            {summary.overdueCount}
-          </p>
-        </div>
-      </div>
-
-      {/* Gráfico Receitas vs Despesas */}
-      <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            Receitas vs. Despesas (Pendentes + Realizadas)
-          </p>
-          <span className="text-xs text-zinc-500 tabular-nums">
-            {entries.length} lançamento(s)
-          </span>
-        </div>
-        {entries.length === 0 ? (
-          <p className="text-xs text-zinc-400 py-2">
-            Cadastre contas para visualizar o comparativo.
-          </p>
-        ) : (
-          (() => {
-            const totalRec = summary.toReceive + summary.totalReceived
-            const totalPay = summary.toPay + summary.totalPaid
-            const maxVal = Math.max(1, totalRec, totalPay)
-            return (
-              <div className="space-y-2">
-                <div className="flex items-center gap-3 text-xs">
-                  <span className="w-20 text-zinc-600 font-medium">Receitas</span>
-                  <div className="flex-1 h-3 rounded-full bg-zinc-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#6EE7B7]"
-                      style={{ width: `${(totalRec / maxVal) * 100}%` }}
-                    />
-                  </div>
-                  <span className="w-24 text-right font-semibold tabular-nums text-emerald-800">
-                    {fmt(totalRec)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-xs">
-                  <span className="w-20 text-zinc-600 font-medium">Despesas</span>
-                  <div className="flex-1 h-3 rounded-full bg-zinc-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#FB7185]"
-                      style={{ width: `${(totalPay / maxVal) * 100}%` }}
-                    />
-                  </div>
-                  <span className="w-24 text-right font-semibold tabular-nums text-rose-700">
-                    {fmt(totalPay)}
-                  </span>
-                </div>
-              </div>
-            )
-          })()
-        )}
-      </div>
-
-      {/* Filtros Rápidos */}
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
-        {(
-          [
-            ['due5', 'Vence em 5 dias'],
-            ['pending', 'Pendentes'],
-            ['overdue', 'Vencidos'],
-            ['settled', 'Pagos / Recebidos'],
-            ['all', 'Todos'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setQuickFilter(key)}
-            className={`h-8 rounded-full px-3 text-xs font-medium transition-colors cursor-pointer ${
-              quickFilter === key
-                ? 'bg-[#1E3A2F] text-white'
-                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as 'all' | FinancialType)}
-          className="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs"
-        >
-          <option value="all">Todos os tipos</option>
-          <option value="payable">A Pagar</option>
-          <option value="receivable">A Receber</option>
-        </select>
       </div>
 
       {loading ? (

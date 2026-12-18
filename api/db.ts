@@ -47,6 +47,19 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { row } }
     }
 
+    if (action === 'delete_folder') {
+      await sql`
+        UPDATE public.agenda_items
+        SET folder_id = NULL
+        WHERE folder_id = ${payload.id} AND user_id = ${userId}
+      `
+      await sql`
+        DELETE FROM public.folders
+        WHERE id = ${payload.id} AND user_id = ${userId}
+      `
+      return { status: 200, data: { ok: true } }
+    }
+
     if (action === 'load_agenda') {
       const rows = await sql`
         SELECT * FROM public.agenda_items

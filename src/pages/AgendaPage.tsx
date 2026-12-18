@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
+  Briefcase,
   Calendar,
   CalendarPlus,
   Check,
@@ -9,14 +10,21 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Dumbbell,
   ExternalLink,
+  HeartPulse,
   Info,
+  LayoutGrid,
   Mic,
   MicOff,
   Pencil,
+  RefreshCw,
   Repeat,
   Search,
+  Settings,
+  Tag,
   Trash2,
+  User,
   Users,
   X,
 } from 'lucide-react'
@@ -51,8 +59,10 @@ function getWeekNumber(d: Date): number {
 
 export function AgendaPage() {
   const { user } = useAuth()
-  const { members, folders, connections, selectedMemberId, visibleFolderIds, updateFolder, addFolder } =
+  const { members, folders, connections, selectedMemberId, visibleFolderIds, updateFolder, addFolder, deleteFolder } =
     useFamily()
+  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null)
+  const [categoryError, setCategoryError] = useState('')
 
   const [items, setItems] = useState<AgendaItem[]>([])
   const [participantsMap, setParticipantsMap] = useState<Record<string, string[]>>({})
@@ -915,7 +925,7 @@ export function AgendaPage() {
         </div>
       )}
 
-      {/* Cabeçalho Black Glass Chrome + Filtros de Categorias Neon */}
+      {/* Cabeçalho Unificado da Agenda (2 Linhas — Black Glass Chrome + Neon Categories) */}
       {(() => {
         const weekStartHeader = new Date(referenceDate)
         const dowHeader = weekStartHeader.getDay()
@@ -923,12 +933,6 @@ export function AgendaPage() {
         weekStartHeader.setDate(weekStartHeader.getDate() + diffHeader)
         weekStartHeader.setHours(0, 0, 0, 0)
         const weekEndHeader = new Date(weekStartHeader.getTime() + 7 * 86400000 - 1)
-        const weekEndDisplay = new Date(weekStartHeader)
-        weekEndDisplay.setDate(weekStartHeader.getDate() + 6)
-        const weekRangeLabel = `${weekStartHeader.getDate()} – ${weekEndDisplay.getDate()} ${weekEndDisplay
-          .toLocaleDateString('pt-BR', { month: 'short' })
-          .replace('.', '')
-          .toUpperCase()} ${weekEndDisplay.getFullYear()}`
         const weekEventCount = filteredItems.filter((it) => {
           const d = new Date(it.start_at)
           return d >= weekStartHeader && d <= weekEndHeader
@@ -940,234 +944,312 @@ export function AgendaPage() {
             d.getMonth() === referenceDate.getMonth()
           )
         }).length
+        const googleConnected = Boolean(googleSyncMsg && !googleSyncMsg.toLowerCase().includes('erro'))
+
+        const renderCategoryIcon = (name: string, color: string) => {
+          const lower = name.toLowerCase()
+          const props = { className: 'h-4 w-4', style: { color }, strokeWidth: 1.9 }
+          if (lower.includes('saúd') || lower.includes('saud') || lower.includes('médic') || lower.includes('medic')) {
+            return <HeartPulse {...props} />
+          }
+          if (lower.includes('trabalh') || lower.includes('reuni') || lower.includes('escrit')) {
+            return <Briefcase {...props} />
+          }
+          if (lower.includes('esport') || lower.includes('trein') || lower.includes('acad') || lower.includes('físic')) {
+            return <Dumbbell {...props} />
+          }
+          if (lower.includes('pessoal') || lower.includes('famíl') || lower.includes('famil')) {
+            return <User {...props} />
+          }
+          if (lower.includes('compromiss') || lower.includes('agend')) {
+            return <Calendar {...props} />
+          }
+          return <Tag {...props} />
+        }
 
         return (
-          <div className="chrome-panel rounded-2xl px-3.5 py-3 sm:px-5 sm:py-3.5 text-[#F4F4F4]">
-            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-              {/* Esquerda: Título discreto + Contador + Navegação por setas */}
-              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3.5">
-                <div className="flex items-baseline gap-2.5">
-                  <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#F4F4F4]">
-                    {viewMode === 'week' ? 'Minha Semana' : 'Agenda'}
+          <div
+            className="chrome-panel rounded-3xl px-3.5 py-3 sm:px-5 sm:py-4 text-[#F4F4F4] overflow-hidden"
+            style={{
+              boxShadow:
+                '0 18px 42px -16px rgba(0,0,0,0.96), -12px 12px 32px -16px rgba(255,53,184,0.28), inset 0 1px 1px rgba(245,246,247,0.34)',
+            }}
+          >
+            {/* PRIMEIRA LINHA: Identificação | Navegação Mês/Ano | Semana/Mês | Sync Google (ícone) | + Criar (Pink Chrome) */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+              {/* A. Identificação da Agenda */}
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#FF35B8]/45 bg-[#121318]"
+                  style={{
+                    boxShadow:
+                      '0 0 14px rgba(255,53,184,0.28), inset 0 1px 1px rgba(245,246,247,0.28)',
+                  }}
+                >
+                  <Calendar className="h-5 w-5 text-[#F4F4F4]" strokeWidth={1.9} />
+                </span>
+                <div className="flex flex-col">
+                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-none text-[#F4F4F4]">
+                    Agenda
                   </h2>
-                  {viewMode === 'week' && (
-                    <span className="text-[11px] font-medium text-[#B8BBC1] tabular-nums">
-                      {weekEventCount} {weekEventCount === 1 ? 'evento' : 'eventos'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const today = new Date()
-                      setReferenceDate(today)
-                      setSelectedMobileDay(today)
-                    }}
-                    className="chrome-btn-secondary h-7 rounded-full px-2.5 text-[11px] font-semibold cursor-pointer"
-                  >
-                    Hoje
-                  </button>
-                  <div className="chrome-capsule inline-flex h-7 items-center rounded-full px-1">
-                    <button
-                      type="button"
-                      onClick={() => navigatePeriod(-1)}
-                      className="px-1.5 h-full text-[#C0C0C0] hover:text-[#F5F6F7] cursor-pointer rounded-full"
-                      aria-label="Período anterior"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="px-2 text-[11px] sm:text-xs font-semibold text-[#E8E8E8] tracking-wide whitespace-nowrap tabular-nums">
-                      {viewMode === 'week' ? weekRangeLabel : monthLabel.toUpperCase()}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => navigatePeriod(1)}
-                      className="px-1.5 h-full text-[#C0C0C0] hover:text-[#F5F6F7] cursor-pointer rounded-full"
-                      aria-label="Próximo período"
-                    >
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="mt-1 h-[2.5px] w-full rounded-full bg-gradient-to-r from-[#FF35B8] via-[#FF35B8] to-transparent shadow-[0_0_10px_#FF35B8]"
+                  />
                 </div>
               </div>
 
-              {/* Direita: Cápsula Semana/Mês + Busca + Ações */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="chrome-capsule inline-flex h-8 items-center rounded-full p-0.5">
+              {/* B. Navegação de período com Mês e Ano em destaque */}
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigatePeriod(-1)}
+                  className="chrome-btn-secondary flex h-9 w-9 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                  aria-label="Período anterior"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const today = new Date()
+                    setReferenceDate(today)
+                    setSelectedMobileDay(today)
+                  }}
+                  title="Ir para hoje"
+                  className="chrome-capsule h-9 sm:h-10 rounded-full px-4 sm:px-6 text-sm sm:text-base font-bold tracking-tight text-[#F4F4F4] capitalize whitespace-nowrap hover:brightness-110 transition-all cursor-pointer"
+                >
+                  {monthLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePeriod(1)}
+                  className="chrome-btn-secondary flex h-9 w-9 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                  aria-label="Próximo período"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* C. Seletor Semana | Mês + D. Sync Google (ícone) + E. + Criar (Pink Chrome) */}
+              <div className="flex items-center gap-2 ml-auto sm:ml-0">
+                <div className="chrome-capsule inline-flex h-9 sm:h-10 items-center rounded-full p-1">
                   {(['week', 'month'] as ViewMode[]).map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       onClick={() => setViewMode(mode)}
-                      className={`h-7 rounded-full px-3.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 h-7 sm:h-8 rounded-full px-3 sm:px-3.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                         viewMode === mode
                           ? 'chrome-pill-active'
-                          : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
+                          : 'text-[#C0C0C0] hover:text-[#F4F4F4]'
                       }`}
                     >
-                      {mode === 'month' ? 'Mês' : 'Semana'}
+                      <Calendar className="h-3.5 w-3.5" strokeWidth={1.9} />
+                      <span>{mode === 'month' ? 'Mês' : 'Semana'}</span>
                     </button>
                   ))}
                 </div>
 
-                <input
-                  type="search"
-                  value={agendaSearch}
-                  onChange={(e) => setAgendaSearch(e.target.value)}
-                  placeholder="Buscar evento..."
-                  className="chrome-input h-8 w-32 sm:w-40 rounded-full px-3 text-xs placeholder:text-[#858991]"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowInvitesModal(true)}
-                  className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium cursor-pointer"
-                  title="Convites de eventos"
-                >
-                  <span>Convites</span>
-                  {pendingRequests.length > 0 && (
-                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF35B8] px-1 text-[10px] font-bold text-white">
-                      {pendingRequests.length}
-                    </span>
-                  )}
-                </button>
-
+                {/* D. Botão circular compacto de Sincronização Google Agenda (somente ícone) */}
                 <button
                   type="button"
                   onClick={() => {
                     setGoogleSyncMsg('')
                     setShowGoogleModal(true)
                   }}
-                  className="chrome-btn-secondary inline-flex h-8 items-center rounded-full px-3 text-xs font-medium cursor-pointer"
                   title="Sincronizar Google Agenda"
+                  aria-label="Sincronizar Google Agenda"
+                  className="chrome-btn-secondary relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
                 >
-                  <span>Google</span>
+                  <RefreshCw className="h-4 w-4" strokeWidth={2} />
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full border border-[#08090B] ${
+                      googleConnected
+                        ? 'bg-[#00FF88] shadow-[0_0_8px_#00FF88]'
+                        : 'bg-[#C0C0C0]'
+                    }`}
+                  />
                 </button>
 
+                {/* E. Botão Criar (Pink Neon Cromado) */}
                 <button
                   type="button"
                   onClick={() => openQuickCreateForDate(viewMode === 'week' ? selectedMobileDay : referenceDate)}
-                  className="chrome-pill-active inline-flex h-8 items-center rounded-full px-3.5 text-xs font-bold hover:brightness-105 transition-all duration-150 cursor-pointer"
+                  className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full border-[1.5px] border-[#FF99DB]/75 px-4 sm:px-5 text-xs sm:text-sm font-bold text-white transition-all duration-150 hover:brightness-110 active:scale-95 cursor-pointer"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, #FF35B8 0%, #C61389 55%, #7E0855 100%)',
+                    boxShadow:
+                      '0 0 22px rgba(255,53,184,0.48), 0 8px 18px -6px rgba(0,0,0,0.9), inset 0 1px 1px rgba(255,255,255,0.45)',
+                  }}
                 >
-                  + Criar
+                  <span className="text-base leading-none">+</span>
+                  <span>Criar</span>
                 </button>
               </div>
             </div>
 
-            {/* Categorias Neon (somente nomes escritos e cores neon, sem ícones ou emojis) */}
-            <div className="mt-2.5 pt-2.5 border-t border-white/10">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap no-scrollbar py-0.5">
-                  <span className="hidden sm:inline text-[11px] font-medium text-[#858991] mr-1 shrink-0">
-                    Categorias:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategoryId('all')}
-                    className={`shrink-0 h-7 rounded-full px-3 text-[11px] font-semibold transition-all cursor-pointer ${
-                      selectedCategoryId === 'all'
-                        ? 'chrome-pill-active'
-                        : 'chrome-btn-secondary text-[#B8BBC1]'
-                    }`}
-                  >
-                    Todas
-                  </button>
-                  {folders.map((folder) => {
-                    const active = selectedCategoryId === folder.id
-                    return (
-                      <div
-                        key={folder.id}
-                        className="group shrink-0 inline-flex items-center gap-1.5 h-7 rounded-full px-3 text-[11px] font-semibold transition-all"
+            {/* SEGUNDA LINHA: Todas | Categorias individuais neon | Gerenciar Categorias | Contador dinâmico */}
+            <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto flex-nowrap no-scrollbar py-0.5 min-w-0 flex-1">
+                {/* 1. Filtro Todas */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategoryId('all')}
+                  className={`shrink-0 inline-flex items-center gap-2 h-9 rounded-full px-3.5 text-xs font-semibold transition-all cursor-pointer ${
+                    selectedCategoryId === 'all'
+                      ? 'chrome-pill-active'
+                      : 'chrome-btn-secondary text-[#E8E8E8]'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span>Todas</span>
+                </button>
+
+                {/* 2. Categorias dinâmicas individuais */}
+                {folders.map((folder) => {
+                  const active = selectedCategoryId === folder.id
+                  return (
+                    <button
+                      key={folder.id}
+                      type="button"
+                      onClick={() => setSelectedCategoryId(folder.id)}
+                      className={`shrink-0 inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer border-l border-white/10 first:border-l-0 ${
+                        active
+                          ? 'bg-white/[0.08] text-[#F4F4F4]'
+                          : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
+                      }`}
+                    >
+                      <span
+                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0D0E11] transition-all"
                         style={{
-                          backgroundColor: active ? `${folder.color}26` : '#0D0E11',
                           border: `1.5px solid ${folder.color}`,
-                          color: '#F4F4F4',
                           boxShadow: active
-                            ? `0 0 14px ${folder.color}70, inset 0 0 10px ${folder.color}30`
-                            : `0 0 8px ${folder.color}38, inset 0 0 6px ${folder.color}14`,
+                            ? `0 0 14px ${folder.color}85, inset 0 0 8px ${folder.color}35`
+                            : `0 0 8px ${folder.color}40`,
                         }}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCategoryId(folder.id)}
-                          className="cursor-pointer"
-                        >
-                          {folder.name}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingFolderId(folder.id)
-                            setNewGroupName(folder.name)
-                            setNewGroupColor(folder.color)
-                            setShowNewGroup(true)
-                          }}
-                          className="opacity-50 hover:opacity-100 text-[10px] text-[#B8BBC1] hover:text-white cursor-pointer pl-0.5"
-                          title="Editar categoria"
-                        >
-                          ···
-                        </button>
-                      </div>
-                    )
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => setShowNewGroup((v) => !v)}
-                    className="chrome-btn-secondary shrink-0 h-7 rounded-full px-3 text-[11px] font-semibold cursor-pointer"
-                  >
-                    + Categoria
-                  </button>
-                </div>
+                        {renderCategoryIcon(folder.name, folder.color)}
+                      </span>
+                      <span className="whitespace-nowrap">{folder.name}</span>
+                    </button>
+                  )
+                })}
 
-                {viewMode === 'month' && (
-                  <span className="hidden md:inline-block shrink-0 text-xs font-semibold text-[#C0C0C0] tabular-nums">
-                    Eventos do mês: {monthEventCount}
-                  </span>
-                )}
+                {/* 3. Botão Gerenciar Categorias */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryError('')
+                    setConfirmDeleteFolderId(null)
+                    setEditingFolderId(null)
+                    setNewGroupName('')
+                    setShowNewGroup(true)
+                  }}
+                  className="chrome-btn-secondary shrink-0 inline-flex items-center gap-1.5 h-9 rounded-full px-3.5 text-xs font-semibold text-[#E8E8E8] cursor-pointer ml-1"
+                >
+                  <Settings className="h-3.5 w-3.5 text-[#C0C0C0]" strokeWidth={1.9} />
+                  <span className="whitespace-nowrap">Gerenciar Categorias</span>
+                </button>
               </div>
 
-              {showNewGroup && (
-                <div className="chrome-card mt-2.5 space-y-2 rounded-xl p-3">
-                  <input
-                    type="text"
-                    placeholder="Nome da categoria (ex: Saúde, Esporte, Trabalho)"
-                    value={newGroupName}
-                    onChange={(e) => setNewGroupName(e.target.value)}
-                    className="chrome-input w-full rounded-lg px-3 py-1.5 text-xs placeholder:text-[#858991]"
-                  />
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {FIXED_COLORS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setNewGroupColor(c)}
-                        className={`h-5 w-5 rounded-full border-2 cursor-pointer transition-transform ${
-                          newGroupColor === c ? 'border-white scale-115' : 'border-transparent'
-                        }`}
-                        style={{
-                          backgroundColor: c,
-                          boxShadow: `0 0 8px ${c}80`,
-                        }}
-                        aria-label={`Cor ${c}`}
-                      />
-                    ))}
-                    <label className="inline-flex items-center gap-1 text-[11px] text-[#B8BBC1] cursor-pointer ml-1">
-                      <input
-                        type="color"
-                        value={newGroupColor}
-                        onChange={(e) => setNewGroupColor(e.target.value)}
-                        className="h-5 w-5 cursor-pointer rounded border border-white/20 bg-transparent p-0"
-                        title="Cor personalizada"
-                      />
-                      <span>Livre</span>
-                    </label>
-                  </div>
+              {/* 4. Contador dinâmico de eventos */}
+              <span className="shrink-0 text-xs font-semibold text-[#C0C0C0] tabular-nums whitespace-nowrap">
+                {viewMode === 'week'
+                  ? `Eventos da semana: ${weekEventCount}`
+                  : `Eventos do mês: ${monthEventCount}`}
+              </span>
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* Modal Centralizado Gerenciar Categorias (Black Glass Chrome) */}
+      {showNewGroup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => {
+            setShowNewGroup(false)
+            setEditingFolderId(null)
+            setConfirmDeleteFolderId(null)
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-md rounded-2xl p-5 text-[#F4F4F4] max-h-[85vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h3 className="text-base font-bold tracking-tight text-[#F4F4F4]">
+                Gerenciar Categorias
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewGroup(false)
+                  setEditingFolderId(null)
+                  setConfirmDeleteFolderId(null)
+                }}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[#B8BBC1] hover:bg-white/10 hover:text-white cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {categoryError && (
+              <p className="mb-3 rounded-lg border border-[#FF334F]/50 bg-[#FF334F]/15 px-3 py-2 text-xs text-[#F4F4F4]">
+                {categoryError}
+              </p>
+            )}
+
+            {/* Formulário Criar / Editar Categoria */}
+            <div className="chrome-card rounded-xl p-3.5 space-y-3 mb-4">
+              <p className="text-xs font-semibold text-[#B8BBC1]">
+                {editingFolderId ? 'Editar categoria' : 'Nova categoria'}
+              </p>
+              <input
+                type="text"
+                placeholder="Nome da categoria (ex: Saúde, Trabalho, Esporte)"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                className="chrome-input w-full rounded-lg px-3 py-2 text-xs placeholder:text-[#858991]"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                {FIXED_COLORS.map((c) => (
                   <button
+                    key={c}
                     type="button"
-                    onClick={async () => {
-                      if (!newGroupName.trim()) return
+                    onClick={() => setNewGroupColor(c)}
+                    className={`h-6 w-6 rounded-full border-2 cursor-pointer transition-transform ${
+                      newGroupColor === c ? 'border-white scale-115' : 'border-transparent'
+                    }`}
+                    style={{
+                      backgroundColor: c,
+                      boxShadow: `0 0 8px ${c}80`,
+                    }}
+                    aria-label={`Cor ${c}`}
+                  />
+                ))}
+                <label className="inline-flex items-center gap-1 text-[11px] text-[#B8BBC1] cursor-pointer ml-1">
+                  <input
+                    type="color"
+                    value={newGroupColor}
+                    onChange={(e) => setNewGroupColor(e.target.value)}
+                    className="h-6 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0"
+                    title="Cor personalizada"
+                  />
+                  <span>Livre</span>
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!newGroupName.trim()) return
+                    setCategoryError('')
+                    try {
                       if (editingFolderId) {
                         await updateFolder(editingFolderId, newGroupName.trim(), newGroupColor)
                         setEditingFolderId(null)
@@ -1175,18 +1257,116 @@ export function AgendaPage() {
                         await addFolder(newGroupName.trim(), newGroupColor)
                       }
                       setNewGroupName('')
-                      setShowNewGroup(false)
+                    } catch (err) {
+                      setCategoryError(err instanceof Error ? err.message : 'Erro ao salvar categoria.')
+                    }
+                  }}
+                  className="chrome-pill-active flex-1 rounded-full py-2 text-xs font-bold cursor-pointer"
+                >
+                  {editingFolderId ? 'Salvar Alterações' : 'Criar Categoria'}
+                </button>
+                {editingFolderId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingFolderId(null)
+                      setNewGroupName('')
                     }}
-                    className="chrome-pill-active w-full rounded-lg py-1.5 text-xs font-bold cursor-pointer"
+                    className="chrome-btn-secondary rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer"
                   >
-                    {editingFolderId ? 'Salvar Alterações' : 'Salvar Categoria'}
+                    Cancelar
                   </button>
-                </div>
+                )}
+              </div>
+            </div>
+
+            {/* Lista de Categorias Existentes (Editar / Excluir com confirmação) */}
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#858991]">
+                Categorias cadastradas ({folders.length})
+              </p>
+              {folders.length === 0 ? (
+                <p className="py-4 text-center text-xs text-[#858991]">
+                  Nenhuma categoria cadastrada ainda.
+                </p>
+              ) : (
+                folders.map((folder) => (
+                  <div
+                    key={folder.id}
+                    className="chrome-card flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: folder.color,
+                          boxShadow: `0 0 8px ${folder.color}`,
+                        }}
+                      />
+                      <span className="text-xs font-semibold text-[#F4F4F4] truncate">
+                        {folder.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {confirmDeleteFolderId === folder.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setCategoryError('')
+                              try {
+                                await deleteFolder(folder.id)
+                                if (selectedCategoryId === folder.id) setSelectedCategoryId('all')
+                                setConfirmDeleteFolderId(null)
+                              } catch (err) {
+                                setCategoryError(
+                                  err instanceof Error ? err.message : 'Erro ao excluir categoria.'
+                                )
+                              }
+                            }}
+                            className="rounded-full bg-[#FF334F] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteFolderId(null)}
+                            className="chrome-btn-secondary rounded-full px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Não
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingFolderId(folder.id)
+                              setNewGroupName(folder.name)
+                              setNewGroupColor(folder.color)
+                              setConfirmDeleteFolderId(null)
+                            }}
+                            className="chrome-btn-secondary rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteFolderId(folder.id)}
+                            className="rounded-full border border-[#FF334F]/50 bg-[#FF334F]/15 px-2.5 py-1 text-[11px] font-semibold text-[#FF334F] hover:bg-[#FF334F]/25 cursor-pointer"
+                          >
+                            Excluir
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))
               )}
             </div>
           </div>
-        )
-      })()}
+        </div>
+      )}
 
       <div className="space-y-3">
         <div>

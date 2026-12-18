@@ -14,6 +14,7 @@ interface FamilyContextType {
   refreshFamilyData: () => Promise<void>
   addFolder: (name: string, color: string) => Promise<void>
   updateFolder: (id: string, name: string, color: string) => Promise<void>
+  deleteFolder: (id: string) => Promise<void>
   addMember: (name: string, relationship: string, isElderly: boolean) => Promise<void>
   addConnection: (email: string, nickname: string) => Promise<void>
   acceptConnection: (id: string) => Promise<void>
@@ -103,6 +104,25 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
     setFolders((prev) => prev.map((f) => (f.id === id ? (data.row as Folder) : f)))
   }
 
+  async function deleteFolder(id: string) {
+    if (!user) return
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'delete_folder',
+        userId: user.id,
+        payload: { id },
+      }),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      throw new Error(data.error || 'Erro ao excluir categoria no banco.')
+    }
+    setFolders((prev) => prev.filter((f) => f.id !== id))
+    setVisibleFolderIds((prev) => prev.filter((fid) => fid !== id))
+  }
+
   async function addMember(name: string, relationship: string, isElderly: boolean) {
     if (!user) return
     const { data, error } = await neon
@@ -154,6 +174,7 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
         refreshFamilyData,
         addFolder,
         updateFolder,
+        deleteFolder,
         addMember,
         addConnection,
         acceptConnection,

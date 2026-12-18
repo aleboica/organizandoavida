@@ -2655,63 +2655,66 @@ export function AgendaPage() {
         </div>
       )}
 
-      {/* Modal Novo / Editar Compromisso ou Tarefa (Black Glass Chrome) */}
+      {/* Modal Novo / Editar Compromisso ou Tarefa (Black Glass Chrome — Zero Scroll Desktop & Mobile) */}
       {showModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4"
-          style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-3"
+          style={{
+            paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))',
+            paddingTop: 'calc(0.5rem + env(safe-area-inset-top))',
+          }}
           onClick={() => setShowModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="chrome-panel w-full max-w-xl rounded-3xl p-4 sm:p-6 text-[#F4F4F4] max-h-[92vh] overflow-y-auto"
+            className="chrome-panel w-full max-w-[540px] rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-[#F4F4F4] max-h-[96dvh] overflow-y-auto overflow-x-hidden"
             style={{
               boxShadow:
                 '0 24px 60px -16px rgba(0,0,0,0.98), 0 0 32px -12px rgba(245,246,247,0.26), inset 0 1px 1px rgba(255,255,255,0.42)',
             }}
           >
-            {/* Cabeçalho do Modal */}
-            <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-white/10">
-              <div className="flex items-center gap-2.5 min-w-0">
+            {/* Cabeçalho Compacto do Modal */}
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E8E8E8]/60 bg-gradient-to-b from-[#24262B] to-[#0D0E11]"
+                  className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-[#E8E8E8]/60 bg-gradient-to-b from-[#24262B] to-[#0D0E11]"
                   style={{ boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.4)' }}
                 >
-                  <CalendarPlus className="h-4 w-4 text-[#F5F6F7]" strokeWidth={2} />
+                  <CalendarPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#F5F6F7]" strokeWidth={2} />
                 </span>
-                <h3 className="text-base sm:text-lg font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent truncate">
+                <h3 className="text-sm sm:text-base font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent truncate">
                   {editingItemId ? 'Editar Compromisso / Tarefa' : 'Novo Compromisso / Tarefa'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="chrome-btn-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                className="chrome-btn-secondary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
                 aria-label="Fechar"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {editingSharedFrom && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#C0C0C0]/40 bg-[#191B20] px-3 py-2 text-xs font-semibold text-[#E8E8E8]">
-                <Users className="h-4 w-4 shrink-0 text-[#E8E8E8]" />
+              <div className="mt-2 flex items-center gap-2 rounded-lg border border-[#C0C0C0]/40 bg-[#191B20] px-2.5 py-1 text-[11px] font-semibold text-[#E8E8E8]">
+                <Users className="h-3.5 w-3.5 shrink-0 text-[#E8E8E8]" />
                 <span>Evento enviado por {editingSharedFrom}</span>
               </div>
             )}
 
-            <form onSubmit={handleCreateItem} className="mt-4 space-y-4">
-              {/* 1. DESCRIÇÃO INTELIGENTE COM IA + VOZ */}
-              <div className="chrome-card rounded-2xl p-3.5 space-y-2">
+            <form onSubmit={handleCreateItem} className="mt-2.5 space-y-2 sm:space-y-2.5">
+              {/* 1. DESCRIÇÃO INTELIGENTE COM IA + VOZ (Compacta) */}
+              <div className="chrome-card rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E8E8E8]">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#E8E8E8]">
                     Descrição Inteligente
                   </label>
-                  <span className="text-[10px] font-medium text-[#858991]">
-                    Texto ou voz com IA
+                  <span className="text-[10px] font-medium text-[#858991] truncate">
+                    Ex: &ldquo;Dermatologista sexta às 14h&rdquo;
                   </span>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex items-center gap-1.5">
                   <input
                     type="text"
                     value={quickAiText}
@@ -2721,51 +2724,46 @@ export function AgendaPage() {
                         ? 'Ouvindo... fale sua tarefa ou compromisso'
                         : 'Descreva o que você quer agendar...'
                     }
-                    className="chrome-input flex-1 h-10 rounded-xl px-3.5 text-xs sm:text-sm placeholder:text-[#858991]"
+                    className="chrome-input flex-1 min-w-0 h-8 sm:h-9 rounded-lg px-2.5 text-xs placeholder:text-[#858991]"
                   />
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleVoiceInput}
-                      title="Entrada por voz"
-                      aria-label="Entrada por voz"
-                      className={`chrome-btn-secondary inline-flex h-10 w-10 items-center justify-center rounded-xl cursor-pointer ${
-                        isListening ? 'ring-2 ring-[#F5F6F7] animate-pulse' : ''
-                      }`}
-                    >
-                      {isListening ? (
-                        <MicOff className="h-4 w-4 text-[#F5F6F7]" />
-                      ) : (
-                        <Mic className="h-4 w-4 text-[#E8E8E8]" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await handleQuickAiFill()
-                        setLocationConfirmed(false)
-                      }}
-                      disabled={quickAiLoading}
-                      className="chrome-pill-active inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold disabled:opacity-60 cursor-pointer"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>{quickAiLoading ? 'Lendo...' : 'IA'}</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleVoiceInput}
+                    title="Entrada por voz"
+                    aria-label="Entrada por voz"
+                    className={`chrome-btn-secondary inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg cursor-pointer ${
+                      isListening ? 'ring-2 ring-[#F5F6F7] animate-pulse' : ''
+                    }`}
+                  >
+                    {isListening ? (
+                      <MicOff className="h-3.5 w-3.5 text-[#F5F6F7]" />
+                    ) : (
+                      <Mic className="h-3.5 w-3.5 text-[#E8E8E8]" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleQuickAiFill()
+                      setLocationConfirmed(false)
+                    }}
+                    disabled={quickAiLoading}
+                    className="chrome-pill-active inline-flex h-8 sm:h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 sm:px-3 text-xs font-bold disabled:opacity-60 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{quickAiLoading ? '...' : 'IA'}</span>
+                  </button>
                 </div>
-                <p className="text-[11px] text-[#858991] leading-relaxed">
-                  Ex: &ldquo;Consulta com dermatologista sexta às 14h na Avenida Faria Lima, com lembrete de uma hora.&rdquo;
-                </p>
                 {quickAiError && (
-                  <p className="rounded-lg border border-[#FF334F]/50 bg-[#FF334F]/15 px-2.5 py-1.5 text-[11px] text-[#F4F4F4]">
+                  <p className="rounded-md border border-[#FF334F]/50 bg-[#FF334F]/15 px-2 py-1 text-[10px] text-[#F4F4F4]">
                     {quickAiError}
                   </p>
                 )}
               </div>
 
-              {/* TÍTULO */}
+              {/* 2. TÍTULO */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                   Título
                 </label>
                 <input
@@ -2774,14 +2772,14 @@ export function AgendaPage() {
                   placeholder="Nome do compromisso ou tarefa"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="chrome-input w-full h-10 rounded-xl px-3.5 text-sm placeholder:text-[#858991]"
+                  className="chrome-input w-full h-8 sm:h-9 rounded-lg px-3 text-xs sm:text-sm placeholder:text-[#858991]"
                 />
               </div>
 
-              {/* 2. DATA, HORÁRIO E DIA INTEIRO */}
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+              {/* 3. DATA, HORÁRIO E DIA INTEIRO (Sempre na mesma linha) */}
+              <div className="grid grid-cols-[1fr_0.8fr_auto] gap-1.5 sm:gap-2 items-end">
+                <div className="min-w-0">
+                  <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                     Data
                   </label>
                   <input
@@ -2793,11 +2791,11 @@ export function AgendaPage() {
                       const timePart = startAt.slice(11, 16) || '09:00'
                       handleStartAtChange(`${e.target.value}T${timePart}`)
                     }}
-                    className="chrome-input w-full h-10 rounded-xl px-3 text-xs sm:text-sm tabular-nums"
+                    className="chrome-input w-full h-8 sm:h-9 rounded-lg px-2 sm:px-2.5 text-xs tabular-nums"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                <div className="min-w-0">
+                  <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                     Horário
                   </label>
                   <input
@@ -2809,98 +2807,138 @@ export function AgendaPage() {
                       const datePart = startAt.slice(0, 10) || new Date().toISOString().slice(0, 10)
                       handleStartAtChange(`${datePart}T${e.target.value}`)
                     }}
-                    className="chrome-input w-full h-10 rounded-xl px-3 text-xs sm:text-sm tabular-nums disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="chrome-input w-full h-8 sm:h-9 rounded-lg px-2 sm:px-2.5 text-xs tabular-nums disabled:opacity-40 disabled:cursor-not-allowed"
                   />
                 </div>
-                <label className="chrome-btn-secondary inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-semibold cursor-pointer select-none">
+                <label className="chrome-btn-secondary inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3 text-[11px] font-semibold cursor-pointer select-none whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={allDay}
                     onChange={(e) => setAllDay(e.target.checked)}
-                    className="h-4 w-4 rounded accent-[#E8E8E8] cursor-pointer"
+                    className="h-3.5 w-3.5 rounded accent-[#E8E8E8] cursor-pointer"
                   />
                   <span>Dia inteiro</span>
                 </label>
               </div>
 
-              {/* 3. CATEGORIA (Dinâmica com cores neon preservadas) */}
+              {/* 4. CATEGORIA (Mobile: círculos neon em 1 linha + filtro | Desktop: pílulas compactas) */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
-                    Categoria
-                  </label>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
+                      Categoria
+                    </label>
+                    {folders.length > 0 && (
+                      <span className="sm:hidden text-[11px] font-semibold text-[#F4F4F4] truncate">
+                        • {(folders.find((f) => f.id === (folderId || folders[0]?.id)) || folders[0])?.name}
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => setShowNewGroup(true)}
-                    className="text-[11px] font-semibold text-[#C0C0C0] hover:text-white cursor-pointer"
+                    className="hidden sm:inline text-[10px] font-semibold text-[#C0C0C0] hover:text-white cursor-pointer"
                   >
-                    Gerenciar categorias
+                    Gerenciar
                   </button>
                 </div>
+
                 {folders.length === 0 ? (
-                  <p className="chrome-card rounded-xl px-3 py-2.5 text-xs text-[#858991]">
-                    Nenhuma categoria cadastrada. Clique em &ldquo;Gerenciar categorias&rdquo; para criar.
+                  <p className="chrome-card rounded-lg px-2.5 py-1.5 text-[11px] text-[#858991]">
+                    Nenhuma categoria cadastrada.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {folders.map((f) => {
-                      const selected = (folderId || folders[0]?.id) === f.id
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setFolderId(f.id)}
-                          className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                            selected ? 'text-white' : 'text-[#B8BBC1] hover:text-white'
-                          }`}
-                          style={{
-                            backgroundColor: selected ? `${f.color}28` : '#0D0E11',
-                            border: `1.5px solid ${selected ? f.color : `${f.color}60`}`,
-                            boxShadow: selected
-                              ? `0 0 14px ${f.color}70, inset 0 0 8px ${f.color}30`
-                              : 'none',
-                          }}
-                        >
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
+                  <>
+                    {/* Mobile: indicadores circulares em linha única + ícone de filtro */}
+                    <div className="flex sm:hidden items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                        {folders.map((f) => {
+                          const selected = (folderId || folders[0]?.id) === f.id
+                          return (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setFolderId(f.id)}
+                              title={f.name}
+                              aria-label={f.name}
+                              className={`h-7 w-7 shrink-0 rounded-full transition-transform cursor-pointer ${
+                                selected ? 'scale-110 ring-2 ring-[#F5F6F7]' : 'opacity-75'
+                              }`}
+                              style={{
+                                backgroundColor: f.color,
+                                boxShadow: selected ? `0 0 12px ${f.color}` : `0 0 5px ${f.color}60`,
+                              }}
+                            />
+                          )
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowNewGroup(true)}
+                        title="Gerenciar categorias"
+                        aria-label="Gerenciar categorias"
+                        className="chrome-btn-secondary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Desktop: pílulas neon compactas em linha */}
+                    <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                      {folders.map((f) => {
+                        const selected = (folderId || folders[0]?.id) === f.id
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setFolderId(f.id)}
+                            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                              selected ? 'text-white' : 'text-[#B8BBC1] hover:text-white'
+                            }`}
                             style={{
-                              backgroundColor: f.color,
-                              boxShadow: `0 0 6px ${f.color}`,
+                              backgroundColor: selected ? `${f.color}28` : '#0D0E11',
+                              border: `1.5px solid ${selected ? f.color : `${f.color}60`}`,
+                              boxShadow: selected ? `0 0 12px ${f.color}65` : 'none',
                             }}
-                          />
-                          <span>{f.name}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: f.color }}
+                            />
+                            <span>{f.name}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
 
-              {/* 4. LOCAL E NAVEGAÇÃO (WAZE COM CONFIRMAÇÃO EXPLÍCITA) */}
-              <div className="chrome-card rounded-2xl p-3.5 space-y-2.5">
+              {/* 5. LOCAL E NAVEGAÇÃO (Compacta + Waze com confirmação explícita) */}
+              <div className="chrome-card rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#E8E8E8]">
-                    <MapPin className="h-3.5 w-3.5 text-[#E8E8E8]" />
+                  <label className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#E8E8E8]">
+                    <MapPin className="h-3 w-3 text-[#E8E8E8]" />
                     <span>Local e Navegação</span>
                   </label>
                   {location.trim() && locationConfirmed && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E8E8E8]/50 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#F5F6F7]">
-                      <Check className="h-3 w-3" /> Endereço confirmado
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E8E8E8]/50 bg-white/10 px-2 py-0.2 text-[10px] font-semibold text-[#F5F6F7]">
+                      <Check className="h-2.5 w-2.5" /> Confirmado
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <input
                     type="text"
-                    placeholder="Digite o endereço ou cole um link de localização..."
+                    placeholder="Endereço ou link de localização..."
                     value={location}
                     disabled={locationConfirmed}
                     onChange={(e) => {
                       setLocation(e.target.value)
                       setLocationConfirmed(false)
                     }}
-                    className="chrome-input flex-1 h-10 rounded-xl px-3.5 text-xs sm:text-sm placeholder:text-[#858991] disabled:opacity-75"
+                    className="chrome-input flex-1 min-w-0 h-8 sm:h-9 rounded-lg px-2.5 text-xs placeholder:text-[#858991] disabled:opacity-75"
                   />
                   {location.trim() && (
                     <button
@@ -2911,35 +2949,35 @@ export function AgendaPage() {
                       }}
                       title="Limpar endereço"
                       aria-label="Limpar endereço"
-                      className="chrome-btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#C0C0C0] hover:text-white cursor-pointer"
+                      className="chrome-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg text-[#C0C0C0] hover:text-white cursor-pointer"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   {location.trim() && !locationConfirmed ? (
                     <button
                       type="button"
                       onClick={() => setLocationConfirmed(true)}
-                      className="chrome-pill-active inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold cursor-pointer"
+                      className="chrome-pill-active inline-flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-bold cursor-pointer"
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <Check className="h-3 w-3" />
                       <span>Confirmar endereço</span>
                     </button>
                   ) : location.trim() && locationConfirmed ? (
                     <button
                       type="button"
                       onClick={() => setLocationConfirmed(false)}
-                      className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold cursor-pointer"
+                      className="chrome-btn-secondary inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold cursor-pointer"
                     >
-                      <Pencil className="h-3 w-3" />
+                      <Pencil className="h-2.5 w-2.5" />
                       <span>Editar</span>
                     </button>
                   ) : (
-                    <span className="text-[11px] text-[#858991]">
-                      Confirme o endereço para habilitar o Waze.
+                    <span className="text-[10px] text-[#858991] truncate">
+                      Confirme para habilitar o Waze
                     </span>
                   )}
 
@@ -2954,41 +2992,41 @@ export function AgendaPage() {
                         : `https://waze.com/ul?q=${encodeURIComponent(raw)}&navigate=yes`
                       window.open(url, '_blank', 'noopener,noreferrer')
                     }}
-                    className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    className="chrome-btn-secondary inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <Navigation className="h-3.5 w-3.5 text-[#F5F6F7]" />
+                    <Navigation className="h-3 w-3 text-[#F5F6F7]" />
                     <span>Abrir no Waze</span>
                   </button>
                 </div>
               </div>
 
-              {/* 5. OBSERVAÇÕES */}
+              {/* 6. OBSERVAÇÕES (Altura inicial compacta) */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                   Observações
                 </label>
                 <textarea
                   placeholder="Informações adicionais, instruções ou detalhes..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  rows={3}
-                  className="chrome-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm placeholder:text-[#858991]"
+                  rows={1}
+                  className="chrome-input w-full rounded-lg px-3 py-1.5 text-xs sm:text-sm placeholder:text-[#858991] resize-none sm:rows-2"
                 />
               </div>
 
-              {/* 6. BOTÕES INFERIORES: CANCELAR + SALVAR */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              {/* 7. BOTÕES INFERIORES: CANCELAR + SALVAR (Sempre visíveis) */}
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="chrome-btn-secondary h-11 rounded-full text-xs sm:text-sm font-bold tracking-wide uppercase cursor-pointer"
+                  className="chrome-btn-secondary h-9 sm:h-10 rounded-full text-xs font-bold tracking-wide uppercase cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={savingItem}
-                  className="chrome-pill-active h-11 rounded-full text-xs sm:text-sm font-extrabold tracking-wide uppercase disabled:opacity-60 cursor-pointer"
+                  className="chrome-pill-active h-9 sm:h-10 rounded-full text-xs font-extrabold tracking-wide uppercase disabled:opacity-60 cursor-pointer"
                 >
                   {savingItem ? 'Salvando...' : 'Salvar'}
                 </button>

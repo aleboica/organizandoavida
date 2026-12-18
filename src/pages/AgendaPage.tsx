@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
+  ArrowLeft,
   Bell,
   Briefcase,
   Calendar,
@@ -22,6 +23,7 @@ import {
   Repeat,
   Search,
   Settings,
+  SlidersHorizontal,
   Tag,
   Trash2,
   User,
@@ -71,8 +73,27 @@ export function AgendaPage() {
   const [selectedMobileDay, setSelectedMobileDay] = useState<Date>(() => new Date())
   const [referenceDate, setReferenceDate] = useState(() => new Date())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all')
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([])
+  const [draftCategoryIds, setDraftCategoryIds] = useState<string[]>([])
+  const [showMobileCategoriesModal, setShowMobileCategoriesModal] = useState(false)
+  const [mobileDayDetailDate, setMobileDayDetailDate] = useState<Date | null>(null)
+  const [monthZoom, setMonthZoom] = useState<number>(1)
+  const pinchStartDistRef = useRef<number | null>(null)
+  const pinchStartZoomRef = useRef<number>(1)
   const [agendaSearch, setAgendaSearch] = useState('')
   const [selectedDayForModal, setSelectedDayForModal] = useState<Date | null>(null)
+
+  useEffect(() => {
+    if (!selectedDayForModal && !showMobileCategoriesModal) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedDayForModal(null)
+        setShowMobileCategoriesModal(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedDayForModal, showMobileCategoriesModal])
   const [showModal, setShowModal] = useState(false)
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
   const [editingSharedFrom, setEditingSharedFrom] = useState<string | null>(null)
@@ -263,7 +284,11 @@ export function AgendaPage() {
           return false
         }
       }
-      if (selectedCategoryId !== 'all' && item.folder_id !== selectedCategoryId) {
+      if (selectedCategoryIds.length > 0) {
+        if (!item.folder_id || !selectedCategoryIds.includes(item.folder_id)) {
+          return false
+        }
+      } else if (selectedCategoryId !== 'all' && item.folder_id !== selectedCategoryId) {
         return false
       }
       if (item.folder_id && visibleFolderIds.length > 0 && !visibleFolderIds.includes(item.folder_id)) {
@@ -279,7 +304,7 @@ export function AgendaPage() {
       }
       return true
     })
-  }, [expandedItems, participantsMap, selectedMemberId, selectedCategoryId, visibleFolderIds, agendaSearch])
+  }, [expandedItems, participantsMap, selectedMemberId, selectedCategoryId, selectedCategoryIds, visibleFolderIds, agendaSearch])
 
   const monthWeeks = useMemo(() => {
     const year = referenceDate.getFullYear()
@@ -972,29 +997,29 @@ export function AgendaPage() {
             className="chrome-panel rounded-3xl px-3.5 py-3 sm:px-5 sm:py-4 text-[#F4F4F4] overflow-hidden"
             style={{
               boxShadow:
-                '0 18px 42px -16px rgba(0,0,0,0.96), -12px 12px 32px -16px rgba(255,53,184,0.28), inset 0 1px 1px rgba(245,246,247,0.34)',
+                '0 18px 42px -16px rgba(0,0,0,0.96), 0 0 24px -10px rgba(245,246,247,0.22), inset 0 1px 1px rgba(245,246,247,0.4)',
             }}
           >
-            {/* PRIMEIRA LINHA: Identificação | Navegação Mês/Ano | Semana/Mês | Sync Google (ícone) | + Criar (Pink Chrome) */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-              {/* A. Identificação da Agenda */}
+            {/* PRIMEIRA LINHA: Identificação | Navegação Mês/Ano | Semana/Mês | Sync Google (ícone) | + Criar (Prata Cromada) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+              {/* A. Identificação da Agenda (Prata Cromada Intensa) */}
               <div className="flex items-center gap-2.5 shrink-0">
                 <span
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#FF35B8]/45 bg-[#121318]"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border-[1.5px] border-[#E8E8E8]/65 bg-gradient-to-b from-[#24262B] to-[#0D0E11]"
                   style={{
                     boxShadow:
-                      '0 0 14px rgba(255,53,184,0.28), inset 0 1px 1px rgba(245,246,247,0.28)',
+                      '0 0 14px rgba(245,246,247,0.26), inset 0 1px 1px rgba(255,255,255,0.45)',
                   }}
                 >
-                  <Calendar className="h-5 w-5 text-[#F4F4F4]" strokeWidth={1.9} />
+                  <Calendar className="h-5 w-5 text-[#F5F6F7]" strokeWidth={1.9} />
                 </span>
                 <div className="flex flex-col">
-                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-none text-[#F4F4F4]">
+                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-none bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
                     Agenda
                   </h2>
                   <span
                     aria-hidden="true"
-                    className="mt-1 h-[2.5px] w-full rounded-full bg-gradient-to-r from-[#FF35B8] via-[#FF35B8] to-transparent shadow-[0_0_10px_#FF35B8]"
+                    className="mt-1 h-[2.5px] w-full rounded-full bg-gradient-to-r from-[#FFFFFF] via-[#C0C0C0] to-transparent shadow-[0_0_10px_rgba(245,246,247,0.7)]"
                   />
                 </div>
               </div>
@@ -1031,15 +1056,15 @@ export function AgendaPage() {
                 </button>
               </div>
 
-              {/* C. Seletor Semana | Mês + D. Sync Google (ícone) + E. + Criar (Pink Chrome) */}
-              <div className="flex items-center gap-2 ml-auto sm:ml-0">
+              {/* C. Seletor Semana | Mês + D. Sync Google (ícone) + E. + Criar (Prata Cromada Intensa) */}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 ml-auto sm:ml-0">
                 <div className="chrome-capsule inline-flex h-9 sm:h-10 items-center rounded-full p-1">
                   {(['week', 'month'] as ViewMode[]).map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       onClick={() => setViewMode(mode)}
-                      className={`inline-flex items-center gap-1.5 h-7 sm:h-8 rounded-full px-3 sm:px-3.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 h-7 sm:h-8 rounded-full px-2.5 sm:px-3.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                         viewMode === mode
                           ? 'chrome-pill-active'
                           : 'text-[#C0C0C0] hover:text-[#F4F4F4]'
@@ -1068,22 +1093,16 @@ export function AgendaPage() {
                     className={`absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full border border-[#08090B] ${
                       googleConnected
                         ? 'bg-[#00FF88] shadow-[0_0_8px_#00FF88]'
-                        : 'bg-[#C0C0C0]'
+                        : 'bg-[#E8E8E8]'
                     }`}
                   />
                 </button>
 
-                {/* E. Botão Criar (Pink Neon Cromado) */}
+                {/* E. Botão Criar (Prata Cromada Espelhada com texto escuro) */}
                 <button
                   type="button"
                   onClick={() => openQuickCreateForDate(viewMode === 'week' ? selectedMobileDay : referenceDate)}
-                  className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full border-[1.5px] border-[#FF99DB]/75 px-4 sm:px-5 text-xs sm:text-sm font-bold text-white transition-all duration-150 hover:brightness-110 active:scale-95 cursor-pointer"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, #FF35B8 0%, #C61389 55%, #7E0855 100%)',
-                    boxShadow:
-                      '0 0 22px rgba(255,53,184,0.48), 0 8px 18px -6px rgba(0,0,0,0.9), inset 0 1px 1px rgba(255,255,255,0.45)',
-                  }}
+                  className="chrome-pill-active inline-flex h-9 sm:h-10 items-center gap-1 rounded-full px-3.5 sm:px-5 text-xs sm:text-sm font-bold transition-all duration-150 hover:brightness-105 active:scale-95 cursor-pointer"
                 >
                   <span className="text-base leading-none">+</span>
                   <span>Criar</span>
@@ -1091,15 +1110,38 @@ export function AgendaPage() {
               </div>
             </div>
 
-            {/* SEGUNDA LINHA: Todas | Categorias individuais neon | Gerenciar Categorias | Contador dinâmico */}
-            <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto flex-nowrap no-scrollbar py-0.5 min-w-0 flex-1">
-                {/* 1. Filtro Todas */}
+            {/* SEGUNDA LINHA: Desktop (Todas + Categorias + Gerenciar) | Mobile ("Categorias e Listas") | Contador */}
+            <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-2.5">
+              {/* Mobile (< md): Botão único "Categorias e Listas" */}
+              <div className="flex md:hidden items-center gap-2 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedCategoryId('all')}
+                  onClick={() => {
+                    setDraftCategoryIds(selectedCategoryIds)
+                    setShowMobileCategoriesModal(true)
+                  }}
+                  className="chrome-btn-secondary inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-[#F4F4F4] cursor-pointer"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#E8E8E8]" strokeWidth={2} />
+                  <span>Categorias e Listas</span>
+                  {selectedCategoryIds.length > 0 && (
+                    <span className="chrome-pill-active inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold">
+                      {selectedCategoryIds.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Desktop (>= md): Todas + Categorias individuais neon + Gerenciar Categorias */}
+              <div className="hidden md:flex items-center gap-2 sm:gap-3 overflow-x-auto flex-nowrap no-scrollbar py-0.5 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategoryId('all')
+                    setSelectedCategoryIds([])
+                  }}
                   className={`shrink-0 inline-flex items-center gap-2 h-9 rounded-full px-3.5 text-xs font-semibold transition-all cursor-pointer ${
-                    selectedCategoryId === 'all'
+                    selectedCategoryId === 'all' && selectedCategoryIds.length === 0
                       ? 'chrome-pill-active'
                       : 'chrome-btn-secondary text-[#E8E8E8]'
                   }`}
@@ -1108,17 +1150,22 @@ export function AgendaPage() {
                   <span>Todas</span>
                 </button>
 
-                {/* 2. Categorias dinâmicas individuais */}
                 {folders.map((folder) => {
-                  const active = selectedCategoryId === folder.id
+                  const active =
+                    selectedCategoryIds.length > 0
+                      ? selectedCategoryIds.includes(folder.id)
+                      : selectedCategoryId === folder.id
                   return (
                     <button
                       key={folder.id}
                       type="button"
-                      onClick={() => setSelectedCategoryId(folder.id)}
+                      onClick={() => {
+                        setSelectedCategoryIds([])
+                        setSelectedCategoryId(folder.id)
+                      }}
                       className={`shrink-0 inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer border-l border-white/10 first:border-l-0 ${
                         active
-                          ? 'bg-white/[0.08] text-[#F4F4F4]'
+                          ? 'bg-white/[0.1] text-[#F4F4F4]'
                           : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
                       }`}
                     >
@@ -1138,7 +1185,6 @@ export function AgendaPage() {
                   )
                 })}
 
-                {/* 3. Botão Gerenciar Categorias */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1155,7 +1201,7 @@ export function AgendaPage() {
                 </button>
               </div>
 
-              {/* 4. Contador dinâmico de eventos */}
+              {/* Contador dinâmico de eventos */}
               <span className="shrink-0 text-xs font-semibold text-[#C0C0C0] tabular-nums whitespace-nowrap">
                 {viewMode === 'week'
                   ? `Eventos da semana: ${weekEventCount}`
@@ -1375,135 +1421,189 @@ export function AgendaPage() {
           Carregando agenda...
         </div>
       ) : viewMode === 'month' ? (
-        /* GRADE MENSAL BLACK GLASS CHROME (EXCLUSIVAMENTE DIAS DO MÊS VIGENTE) */
-        <div className="chrome-panel rounded-2xl p-3 sm:p-4 overflow-x-auto">
-          <div className="min-w-[660px] space-y-2">
-            <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold uppercase tracking-widest text-[#B8BBC1] px-0.5 pb-1 border-b border-white/10">
-              {['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map((d) => (
-                <div key={d}>{d}</div>
-              ))}
+        /* GRADE MENSAL DESKTOP & MOBILE (BLACK GLASS CHROME + PINCH-TO-ZOOM MOBILE) */
+        <div className="space-y-2.5">
+          {monthZoom > 1.05 && (
+            <div className="flex items-center justify-between gap-2 px-1 md:hidden">
+              <span className="text-[11px] font-semibold text-[#B8BBC1] tabular-nums">
+                Zoom: {Math.round(monthZoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setMonthZoom(1)}
+                className="chrome-btn-secondary rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
+              >
+                Redefinir zoom (100%)
+              </button>
             </div>
+          )}
 
-            {monthWeeks.map((week, wi) => (
-              <div key={wi} className="grid grid-cols-7 gap-2">
-                {week.map((day) => {
-                  const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
-                  const isCurrentMonth = day.getMonth() === referenceDate.getMonth()
+          <div
+            className="chrome-panel rounded-2xl p-2 sm:p-4 overflow-auto touch-pan-x touch-pan-y"
+            onTouchStart={(e) => {
+              if (e.touches.length === 2) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX
+                const dy = e.touches[0].clientY - e.touches[1].clientY
+                pinchStartDistRef.current = Math.hypot(dx, dy)
+                pinchStartZoomRef.current = monthZoom
+              }
+            }}
+            onTouchMove={(e) => {
+              if (e.touches.length === 2 && pinchStartDistRef.current) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX
+                const dy = e.touches[0].clientY - e.touches[1].clientY
+                const dist = Math.hypot(dx, dy)
+                const nextZoom = Math.min(2.4, Math.max(1, (dist / pinchStartDistRef.current) * pinchStartZoomRef.current))
+                setMonthZoom(nextZoom)
+              }
+            }}
+            onTouchEnd={() => {
+              pinchStartDistRef.current = null
+            }}
+          >
+            <div
+              className="space-y-1.5 sm:space-y-2 origin-top-left transition-transform duration-75"
+              style={
+                monthZoom > 1
+                  ? {
+                      width: `${Math.round(monthZoom * 100)}%`,
+                      fontSize: `${Math.round(monthZoom * 100)}%`,
+                    }
+                  : undefined
+              }
+            >
+              <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-[11px] font-semibold uppercase tracking-widest text-[#B8BBC1] px-0.5 pb-1 border-b border-white/10">
+                {['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map((d) => (
+                  <div key={d}>{d}</div>
+                ))}
+              </div>
 
-                  if (!isCurrentMonth) {
+              {monthWeeks.map((week, wi) => (
+                <div key={wi} className="grid grid-cols-7 gap-1 sm:gap-2">
+                  {week.map((day) => {
+                    const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
+                    const isCurrentMonth = day.getMonth() === referenceDate.getMonth()
+
+                    if (!isCurrentMonth) {
+                      return (
+                        <div
+                          key={key}
+                          className="min-h-[68px] sm:min-h-[98px] rounded-xl bg-[#08090B]/60 border border-white/[0.04]"
+                          aria-hidden="true"
+                        />
+                      )
+                    }
+
+                    const isToday = key === todayKey
+                    const activeSelectedDate = mobileDayDetailDate || selectedDayForModal
+                    const isSelectedDay =
+                      activeSelectedDate &&
+                      activeSelectedDate.getFullYear() === day.getFullYear() &&
+                      activeSelectedDate.getMonth() === day.getMonth() &&
+                      activeSelectedDate.getDate() === day.getDate()
+                    const isPastDay = day < startOfToday
+                    const dayItems = filteredItems.filter((item) => {
+                      const d = new Date(item.start_at)
+                      return (
+                        d.getFullYear() === day.getFullYear() &&
+                        d.getMonth() === day.getMonth() &&
+                        d.getDate() === day.getDate()
+                      )
+                    })
+
+                    const handleSelectMonthDay = () => {
+                      setSelectedMobileDay(day)
+                      if (window.innerWidth < 768) {
+                        setMobileDayDetailDate(day)
+                      } else {
+                        setSelectedDayForModal(day)
+                      }
+                    }
+
                     return (
                       <div
                         key={key}
-                        className="min-h-[98px] rounded-xl bg-[#08090B]/60 border border-white/[0.04]"
-                        aria-hidden="true"
-                      />
-                    )
-                  }
-
-                  const isToday = key === todayKey
-                  const isSelectedDay =
-                    selectedDayForModal &&
-                    selectedDayForModal.getFullYear() === day.getFullYear() &&
-                    selectedDayForModal.getMonth() === day.getMonth() &&
-                    selectedDayForModal.getDate() === day.getDate()
-                  const isPastDay = day < startOfToday
-                  const dayItems = filteredItems.filter((item) => {
-                    const d = new Date(item.start_at)
-                    const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-                    const currentCellDay = new Date(day.getFullYear(), day.getMonth(), day.getDate())
-                    if (item.all_day && !item.is_completed && itemDay < startOfToday) {
-                      return currentCellDay.getTime() === startOfToday.getTime()
-                    }
-                    return (
-                      d.getFullYear() === day.getFullYear() &&
-                      d.getMonth() === day.getMonth() &&
-                      d.getDate() === day.getDate()
-                    )
-                  })
-
-                  return (
-                    <div
-                      key={key}
-                      onClick={() => setSelectedDayForModal(day)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => handleDropOnSlot(day)}
-                      className={`min-h-[98px] rounded-xl p-2 cursor-pointer transition-all duration-150 ${
-                        isToday
-                          ? 'chrome-today-tile'
-                          : isSelectedDay
-                          ? 'chrome-selected-tile'
-                          : isPastDay
-                          ? 'chrome-card opacity-70 hover:opacity-100'
-                          : 'chrome-card'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span
-                          className={`text-xs sm:text-sm font-bold tabular-nums leading-none ${
-                            isToday ? 'text-[#08090B]' : 'text-[#F4F4F4]'
-                          }`}
-                        >
-                          {day.getDate()}
-                        </span>
-                        {isToday && (
-                          <span className="rounded-full bg-[#08090B]/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#F5F6F7]">
-                            Hoje
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="space-y-1">
-                        {dayItems.slice(0, 3).map((item) => {
-                          const folder = folders.find((f) => f.id === item.folder_id)
-                          const color = folder?.color || '#00E5FF'
-                          const isOverdue = !item.is_completed && new Date(item.start_at) < now
-
-                          return (
-                            <div
-                              key={item.id}
-                              draggable={!item.all_day}
-                              onDragStart={(e) => {
-                                e.stopPropagation()
-                                setDraggedItemId(item.id)
-                              }}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedDayForModal(day)
-                              }}
-                              className={`truncate rounded-full px-2 py-0.5 text-[10px] font-semibold transition-opacity ${
-                                item.is_completed || isOverdue ? 'opacity-50' : ''
-                              }`}
-                              style={{
-                                backgroundColor: isToday ? '#08090B' : '#0D0E11',
-                                border: `1px solid ${color}`,
-                                color: '#F4F4F4',
-                                boxShadow: `0 0 8px ${color}45`,
-                              }}
-                              title={item.title}
-                            >
-                              <span className={item.is_completed ? 'line-through' : ''}>
-                                {item.title}
-                              </span>
-                            </div>
-                          )
-                        })}
-                        {dayItems.length > 3 && (
-                          <div
-                            className={`inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                              isToday
-                                ? 'bg-[#08090B]/80 text-[#F4F4F4]'
-                                : 'bg-white/10 text-[#E8E8E8]'
+                        onClick={handleSelectMonthDay}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => handleDropOnSlot(day)}
+                        className={`min-h-[68px] sm:min-h-[98px] rounded-xl p-1.5 sm:p-2 cursor-pointer transition-all duration-150 ${
+                          isToday
+                            ? 'chrome-today-tile'
+                            : isSelectedDay
+                            ? 'chrome-selected-tile'
+                            : isPastDay
+                            ? 'chrome-card opacity-75 hover:opacity-100'
+                            : 'chrome-card'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1 sm:mb-1.5">
+                          <span
+                            className={`text-[11px] sm:text-sm font-bold tabular-nums leading-none ${
+                              isToday ? 'text-[#08090B]' : 'text-[#F4F4F4]'
                             }`}
                           >
-                            +{dayItems.length - 3}
-                          </div>
-                        )}
+                            {day.getDate()}
+                          </span>
+                          {isToday && (
+                            <span className="hidden sm:inline-block rounded-full bg-[#08090B]/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#F5F6F7]">
+                              Hoje
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="space-y-0.5 sm:space-y-1">
+                          {dayItems.slice(0, 3).map((item) => {
+                            const folder = folders.find((f) => f.id === item.folder_id)
+                            const color = folder?.color || '#00E5FF'
+                            const isOverdue = !item.is_completed && new Date(item.start_at) < now
+
+                            return (
+                              <div
+                                key={item.id}
+                                draggable={!item.all_day}
+                                onDragStart={(e) => {
+                                  e.stopPropagation()
+                                  setDraggedItemId(item.id)
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleSelectMonthDay()
+                                }}
+                                className={`truncate rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-semibold transition-opacity ${
+                                  item.is_completed || isOverdue ? 'opacity-50' : ''
+                                }`}
+                                style={{
+                                  backgroundColor: isToday ? '#08090B' : '#0D0E11',
+                                  border: `1px solid ${color}`,
+                                  color: '#F4F4F4',
+                                  boxShadow: `0 0 8px ${color}45`,
+                                }}
+                                title={item.title}
+                              >
+                                <span className={item.is_completed ? 'line-through' : ''}>
+                                  {item.title}
+                                </span>
+                              </div>
+                            )
+                          })}
+                          {dayItems.length > 3 && (
+                            <div
+                              className={`inline-flex rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold tabular-nums ${
+                                isToday
+                                  ? 'bg-[#08090B]/80 text-[#F4F4F4]'
+                                  : 'bg-white/10 text-[#E8E8E8]'
+                              }`}
+                            >
+                              +{dayItems.length - 3}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : viewMode === 'week' ? (
@@ -1571,29 +1671,18 @@ export function AgendaPage() {
                         onClick={() => setSelectedMobileDay(day)}
                         className={`relative flex flex-col items-center justify-center rounded-2xl py-2.5 sm:py-3 px-1 transition-all duration-150 cursor-pointer ${
                           isSelected
-                            ? 'text-white'
+                            ? 'chrome-selected-tile text-white'
                             : isToday
-                            ? 'chrome-selected-tile text-[#F4F4F4]'
+                            ? 'chrome-today-tile'
                             : 'chrome-card text-[#B8BBC1]'
                         }`}
-                        style={
-                          isSelected
-                            ? {
-                                border: '2px solid #FF35B8',
-                                background:
-                                  'linear-gradient(165deg, rgba(255,53,184,0.22) 0%, rgba(25,27,32,0.96) 52%, rgba(8,9,11,0.99) 100%)',
-                                boxShadow:
-                                  '0 0 22px rgba(255,53,184,0.42), inset 0 1px 1px rgba(255,180,228,0.45)',
-                              }
-                            : undefined
-                        }
                       >
                         <span
                           className={`text-[10px] font-bold uppercase tracking-widest ${
                             isSelected
-                              ? 'text-[#FF99DB]'
+                              ? 'text-[#F5F6F7]'
                               : isToday
-                              ? 'text-[#E8E8E8]'
+                              ? 'text-[#08090B]/80'
                               : 'text-[#858991]'
                           }`}
                         >
@@ -1601,7 +1690,7 @@ export function AgendaPage() {
                         </span>
                         <span
                           className={`mt-0.5 text-base sm:text-lg font-extrabold tabular-nums ${
-                            isSelected ? 'text-white' : 'text-[#F4F4F4]'
+                            isSelected ? 'text-white' : isToday ? 'text-[#08090B]' : 'text-[#F4F4F4]'
                           }`}
                         >
                           {day.getDate()}
@@ -1974,6 +2063,337 @@ export function AgendaPage() {
       )}
         </div>
       </div>
+
+      {/* Modal Mobile: Categorias e Listas (Multi-seleção Black Glass Chrome) */}
+      {showMobileCategoriesModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setShowMobileCategoriesModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-sm rounded-2xl p-5 text-[#F4F4F4] max-h-[82vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[#E8E8E8]" strokeWidth={2} />
+                <h3 className="text-base font-bold tracking-tight text-[#F4F4F4]">
+                  Categorias e Listas
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMobileCategoriesModal(false)}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[#B8BBC1] hover:bg-white/10 hover:text-white cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setDraftCategoryIds(folders.map((f) => f.id))}
+                  className="chrome-btn-secondary rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                >
+                  Selecionar todas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraftCategoryIds([])}
+                  className="chrome-btn-secondary rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                >
+                  Limpar
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileCategoriesModal(false)
+                  setCategoryError('')
+                  setConfirmDeleteFolderId(null)
+                  setEditingFolderId(null)
+                  setNewGroupName('')
+                  setShowNewGroup(true)
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C0C0C0] hover:text-white cursor-pointer"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                <span>Gerenciar</span>
+              </button>
+            </div>
+
+            <div className="space-y-2 mb-4">
+              {folders.length === 0 ? (
+                <p className="py-4 text-center text-xs text-[#858991]">
+                  Nenhuma categoria cadastrada ainda.
+                </p>
+              ) : (
+                folders.map((folder) => {
+                  const checked = draftCategoryIds.includes(folder.id)
+                  return (
+                    <label
+                      key={folder.id}
+                      className="chrome-card flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: folder.color,
+                            boxShadow: `0 0 8px ${folder.color}`,
+                          }}
+                        />
+                        <span className="text-xs font-semibold text-[#F4F4F4] truncate">
+                          {folder.name}
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setDraftCategoryIds((prev) =>
+                            prev.includes(folder.id)
+                              ? prev.filter((id) => id !== folder.id)
+                              : [...prev, folder.id]
+                          )
+                        }
+                        className="h-4 w-4 rounded accent-[#E8E8E8] cursor-pointer"
+                      />
+                    </label>
+                  )
+                })
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setShowMobileCategoriesModal(false)}
+                className="chrome-btn-secondary h-10 rounded-full text-xs font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategoryIds(draftCategoryIds)
+                  if (draftCategoryIds.length === 0) setSelectedCategoryId('all')
+                  setShowMobileCategoriesModal(false)
+                }}
+                className="chrome-pill-active h-10 rounded-full text-xs font-bold cursor-pointer"
+              >
+                Aplicar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tela Completa Mobile: Detalhes do Dia (sem pop-up no celular) */}
+      {mobileDayDetailDate && (
+        <div className="md:hidden fixed inset-0 z-50 bg-[#08090B] text-[#F4F4F4] overflow-y-auto pb-28">
+          <div className="p-4 space-y-4">
+            {/* Topo: Voltar + Ícone + Data Completa + Quantidade */}
+            <div className="chrome-panel rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileDayDetailDate(null)}
+                  className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Voltar</span>
+                </button>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8E8]/50 bg-[#191B20]">
+                  <Calendar className="h-4 w-4 text-[#F5F6F7]" strokeWidth={1.9} />
+                </span>
+              </div>
+
+              {(() => {
+                const mobileTasks = filteredItems.filter((item) => {
+                  const d = new Date(item.start_at)
+                  return (
+                    d.getFullYear() === mobileDayDetailDate.getFullYear() &&
+                    d.getMonth() === mobileDayDetailDate.getMonth() &&
+                    d.getDate() === mobileDayDetailDate.getDate()
+                  )
+                })
+                const mobileAllDay = mobileTasks.filter((t) => t.all_day)
+                const mobileTimed = mobileTasks
+                  .filter((t) => !t.all_day)
+                  .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+                const orderedMobileTasks = [...mobileAllDay, ...mobileTimed]
+
+                return (
+                  <>
+                    <div>
+                      <h3 className="text-lg font-extrabold tracking-tight capitalize text-[#F4F4F4]">
+                        {mobileDayDetailDate.toLocaleDateString('pt-BR', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })}
+                      </h3>
+                      <span className="mt-1.5 inline-flex items-center rounded-full border border-[#C0C0C0]/45 bg-[#191B20] px-3 py-0.5 text-[11px] font-semibold text-[#E8E8E8] tabular-nums">
+                        {orderedMobileTasks.length}{' '}
+                        {orderedMobileTasks.length === 1 ? 'compromisso' : 'compromissos'}
+                      </span>
+                    </div>
+
+                    {/* Lista de Cards Individuais */}
+                    <div className="space-y-2.5 pt-2">
+                      {orderedMobileTasks.length === 0 ? (
+                        <div className="chrome-card rounded-2xl px-4 py-6 text-center text-xs text-[#858991]">
+                          Nenhum compromisso agendado para esta data.
+                        </div>
+                      ) : (
+                        orderedMobileTasks.map((item) => {
+                          const folder = folders.find((f) => f.id === item.folder_id)
+                          const accent = folder?.color || '#00E5FF'
+                          const hasRecurrence = item.recurrence_rule && item.recurrence_rule !== 'none'
+                          const hasAlarm = item.alarm_minutes_before !== null
+                          return (
+                            <div
+                              key={item.id}
+                              onClick={() => openEditModal(item)}
+                              className={`chrome-card relative rounded-2xl pl-4 pr-3.5 py-3.5 cursor-pointer overflow-hidden ${
+                                item.is_completed ? 'opacity-50' : ''
+                              }`}
+                              style={{
+                                boxShadow: `inset 7px 0 20px -12px ${accent}`,
+                              }}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-0 top-1.5 bottom-1.5 w-1.5 rounded-r-full"
+                                style={{
+                                  backgroundColor: accent,
+                                  boxShadow: `0 0 12px ${accent}`,
+                                }}
+                              />
+                              <div className="flex items-start justify-between gap-2.5">
+                                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleToggleComplete(item)
+                                    }}
+                                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 cursor-pointer ${
+                                      item.is_completed
+                                        ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
+                                        : 'border-[#858991]'
+                                    }`}
+                                    aria-label="Concluir"
+                                  >
+                                    {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
+                                  </button>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-xs font-bold tabular-nums text-[#E8E8E8]">
+                                        {item.all_day
+                                          ? 'Dia inteiro'
+                                          : new Date(item.start_at).toLocaleTimeString('pt-BR', {
+                                              hour: '2-digit',
+                                              minute: '2-digit',
+                                            })}
+                                      </span>
+                                      {folder && (
+                                        <span
+                                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                          style={{
+                                            backgroundColor: '#0D0E11',
+                                            color: '#F4F4F4',
+                                            border: `1px solid ${accent}`,
+                                          }}
+                                        >
+                                          {folder.name}
+                                        </span>
+                                      )}
+                                      {hasRecurrence && (
+                                        <span className="inline-flex items-center gap-0.5 text-[10px] text-[#B8BBC1]">
+                                          <Repeat className="h-3 w-3" /> Recorrente
+                                        </span>
+                                      )}
+                                      {hasAlarm && (
+                                        <span className="inline-flex items-center gap-0.5 text-[10px] text-[#B8BBC1]">
+                                          <Bell className="h-3 w-3" /> Lembrete
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p
+                                      className={`mt-1 text-sm font-bold ${
+                                        item.is_completed ? 'line-through text-[#858991]' : 'text-[#F4F4F4]'
+                                      }`}
+                                    >
+                                      {item.title}
+                                    </p>
+                                    {item.location && (
+                                      <p className="mt-0.5 text-xs text-[#B8BBC1]">
+                                        Local: {item.location}
+                                      </p>
+                                    )}
+                                    {item.description && (
+                                      <p className="mt-0.5 text-xs text-[#858991]">
+                                        {item.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                                <div
+                                  className="flex flex-col gap-1 shrink-0"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(item)}
+                                    className="chrome-btn-secondary rounded-full px-2.5 py-1 text-[10px] font-semibold cursor-pointer"
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteItem(item.id)}
+                                    className="rounded-full border border-[#FF334F]/50 bg-[#FF334F]/15 px-2.5 py-1 text-[10px] font-semibold text-[#FF334F] cursor-pointer"
+                                  >
+                                    Excluir
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
+
+                    {/* Ações inferiores: Adicionar compromisso + Ver no calendário mensal */}
+                    <div className="pt-3 space-y-2.5">
+                      <button
+                        type="button"
+                        onClick={() => openQuickCreateForDate(mobileDayDetailDate)}
+                        className="chrome-pill-active w-full h-11 rounded-full text-xs font-bold cursor-pointer"
+                      >
+                        + Adicionar compromisso
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileDayDetailDate(null)}
+                        className="chrome-btn-secondary w-full h-10 rounded-full text-xs font-semibold cursor-pointer"
+                      >
+                        Ver no calendário mensal
+                      </button>
+                    </div>
+                  </>
+                )
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Centralizado de Detalhes do Dia (Black Glass Chrome) */}
       {selectedDayForModal && (

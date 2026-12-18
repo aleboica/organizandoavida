@@ -8,12 +8,20 @@
   --hub-pink: #FF35B8;
   --hub-green: #00FF88;
   --hub-orange: #FF6B00;
-  --hub-bg: #080A12;
-  --hub-surface: #111522;
-  --hub-surface-elevated: #191F30;
-  --hub-border: rgba(41, 121, 255, 0.22);
+  --hub-bg: #060810;
+  --hub-surface: #101422;
+  --hub-surface-elevated: #171D30;
+  --hub-border: rgba(41, 121, 255, 0.24);
   --hub-text: #F4F7FF;
-  --hub-muted: #A5AEC3;
+  --hub-muted: #9BA5BE;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .hub-glass-card {
@@ -37,9 +45,10 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background-color: var(--hub-bg);
     background-image:
-      radial-gradient(at 0% 0%, rgba(41, 121, 255, 0.18) 0px, transparent 50%),
-      radial-gradient(at 100% 0%, rgba(155, 92, 255, 0.15) 0px, transparent 50%),
-      radial-gradient(at 50% 100%, rgba(0, 229, 255, 0.1) 0px, transparent 55%);
+      radial-gradient(at 8% 0%, rgba(41, 121, 255, 0.22) 0px, transparent 48%),
+      radial-gradient(at 92% 4%, rgba(155, 92, 255, 0.2) 0px, transparent 46%),
+      radial-gradient(at 80% 95%, rgba(255, 53, 184, 0.12) 0px, transparent 50%),
+      radial-gradient(at 20% 90%, rgba(0, 229, 255, 0.1) 0px, transparent 50%);
     color: var(--hub-text);
     -webkit-font-smoothing: antialiased;
   }

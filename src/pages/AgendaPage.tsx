@@ -5,8 +5,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   ExternalLink,
+  Info,
   Mic,
   MicOff,
   Pencil,
@@ -904,223 +906,265 @@ export function AgendaPage() {
         </div>
       )}
 
-      {/* Barra Superior Visual Expressiva (Electric Blue) */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#111522] via-[#191F30] to-[#111522] border border-[#2979FF]/35 p-5 sm:p-6 text-[#F4F7FF] shadow-[0_16px_40px_-12px_rgba(41,121,255,0.3)] flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setReferenceDate(new Date())}
-            className="h-9 rounded-xl bg-white/15 backdrop-blur-md border border-white/25 px-3.5 text-sm font-medium text-white hover:bg-white/25 transition-colors cursor-pointer"
-          >
-            Hoje
-          </button>
-          <div className="inline-flex h-9 items-center rounded-xl bg-white/15 backdrop-blur-md border border-white/25">
-            <button
-              type="button"
-              onClick={() => navigatePeriod(-1)}
-              className="px-2.5 h-full text-white hover:bg-white/20 cursor-pointer rounded-l-xl"
-              aria-label="Período anterior"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePeriod(1)}
-              className="px-2.5 h-full text-white hover:bg-white/20 cursor-pointer rounded-r-xl"
-              aria-label="Próximo período"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white ml-1">
-            {monthLabel}
-          </h2>
-        </div>
+      {/* Cabeçalho Compacto Electric Blue + Filtros Integrados */}
+      {(() => {
+        const weekStartHeader = new Date(referenceDate)
+        const dowHeader = weekStartHeader.getDay()
+        const diffHeader = dowHeader === 0 ? -6 : 1 - dowHeader
+        weekStartHeader.setDate(weekStartHeader.getDate() + diffHeader)
+        weekStartHeader.setHours(0, 0, 0, 0)
+        const weekEndHeader = new Date(weekStartHeader.getTime() + 7 * 86400000 - 1)
+        const weekEventCount = filteredItems.filter((it) => {
+          const d = new Date(it.start_at)
+          return d >= weekStartHeader && d <= weekEndHeader
+        }).length
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            value={agendaSearch}
-            onChange={(e) => setAgendaSearch(e.target.value)}
-            placeholder="Buscar evento..."
-            className="h-9 w-40 sm:w-48 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md px-3 text-xs text-white placeholder:text-white/70 focus:bg-white/25 focus:outline-none"
-          />
-          <div className="inline-flex h-9 items-center rounded-xl bg-white/15 backdrop-blur-md border border-white/25 p-0.5">
-            {(['month', 'week'] as ViewMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setViewMode(mode)}
-                className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                  viewMode === mode
-                    ? 'bg-white text-[#0F4C5C] shadow-xs'
-                    : 'text-white/85 hover:text-white'
-                }`}
-              >
-                {mode === 'month' ? 'Mês' : 'Semana'}
-              </button>
-            ))}
-          </div>
+        return (
+          <div className="rounded-2xl bg-gradient-to-br from-[#121728]/95 via-[#161B2E]/95 to-[#121324]/95 border border-[#2979FF]/30 px-3.5 py-3 sm:px-5 sm:py-3.5 text-[#F4F7FF] shadow-[0_14px_36px_-14px_rgba(41,121,255,0.35),0_0_0_1px_rgba(155,92,255,0.12)] backdrop-blur-xl">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+              {/* Esquerda: Título em destaque + Contador + Navegação mensal */}
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-[#F8FAFC] via-[#BAE6FD] to-[#C4B5FD] bg-clip-text text-transparent">
+                    {viewMode === 'week' ? 'Minha Semana' : monthLabel}
+                  </h2>
+                  {viewMode === 'week' && (
+                    <span className="inline-flex items-center rounded-full border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#00E5FF] tabular-nums shadow-[0_0_12px_rgba(0,229,255,0.15)]">
+                      {weekEventCount} {weekEventCount === 1 ? 'evento' : 'eventos'}
+                    </span>
+                  )}
+                </div>
 
-          <button
-            type="button"
-            onClick={() => setShowInvitesModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md px-3 text-xs font-medium text-white hover:bg-white/25 transition-colors duration-150 cursor-pointer"
-          >
-            <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Convites de eventos</span>
-            {pendingRequests.length > 0 && (
-              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FEF08A] px-1 text-[10px] font-bold text-[#0F4C5C]">
-                {pendingRequests.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setGoogleSyncMsg('')
-              setShowGoogleModal(true)
-            }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md px-3 text-xs font-medium text-white hover:bg-white/25 transition-colors duration-150 cursor-pointer"
-          >
-            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Sincronizar Google Agenda</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openQuickCreateForDate(referenceDate)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2979FF] to-[#00E5FF] px-4 text-xs font-bold text-[#080A12] shadow-[0_4px_16px_rgba(0,229,255,0.35)] hover:opacity-95 transition-all duration-150 cursor-pointer"
-          >
-            <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2} />
-            <span>Criar</span>
-          </button>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        {/* Barra Horizontal de Categorias no Topo */}
-        <div className="hub-glass-card p-3.5 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-1">
-              <button
-                type="button"
-                onClick={() => setSelectedCategoryId('all')}
-                className={`shrink-0 h-8 rounded-full px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  selectedCategoryId === 'all'
-                    ? 'bg-[#0F4C5C] text-white'
-                    : 'bg-[#F0F9FF] text-[#0F4C5C] border border-[#BAE6FD] hover:bg-[#BAE6FD]/40'
-                }`}
-              >
-                Todas
-              </button>
-              {folders.map((folder) => {
-                const active = selectedCategoryId === folder.id
-                return (
-                  <div
-                    key={folder.id}
-                    className={`group shrink-0 inline-flex items-center gap-1.5 h-8 rounded-full px-3 text-xs font-medium transition-colors ${
-                      active
-                        ? 'bg-[#0F4C5C] text-white'
-                        : 'bg-slate-100 text-zinc-800 hover:bg-slate-200/80'
-                    }`}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const today = new Date()
+                      setReferenceDate(today)
+                      setSelectedMobileDay(today)
+                    }}
+                    className="h-7 rounded-lg bg-white/8 border border-white/15 px-2.5 text-xs font-semibold text-[#E2E8F0] hover:border-[#00E5FF]/50 hover:text-[#00E5FF] transition-colors cursor-pointer"
                   >
+                    Hoje
+                  </button>
+                  <div className="inline-flex h-7 items-center rounded-lg bg-white/8 border border-white/15">
                     <button
                       type="button"
-                      onClick={() => setSelectedCategoryId(folder.id)}
-                      className="inline-flex items-center gap-1.5 cursor-pointer"
+                      onClick={() => navigatePeriod(-1)}
+                      className="px-1.5 h-full text-[#CBD5E1] hover:text-white hover:bg-white/10 cursor-pointer rounded-l-lg"
+                      aria-label="Período anterior"
                     >
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: folder.color }}
-                      />
-                      <span>{folder.name}</span>
+                      <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
+                    {viewMode === 'week' && (
+                      <span className="px-2 text-xs font-semibold text-[#E2E8F0] capitalize whitespace-nowrap">
+                        {monthLabel}
+                      </span>
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        setEditingFolderId(folder.id)
-                        setNewGroupName(folder.name)
-                        setNewGroupColor(folder.color)
-                        setShowNewGroup(true)
-                      }}
-                      className="opacity-60 hover:opacity-100 cursor-pointer"
-                      title="Editar categoria"
+                      onClick={() => navigatePeriod(1)}
+                      className="px-1.5 h-full text-[#CBD5E1] hover:text-white hover:bg-white/10 cursor-pointer rounded-r-lg"
+                      aria-label="Próximo período"
                     >
-                      <Pencil className="h-3 w-3" />
+                      <ChevronRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                )
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowNewGroup((v) => !v)}
-              className="shrink-0 h-8 rounded-full border border-[#0F4C5C]/30 bg-[#ECFDF5] px-3 text-xs font-semibold text-[#0F4C5C] hover:bg-[#A7F3D0]/50 transition-colors cursor-pointer"
-            >
-              + Criar
-            </button>
-          </div>
-
-          {showNewGroup && (
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-              <input
-                type="text"
-                placeholder="Nome (ex: Médico, Urgente)"
-                value={newGroupName}
-                onChange={(e) => setNewGroupName(e.target.value)}
-                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-              <div className="flex flex-wrap items-center gap-1.5">
-                {FIXED_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setNewGroupColor(c)}
-                    className={`h-6 w-6 rounded-full border-2 cursor-pointer ${
-                      newGroupColor === c ? 'border-slate-900 scale-110' : 'border-transparent'
-                    }`}
-                    style={{ backgroundColor: c }}
-                    aria-label={`Cor ${c}`}
-                  />
-                ))}
-                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-600 cursor-pointer ml-1">
-                  <input
-                    type="color"
-                    value={newGroupColor}
-                    onChange={(e) => setNewGroupColor(e.target.value)}
-                    className="h-6 w-6 cursor-pointer rounded border border-zinc-200 p-0"
-                    title="Cor personalizada"
-                  />
-                  <span>Livre</span>
-                </label>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!newGroupName.trim()) return
-                  if (editingFolderId) {
-                    await updateFolder(editingFolderId, newGroupName.trim(), newGroupColor)
-                    setEditingFolderId(null)
-                  } else {
-                    await addFolder(newGroupName.trim(), newGroupColor)
-                  }
-                  setNewGroupName('')
-                  setShowNewGroup(false)
-                }}
-                className="w-full rounded bg-emerald-600 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
-              >
-                {editingFolderId ? 'Salvar Alterações' : 'Salvar Categoria'}
-              </button>
+
+              {/* Direita: Busca compacta + Alternador Semana/Mês + Ações */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="search"
+                  value={agendaSearch}
+                  onChange={(e) => setAgendaSearch(e.target.value)}
+                  placeholder="Buscar..."
+                  className="h-8 w-32 sm:w-40 rounded-lg border border-white/15 bg-[#090C16]/80 px-2.5 text-xs text-white placeholder:text-[#7C88A4] focus:border-[#00E5FF]/60 focus:outline-none"
+                />
+                <div className="inline-flex h-8 items-center rounded-lg bg-[#090C16]/90 border border-[#2979FF]/30 p-0.5">
+                  {(['week', 'month'] as ViewMode[]).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setViewMode(mode)}
+                      className={`h-7 rounded-md px-2.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                        viewMode === mode
+                          ? 'bg-gradient-to-r from-[#2979FF] to-[#9B5CFF] text-white shadow-[0_0_12px_rgba(41,121,255,0.45)]'
+                          : 'text-[#9BA5BE] hover:text-white'
+                      }`}
+                    >
+                      {mode === 'month' ? 'Mês' : 'Semana'}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowInvitesModal(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/6 px-2.5 text-xs font-medium text-[#E2E8F0] hover:border-[#9B5CFF]/50 hover:bg-[#9B5CFF]/15 transition-colors duration-150 cursor-pointer"
+                  title="Convites de eventos"
+                >
+                  <Users className="h-3.5 w-3.5 text-[#C4B5FD]" strokeWidth={1.75} />
+                  <span className="hidden sm:inline">Convites</span>
+                  {pendingRequests.length > 0 && (
+                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF35B8] px-1 text-[10px] font-bold text-white">
+                      {pendingRequests.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGoogleSyncMsg('')
+                    setShowGoogleModal(true)
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/6 px-2.5 text-xs font-medium text-[#E2E8F0] hover:border-[#00E5FF]/40 hover:bg-[#00E5FF]/10 transition-colors duration-150 cursor-pointer"
+                  title="Sincronizar Google Agenda"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-[#00E5FF]" strokeWidth={1.75} />
+                  <span className="hidden md:inline">Google</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openQuickCreateForDate(viewMode === 'week' ? selectedMobileDay : referenceDate)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#2979FF] via-[#00E5FF] to-[#9B5CFF] px-3 text-xs font-bold text-[#060810] shadow-[0_0_16px_rgba(0,229,255,0.35)] hover:brightness-110 transition-all duration-150 cursor-pointer"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2.25} />
+                  <span>Criar</span>
+                </button>
+              </div>
             </div>
-          )}
 
+            {/* Faixa compacta de Categorias integrada ao cabeçalho */}
+            <div className="mt-2.5 pt-2.5 border-t border-white/10">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap no-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoryId('all')}
+                    className={`shrink-0 h-7 rounded-full px-3 text-[11px] font-semibold transition-all cursor-pointer ${
+                      selectedCategoryId === 'all'
+                        ? 'bg-gradient-to-r from-[#2979FF] to-[#00E5FF] text-[#060810] shadow-[0_0_12px_rgba(0,229,255,0.3)]'
+                        : 'bg-white/6 text-[#CBD5E1] border border-white/10 hover:border-[#2979FF]/50'
+                    }`}
+                  >
+                    Todas
+                  </button>
+                  {folders.map((folder) => {
+                    const active = selectedCategoryId === folder.id
+                    return (
+                      <div
+                        key={folder.id}
+                        className={`group shrink-0 inline-flex items-center gap-1.5 h-7 rounded-full px-2.5 text-[11px] font-medium transition-all ${
+                          active
+                            ? 'bg-[#1D2744] text-white border border-[#00E5FF]/60 shadow-[0_0_10px_rgba(0,229,255,0.2)]'
+                            : 'bg-white/6 text-[#CBD5E1] border border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCategoryId(folder.id)}
+                          className="inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor: folder.color,
+                              boxShadow: `0 0 6px ${folder.color}`,
+                            }}
+                          />
+                          <span>{folder.name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingFolderId(folder.id)
+                            setNewGroupName(folder.name)
+                            setNewGroupColor(folder.color)
+                            setShowNewGroup(true)
+                          }}
+                          className="opacity-50 hover:opacity-100 text-[#9BA5BE] hover:text-white cursor-pointer"
+                          title="Editar categoria"
+                        >
+                          <Pencil className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNewGroup((v) => !v)}
+                  className="shrink-0 h-7 rounded-full border border-[#9B5CFF]/40 bg-[#9B5CFF]/15 px-2.5 text-[11px] font-semibold text-[#DDD6FE] hover:bg-[#9B5CFF]/25 hover:border-[#9B5CFF]/70 transition-colors cursor-pointer"
+                >
+                  + Categoria
+                </button>
+              </div>
+
+              {showNewGroup && (
+                <div className="mt-2.5 space-y-2 rounded-xl border border-[#2979FF]/30 bg-[#0B0F1C]/95 p-3">
+                  <input
+                    type="text"
+                    placeholder="Nome (ex: Médico, Urgente)"
+                    value={newGroupName}
+                    onChange={(e) => setNewGroupName(e.target.value)}
+                    className="w-full rounded-lg border border-white/15 bg-[#121728] px-2.5 py-1.5 text-xs text-white placeholder:text-[#7C88A4] focus:border-[#00E5FF] focus:outline-none"
+                  />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {FIXED_COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setNewGroupColor(c)}
+                        className={`h-5 w-5 rounded-full border-2 cursor-pointer transition-transform ${
+                          newGroupColor === c ? 'border-white scale-115' : 'border-transparent'
+                        }`}
+                        style={{ backgroundColor: c }}
+                        aria-label={`Cor ${c}`}
+                      />
+                    ))}
+                    <label className="inline-flex items-center gap-1 text-[11px] text-[#9BA5BE] cursor-pointer ml-1">
+                      <input
+                        type="color"
+                        value={newGroupColor}
+                        onChange={(e) => setNewGroupColor(e.target.value)}
+                        className="h-5 w-5 cursor-pointer rounded border border-white/20 bg-transparent p-0"
+                        title="Cor personalizada"
+                      />
+                      <span>Livre</span>
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!newGroupName.trim()) return
+                      if (editingFolderId) {
+                        await updateFolder(editingFolderId, newGroupName.trim(), newGroupColor)
+                        setEditingFolderId(null)
+                      } else {
+                        await addFolder(newGroupName.trim(), newGroupColor)
+                      }
+                      setNewGroupName('')
+                      setShowNewGroup(false)
+                    }}
+                    className="w-full rounded-lg bg-gradient-to-r from-[#2979FF] to-[#00E5FF] py-1.5 text-xs font-bold text-[#060810] hover:brightness-110 cursor-pointer"
+                  >
+                    {editingFolderId ? 'Salvar Alterações' : 'Salvar Categoria'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
+        )
+      })()}
 
+      <div className="space-y-3">
         <div>
           {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+        <div className="rounded-2xl border border-[#2979FF]/20 bg-[#101422]/90 p-6 text-center text-sm text-[#9BA5BE]">
           Carregando agenda...
         </div>
       ) : viewMode === 'month' ? (
@@ -1314,33 +1358,23 @@ export function AgendaPage() {
           const nowHour = now.getHours() + now.getMinutes() / 60
 
           return (
-            <div className="space-y-4">
-              {/* Cabeçalho Minha Semana */}
-              <div className="flex items-center justify-between px-1">
-                <div>
-                  <h3 className="text-lg font-bold text-[#F4F7FF]">Minha Semana</h3>
-                  <p className="text-xs text-[#A5AEC3] tabular-nums">
-                    {
-                      filteredItems.filter((it) => {
-                        const d = new Date(it.start_at)
-                        return d >= weekDays[0] && d <= new Date(weekDays[6].getTime() + 86399999)
-                      }).length
-                    }{' '}
-                    evento(s) nesta semana
-                  </p>
-                </div>
-              </div>
-
-              {/* Faixa horizontal com os 7 dias + moldura neon + indicadores */}
-              <div className="grid grid-cols-7 gap-2">
+            <div className="space-y-3.5">
+              {/* Faixa horizontal compacta com os 7 dias + moldura neon + indicadores coloridos */}
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
                 {weekDays.map((day) => {
                   const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
+                  const isToday = key === todayKey
                   const isSelected =
                     day.getFullYear() === selectedMobileDay.getFullYear() &&
                     day.getMonth() === selectedMobileDay.getMonth() &&
                     day.getDate() === selectedMobileDay.getDate()
                   const dayEvents = filteredItems.filter((item) => {
                     const d = new Date(item.start_at)
+                    const itemDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                    const currentDay = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+                    if (item.all_day && !item.is_completed && itemDay < startOfToday) {
+                      return currentDay.getTime() === startOfToday.getTime()
+                    }
                     return (
                       d.getFullYear() === day.getFullYear() &&
                       d.getMonth() === day.getMonth() &&
@@ -1353,49 +1387,70 @@ export function AgendaPage() {
                       key={key}
                       type="button"
                       onClick={() => setSelectedMobileDay(day)}
-                      className={`flex flex-col items-center justify-center rounded-2xl py-3 px-1 transition-all cursor-pointer ${
+                      className={`relative flex flex-col items-center justify-center rounded-xl py-2 sm:py-2.5 px-1 transition-all duration-150 cursor-pointer ${
                         isSelected
-                          ? 'border-2 border-[#00E5FF] bg-[#191F30] text-[#F4F7FF] shadow-[0_0_20px_rgba(0,229,255,0.28)]'
-                          : 'border border-[#2979FF]/20 bg-[#111522]/90 text-[#A5AEC3] hover:border-[#2979FF]/50'
+                          ? 'border-2 border-[#00E5FF] bg-gradient-to-b from-[#1B2542] via-[#13192D] to-[#0E1221] text-white shadow-[0_0_20px_rgba(0,229,255,0.32),inset_0_1px_0_rgba(255,255,255,0.14)]'
+                          : isToday
+                          ? 'border border-[#9B5CFF]/60 bg-[#14192C]/95 text-[#E2E8F0] shadow-[0_0_14px_rgba(155,92,255,0.2)] hover:border-[#00E5FF]/60'
+                          : 'border border-white/10 bg-[#101422]/90 text-[#9BA5BE] hover:border-[#2979FF]/50 hover:bg-[#151B2E]'
                       }`}
                     >
-                      <span className="text-[10px] font-semibold uppercase tracking-wider">
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-widest ${
+                          isSelected ? 'text-[#00E5FF]' : isToday ? 'text-[#C4B5FD]' : 'text-[#8692AE]'
+                        }`}
+                      >
                         {day.toLocaleDateString('pt-BR', { weekday: 'short' }).slice(0, 3)}
                       </span>
-                      <span className="mt-1 text-base font-bold tabular-nums text-[#F4F7FF]">
+                      <span
+                        className={`mt-0.5 text-sm sm:text-base font-extrabold tabular-nums ${
+                          isSelected ? 'text-white' : 'text-[#E2E8F0]'
+                        }`}
+                      >
                         {day.getDate()}
                       </span>
-                      <div className="mt-1.5 flex items-center gap-1 min-h-[6px]">
-                        {dayEvents.slice(0, 3).map((ev) => {
+                      <div className="mt-1 flex items-center justify-center gap-1 min-h-[6px]">
+                        {dayEvents.slice(0, 4).map((ev) => {
                           const f = folders.find((fl) => fl.id === ev.folder_id)
+                          const dotColor = f?.color || '#00E5FF'
                           return (
                             <span
                               key={ev.id}
                               className="h-1.5 w-1.5 rounded-full"
-                              style={{ backgroundColor: f?.color || '#00E5FF' }}
+                              style={{
+                                backgroundColor: dotColor,
+                                boxShadow: `0 0 6px ${dotColor}`,
+                              }}
                             />
                           )
                         })}
+                        {dayEvents.length > 4 && (
+                          <span className="text-[9px] font-bold text-[#00E5FF] leading-none">+</span>
+                        )}
                       </div>
                     </button>
                   )
                 })}
               </div>
 
-              {/* Separador com data completa do dia selecionado */}
-              <div className="flex items-center justify-between border-b border-[#2979FF]/20 pb-2 pt-1">
-                <span className="text-sm font-semibold capitalize text-[#00E5FF]">
-                  {selectedMobileDay.toLocaleDateString('pt-BR', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  })}
-                </span>
+              {/* Separador refinado com data completa do dia selecionado */}
+              <div className="flex items-center justify-between gap-3 pt-0.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#00E5FF] shadow-[0_0_10px_#00E5FF]" />
+                  <span className="text-xs sm:text-sm font-bold capitalize tracking-tight text-[#F4F7FF] truncate">
+                    {selectedMobileDay.toLocaleDateString('pt-BR', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+                <div className="hidden sm:block flex-1 h-px bg-gradient-to-r from-[#2979FF]/40 via-[#9B5CFF]/25 to-transparent" />
                 <button
                   type="button"
                   onClick={() => openQuickCreateForDate(selectedMobileDay)}
-                  className="text-xs font-semibold text-[#00E5FF] hover:underline cursor-pointer"
+                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-1 text-xs font-semibold text-[#00E5FF] hover:bg-[#00E5FF]/20 transition-colors cursor-pointer"
                 >
                   + Adicionar neste dia
                 </button>
@@ -1420,50 +1475,110 @@ export function AgendaPage() {
                 const timedTasks = dayTasks.filter((t) => !t.all_day)
 
                 return (
-                  <div className="space-y-4">
-                    {/* Tarefas sem horário (Dia inteiro) */}
+                  <div className="space-y-3">
+                    {/* Pendências sem horário (Dia inteiro) */}
                     {allDayTasks.length > 0 && (
-                      <div className="space-y-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A5AEC3]">
-                          Tarefas do dia
-                        </p>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2 px-0.5">
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-[#C4B5FD]">
+                            Pendências sem horário
+                          </p>
+                          <span className="rounded-full bg-[#9B5CFF]/20 border border-[#9B5CFF]/35 px-1.5 py-0.2 text-[10px] font-bold text-[#DDD6FE] tabular-nums">
+                            {allDayTasks.length}
+                          </span>
+                        </div>
                         <div className="space-y-2">
                           {allDayTasks.map((item) => {
                             const folder = folders.find((f) => f.id === item.folder_id)
+                            const accent = folder?.color || '#9B5CFF'
+                            const origD = new Date(item.start_at)
+                            const origDay = new Date(origD.getFullYear(), origD.getMonth(), origD.getDate())
+                            const isRolledOver = !item.is_completed && origDay < startOfToday
                             return (
                               <div
                                 key={item.id}
-                                className={`flex items-center justify-between gap-3 rounded-xl border border-[#2979FF]/25 bg-[#111522]/90 p-3 ${
-                                  item.is_completed ? 'opacity-50' : ''
+                                onClick={() => openEditModal(item)}
+                                className={`group flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-gradient-to-r from-[#131829] to-[#0E1220] px-3.5 py-2.5 cursor-pointer hover:border-white/25 transition-all ${
+                                  item.is_completed ? 'opacity-45' : ''
                                 }`}
                                 style={{
                                   borderLeftWidth: '4px',
-                                  borderLeftColor: folder?.color || '#00E5FF',
+                                  borderLeftColor: accent,
+                                  boxShadow: `inset 4px 0 14px -8px ${accent}99`,
                                 }}
                               >
                                 <div className="flex items-center gap-3 min-w-0">
                                   <button
                                     type="button"
-                                    onClick={() => handleToggleComplete(item)}
-                                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 cursor-pointer ${
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleToggleComplete(item)
+                                    }}
+                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
                                       item.is_completed
-                                        ? 'border-[#00FF88] bg-[#00FF88] text-[#080A12]'
-                                        : 'border-[#A5AEC3]'
+                                        ? 'border-[#00FF88] bg-[#00FF88] text-[#060810]'
+                                        : 'border-[#7C88A4] hover:border-[#00E5FF]'
                                     }`}
+                                    aria-label="Concluir pendência"
                                   >
-                                    {item.is_completed && <Check className="h-3.5 w-3.5" />}
+                                    {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
                                   </button>
-                                  <span
-                                    onClick={() => openEditModal(item)}
-                                    className={`text-sm font-medium truncate cursor-pointer ${
-                                      item.is_completed
-                                        ? 'line-through text-[#A5AEC3]'
-                                        : 'text-[#F4F7FF]'
-                                    }`}
-                                  >
-                                    {item.title}
-                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span
+                                        className={`text-sm font-semibold truncate ${
+                                          item.is_completed
+                                            ? 'line-through text-[#9BA5BE]'
+                                            : 'text-[#F8FAFC]'
+                                        }`}
+                                      >
+                                        {item.title}
+                                      </span>
+                                      {folder && (
+                                        <span
+                                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                          style={{
+                                            backgroundColor: `${accent}22`,
+                                            color: '#F4F7FF',
+                                            border: `1px solid ${accent}55`,
+                                          }}
+                                        >
+                                          <span
+                                            className="h-1.5 w-1.5 rounded-full"
+                                            style={{ backgroundColor: accent }}
+                                          />
+                                          {folder.name}
+                                        </span>
+                                      )}
+                                      {isRolledOver && (
+                                        <span className="rounded-full bg-[#FF35B8]/20 border border-[#FF35B8]/45 px-2 py-0.5 text-[10px] font-semibold text-[#FBCFE8]">
+                                          De {origD.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                                        </span>
+                                      )}
+                                      {item.shared_from_label && (
+                                        <span className="rounded-full bg-[#2979FF]/20 border border-[#2979FF]/45 px-2 py-0.5 text-[10px] font-semibold text-[#BAE6FD]">
+                                          De: {item.shared_from_label}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {item.description && (
+                                      <p className="mt-0.5 text-xs text-[#9BA5BE] line-clamp-1">
+                                        {item.description}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    openEditModal(item)
+                                  }}
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/5 text-[#9BA5BE] group-hover:bg-white/10 group-hover:text-[#00E5FF] transition-colors cursor-pointer"
+                                  aria-label="Detalhes da pendência"
+                                >
+                                  <Info className="h-4 w-4" />
+                                </button>
                               </div>
                             )
                           })}
@@ -1471,77 +1586,142 @@ export function AgendaPage() {
                       </div>
                     )}
 
-                    {/* Compromissos agendados em linha do tempo */}
-                    <div className="space-y-2.5">
+                    {/* Compromissos agendados em cards verticais */}
+                    <div className="space-y-2">
                       {timedTasks.length === 0 && allDayTasks.length === 0 ? (
-                        <div className="rounded-2xl border border-[#2979FF]/20 bg-[#111522]/80 p-8 text-center text-sm text-[#A5AEC3]">
-                          Nenhum compromisso para este dia.
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-[#2979FF]/20 bg-gradient-to-r from-[#101422]/90 via-[#14192C]/80 to-[#101422]/90 px-4 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2979FF]/15 border border-[#2979FF]/30 text-[#00E5FF]">
+                              <Clock className="h-4 w-4" />
+                            </span>
+                            <div className="text-left">
+                              <p className="text-sm font-semibold text-[#E2E8F0]">
+                                Dia livre por enquanto
+                              </p>
+                              <p className="text-xs text-[#8E9AB5]">
+                                Nenhum compromisso ou pendência agendada para esta data.
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openQuickCreateForDate(selectedMobileDay)}
+                            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#2979FF] to-[#9B5CFF] px-3 py-1.5 text-xs font-bold text-white shadow-[0_0_14px_rgba(41,121,255,0.35)] hover:brightness-110 transition-all cursor-pointer"
+                          >
+                            <CalendarPlus className="h-3.5 w-3.5" />
+                            <span>Novo compromisso</span>
+                          </button>
                         </div>
                       ) : (
-                        timedTasks.map((item) => {
-                          const folder = folders.find((f) => f.id === item.folder_id)
-                          const isOverdue = !item.is_completed && new Date(item.start_at) < now
-                          const startD = new Date(item.start_at)
-                          const endD = item.end_at
-                            ? new Date(item.end_at)
-                            : new Date(startD.getTime() + 3600000)
-                          return (
-                            <div
-                              key={item.id}
-                              onClick={() => openEditModal(item)}
-                              className={`flex items-start justify-between gap-3 rounded-2xl border border-[#2979FF]/25 bg-[#111522]/90 p-4 cursor-pointer hover:border-[#00E5FF]/50 transition-all ${
-                                item.is_completed || isOverdue ? 'opacity-50' : ''
-                              }`}
-                              style={{
-                                borderLeftWidth: '4px',
-                                borderLeftColor: folder?.color || '#2979FF',
-                              }}
-                            >
-                              <div className="flex items-start gap-3 min-w-0">
+                        <>
+                          {timedTasks.length > 0 && allDayTasks.length > 0 && (
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-[#00E5FF] px-0.5 pt-1">
+                              Compromissos agendados
+                            </p>
+                          )}
+                          {timedTasks.map((item) => {
+                            const folder = folders.find((f) => f.id === item.folder_id)
+                            const accent = folder?.color || '#2979FF'
+                            const isOverdue = !item.is_completed && new Date(item.start_at) < now
+                            const startD = new Date(item.start_at)
+                            const endD = item.end_at
+                              ? new Date(item.end_at)
+                              : new Date(startD.getTime() + 3600000)
+                            return (
+                              <div
+                                key={item.id}
+                                onClick={() => openEditModal(item)}
+                                className={`group flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-gradient-to-r from-[#131829] via-[#111625] to-[#0E121F] px-3.5 py-3 cursor-pointer hover:border-white/25 hover:-translate-y-0.5 transition-all duration-150 ${
+                                  item.is_completed || isOverdue ? 'opacity-50' : ''
+                                }`}
+                                style={{
+                                  borderLeftWidth: '4px',
+                                  borderLeftColor: accent,
+                                  boxShadow: `0 8px 24px -14px ${accent}80, inset 4px 0 16px -10px ${accent}`,
+                                }}
+                              >
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleToggleComplete(item)
+                                    }}
+                                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
+                                      item.is_completed
+                                        ? 'border-[#00FF88] bg-[#00FF88] text-[#060810]'
+                                        : 'border-[#7C88A4] hover:border-[#00E5FF]'
+                                    }`}
+                                    aria-label="Concluir compromisso"
+                                  >
+                                    {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
+                                  </button>
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-xs font-bold tabular-nums text-[#00E5FF]">
+                                        {startD.toLocaleTimeString('pt-BR', {
+                                          hour: '2-digit',
+                                          minute: '2-digit',
+                                        })}{' '}
+                                        –{' '}
+                                        {endD.toLocaleTimeString('pt-BR', {
+                                          hour: '2-digit',
+                                          minute: '2-digit',
+                                        })}
+                                      </span>
+                                      {folder && (
+                                        <span
+                                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                          style={{
+                                            backgroundColor: `${accent}24`,
+                                            color: '#F4F7FF',
+                                            border: `1px solid ${accent}60`,
+                                          }}
+                                        >
+                                          <span
+                                            className="h-1.5 w-1.5 rounded-full"
+                                            style={{ backgroundColor: accent }}
+                                          />
+                                          {folder.name}
+                                        </span>
+                                      )}
+                                      {item.shared_from_label && (
+                                        <span className="rounded-full bg-[#2979FF]/20 border border-[#2979FF]/45 px-2 py-0.5 text-[10px] font-semibold text-[#BAE6FD]">
+                                          De: {item.shared_from_label}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p
+                                      className={`mt-1 text-sm font-bold leading-snug ${
+                                        item.is_completed
+                                          ? 'line-through text-[#9BA5BE]'
+                                          : 'text-[#F8FAFC]'
+                                      }`}
+                                    >
+                                      {item.title}
+                                    </p>
+                                    {item.description && (
+                                      <p className="mt-1 text-xs text-[#9BA5BE] leading-relaxed">
+                                        {item.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    handleToggleComplete(item)
+                                    openEditModal(item)
                                   }}
-                                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 cursor-pointer ${
-                                    item.is_completed
-                                      ? 'border-[#00FF88] bg-[#00FF88] text-[#080A12]'
-                                      : 'border-[#A5AEC3]'
-                                  }`}
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/5 text-[#9BA5BE] group-hover:bg-white/10 group-hover:text-[#00E5FF] transition-colors cursor-pointer"
+                                  aria-label="Informações do compromisso"
                                 >
-                                  {item.is_completed && <Check className="h-3.5 w-3.5" />}
+                                  <Info className="h-4 w-4" />
                                 </button>
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold tabular-nums text-[#00E5FF]">
-                                    {startD.toLocaleTimeString('pt-BR', {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })}{' '}
-                                    –{' '}
-                                    {endD.toLocaleTimeString('pt-BR', {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })}
-                                  </p>
-                                  <p
-                                    className={`mt-0.5 text-sm font-semibold ${
-                                      item.is_completed
-                                        ? 'line-through text-[#A5AEC3]'
-                                        : 'text-[#F4F7FF]'
-                                    }`}
-                                  >
-                                    {item.title}
-                                  </p>
-                                  {item.description && (
-                                    <p className="mt-1 text-xs text-[#A5AEC3]">{item.description}</p>
-                                  )}
-                                </div>
                               </div>
-                              <Pencil className="h-4 w-4 shrink-0 text-[#A5AEC3]" />
-                            </div>
-                          )
-                        })
+                            )
+                          })}
+                        </>
                       )}
                     </div>
                   </div>

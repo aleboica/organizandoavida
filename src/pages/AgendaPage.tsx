@@ -99,6 +99,9 @@ export function AgendaPage() {
   const [listDate, setListDate] = useState('')
   const [listTime, setListTime] = useState('')
   const [listFormError, setListFormError] = useState('')
+  const [listVoiceState, setListVoiceState] = useState<'idle' | 'listening' | 'processing'>('idle')
+  const [listVoiceError, setListVoiceError] = useState('')
+  const listRecognitionRef = useRef<any>(null)
   const [savingListTask, setSavingListTask] = useState(false)
   const [transferringListId, setTransferringListId] = useState<string | null>(null)
   const [listToast, setListToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -110,7 +113,77 @@ export function AgendaPage() {
     }, 3500)
   }
 
+  function stopListVoice() {
+    try {
+      listRecognitionRef.current?.stop()
+    } catch {
+      // ignore
+    }
+    listRecognitionRef.current = null
+    setListVoiceState('idle')
+  }
+
+  function handleListVoiceInput() {
+    setListVoiceError('')
+    if (listVoiceState === 'listening') {
+      stopListVoice()
+      return
+    }
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition
+
+    if (!SpeechRec) {
+      setListVoiceError('Seu navegador não suporta reconhecimento de voz. Você pode digitar normalmente.')
+      return
+    }
+
+    try {
+      const recognition = new SpeechRec()
+      recognition.lang = 'pt-BR'
+      recognition.interimResults = false
+      recognition.maxAlternatives = 1
+
+      recognition.onstart = () => {
+        setListVoiceState('listening')
+      }
+      recognition.onspeechend = () => {
+        setListVoiceState('processing')
+      }
+      recognition.onresult = (event: any) => {
+        const transcript = (event?.results?.[0]?.[0]?.transcript || '').trim()
+        if (transcript) {
+          setListTitle((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript))
+        }
+        setListVoiceState('idle')
+        listRecognitionRef.current = null
+      }
+      recognition.onerror = (event: any) => {
+        const code = event?.error
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          setListVoiceError('Permissão de microfone negada. Você pode continuar digitando normalmente.')
+        } else if (code !== 'aborted') {
+          setListVoiceError('Não foi possível capturar o áudio. Tente novamente ou digite o título.')
+        }
+        setListVoiceState('idle')
+        listRecognitionRef.current = null
+      }
+      recognition.onend = () => {
+        setListVoiceState('idle')
+        listRecognitionRef.current = null
+      }
+
+      listRecognitionRef.current = recognition
+      recognition.start()
+    } catch {
+      setListVoiceError('Não foi possível iniciar o microfone. Você pode digitar normalmente.')
+      setListVoiceState('idle')
+    }
+  }
+
   function openNewListModal() {
+    stopListVoice()
     setEditingListItemId(null)
     setListTitle('')
     setListDescription('')
@@ -118,6 +191,7 @@ export function AgendaPage() {
     setListDate('')
     setListTime('')
     setListFormError('')
+    setListVoiceError('')
     setShowListModal(true)
   }
 
@@ -3110,18 +3184,60 @@ export function AgendaPage() {
 
             <form onSubmit={handleSaveListTask} className="mt-3.5 space-y-3">
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
-                  Título
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  placeholder="Ex.: Comprar ração, ligar para o médico..."
-                  value={listTitle}
-                  onChange={(e) => setListTitle(e.target.value)}
-                  className="chrome-input w-full h-10 rounded-xl px-3 text-sm placeholder:text-[#858991]"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
+                    Título
+                  </label>
+                  {!editingListItemId && listVoiceState === 'listening' && (
+                    <span className="text-[10px] font-semibold text-[#F5F6F7] animate-pulse">
+                      Ouvindo... toque no microfone para parar
+                    </span>
+                  )}
+                  {!editingListItemId && listVoiceState === 'processing' && (
+                    <span className="text-[10px] font-semibold text-[#B8BBC1]">
+                      Processando transcrição...
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    placeholder={
+                      !editingListItemId && listVoiceState === 'listening'
+                        ? 'Fale o título da tarefa...'
+                        : 'Ex.: Comprar ração, ligar para o médico...'
+                    }
+                    value={listTitle}
+                    onChange={(e) => setListTitle(e.target.value)}
+                    className="chrome-input flex-1 min-w-0 h-10 rounded-xl px-3 text-sm placeholder:text-[#858991]"
+                  />
+                  {!editingListItemId && (
+                    <button
+                      type="button"
+                      onClick={handleListVoiceInput}
+                      title={listVoiceState === 'listening' ? 'Parar gravação' : 'Falar título da tarefa'}
+                      aria-label={listVoiceState === 'listening' ? 'Parar gravação' : 'Falar título da tarefa'}
+                      className={`chrome-btn-secondary inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl cursor-pointer transition-all ${
+                        listVoiceState === 'listening'
+                          ? 'ring-2 ring-[#F5F6F7] animate-pulse'
+                          : ''
+                      }`}
+                    >
+                      {listVoiceState === 'listening' ? (
+                        <MicOff className="h-4 w-4 text-[#F5F6F7]" />
+                      ) : (
+                        <Mic className="h-4 w-4 text-[#E8E8E8]" />
+                      )}
+                    </button>
+                  )}
+                </div>
+                {!editingListItemId && listVoiceError && (
+                  <p className="mt-1.5 rounded-lg border border-white/15 bg-[#191B20] px-2.5 py-1.5 text-[11px] text-[#B8BBC1]">
+                    {listVoiceError}
+                  </p>
+                )}
               </div>
 
               {/* MODO EDIÇÃO COMPLETO: somente quando editingListItemId estiver definido */}

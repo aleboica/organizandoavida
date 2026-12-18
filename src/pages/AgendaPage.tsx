@@ -86,6 +86,8 @@ export function AgendaPage() {
   const [agendaSearch, setAgendaSearch] = useState('')
   const [selectedDayForModal, setSelectedDayForModal] = useState<Date | null>(null)
   const [showModal, setShowModal] = useState(false)
+  const [quickAiSuccess, setQuickAiSuccess] = useState('')
+  const timeInputRef = useRef<HTMLInputElement>(null)
   const [locationConfirmed, setLocationConfirmed] = useState(false)
   const [savingItem, setSavingItem] = useState(false)
 
@@ -706,6 +708,7 @@ export function AgendaPage() {
     if (!textToParse) return
     setQuickAiLoading(true)
     setQuickAiError('')
+    setQuickAiSuccess('')
     try {
       const res = await fetch('/api/extrair-documento', {
         method: 'POST',
@@ -716,7 +719,11 @@ export function AgendaPage() {
       const data = await res.json()
       if (data.title) setTitle(data.title)
       if (data.description) setDescription(data.description)
-      if (data.location) setLocation(data.location)
+      if (data.location) {
+        setLocation(data.location)
+        setLocationConfirmed(false)
+      }
+      setQuickAiSuccess('Campos preenchidos pela IA. Revise antes de salvar.')
       if (data.start_at) {
         const d = new Date(data.start_at)
         if (!isNaN(d.getTime())) {
@@ -763,10 +770,9 @@ export function AgendaPage() {
       setQuickAiError('')
 
       recognition.onresult = (event: any) => {
-        const transcript = event.results?.[0]?.[0]?.transcript || ''
+        const transcript = (event.results?.[0]?.[0]?.transcript || '').trim()
         if (transcript) {
-          setQuickAiText(transcript)
-          handleQuickAiFill(transcript)
+          setQuickAiText((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript))
         }
       }
       recognition.onerror = () => {
@@ -2010,15 +2016,11 @@ export function AgendaPage() {
                               }}
                               title={timeStr ? `${timeStr} ${item.title}` : item.title}
                             >
-                              {timeStr ? (
+                              {timeStr && (
                                 <span className="shrink-0 font-extrabold tabular-nums text-[#F5F6F7]">
                                   {timeStr}
                                 </span>
-                              ) : item.all_day ? (
-                                <span className="shrink-0 text-[8px] sm:text-[9px] font-bold uppercase tracking-tight text-[#C0C0C0]">
-                                  Dia inteiro
-                                </span>
-                              ) : null}
+                              )}
                               <span
                                 className={`truncate flex-1 min-w-0 ${
                                   item.is_completed ? 'line-through' : ''
@@ -3426,7 +3428,7 @@ export function AgendaPage() {
             )}
 
             <form onSubmit={handleCreateItem} className="mt-2.5 space-y-2 sm:space-y-2.5">
-              {/* 1. DESCRIÇÃO INTELIGENTE COM IA + VOZ (Compacta) */}
+              {/* 1. DESCRIÇÃO INTELIGENTE COM IA + VOZ (Ação A: Microfone | Ação B: GERAR COM IA) */}
               <div className="chrome-card rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#E8E8E8]">
@@ -3440,7 +3442,10 @@ export function AgendaPage() {
                   <input
                     type="text"
                     value={quickAiText}
-                    onChange={(e) => setQuickAiText(e.target.value)}
+                    onChange={(e) => {
+                      setQuickAiText(e.target.value)
+                      if (quickAiSuccess) setQuickAiSuccess('')
+                    }}
                     placeholder={
                       isListening
                         ? 'Ouvindo... fale sua tarefa ou compromisso'
@@ -3451,8 +3456,8 @@ export function AgendaPage() {
                   <button
                     type="button"
                     onClick={handleVoiceInput}
-                    title="Entrada por voz"
-                    aria-label="Entrada por voz"
+                    title="Transcrever por voz"
+                    aria-label="Transcrever por voz"
                     className={`chrome-btn-secondary inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg cursor-pointer ${
                       isListening ? 'ring-2 ring-[#F5F6F7] animate-pulse' : ''
                     }`}
@@ -3463,19 +3468,21 @@ export function AgendaPage() {
                       <Mic className="h-3.5 w-3.5 text-[#E8E8E8]" />
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await handleQuickAiFill()
-                      setLocationConfirmed(false)
-                    }}
-                    disabled={quickAiLoading}
-                    className="chrome-pill-active inline-flex h-8 sm:h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 sm:px-3 text-xs font-bold disabled:opacity-60 cursor-pointer"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{quickAiLoading ? '...' : 'IA'}</span>
-                  </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleQuickAiFill()}
+                  disabled={quickAiLoading || !quickAiText.trim()}
+                  className="chrome-pill-active w-full h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{quickAiLoading ? 'INTERPRETANDO...' : 'GERAR COM IA'}</span>
+                </button>
+                {quickAiSuccess && (
+                  <p className="rounded-md border border-[#E8E8E8]/35 bg-white/10 px-2 py-1 text-[10px] font-medium text-[#F5F6F7]">
+                    {quickAiSuccess}
+                  </p>
+                )}
                 {quickAiError && (
                   <p className="rounded-md border border-[#FF334F]/50 bg-[#FF334F]/15 px-2 py-1 text-[10px] text-[#F4F4F4]">
                     {quickAiError}
@@ -3520,17 +3527,34 @@ export function AgendaPage() {
                   <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                     Horário
                   </label>
-                  <input
-                    type="time"
-                    disabled={allDay}
-                    value={startAt.slice(11, 16) || '09:00'}
-                    onChange={(e) => {
-                      if (!e.target.value) return
-                      const datePart = startAt.slice(0, 10) || new Date().toISOString().slice(0, 10)
-                      handleStartAtChange(`${datePart}T${e.target.value}`)
-                    }}
-                    className="chrome-input w-full h-8 sm:h-9 rounded-lg px-2 sm:px-2.5 text-xs tabular-nums disabled:opacity-40 disabled:cursor-not-allowed"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      ref={timeInputRef}
+                      type="time"
+                      disabled={allDay}
+                      value={startAt.slice(11, 16) || '09:00'}
+                      onChange={(e) => {
+                        if (!e.target.value) return
+                        const datePart = startAt.slice(0, 10) || new Date().toISOString().slice(0, 10)
+                        handleStartAtChange(`${datePart}T${e.target.value}`)
+                      }}
+                      className="chrome-input w-full h-8 sm:h-9 rounded-lg pl-2 sm:pl-2.5 pr-7 text-xs tabular-nums disabled:opacity-40 disabled:cursor-not-allowed"
+                    />
+                    <button
+                      type="button"
+                      disabled={allDay}
+                      onClick={() => {
+                        const el = timeInputRef.current as (HTMLInputElement & { showPicker?: () => void }) | null
+                        el?.focus()
+                        el?.showPicker?.()
+                      }}
+                      title="Selecionar horário"
+                      aria-label="Selecionar horário"
+                      className="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded text-[#C0C0C0] hover:text-[#F5F6F7] disabled:opacity-35 cursor-pointer"
+                    >
+                      <Clock className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
                 <label className="chrome-btn-secondary inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3 text-[11px] font-semibold cursor-pointer select-none whitespace-nowrap">
                   <input

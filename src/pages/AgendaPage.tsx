@@ -1920,14 +1920,20 @@ export function AgendaPage() {
                     selectedDayForModal.getMonth() === day.getMonth() &&
                     selectedDayForModal.getDate() === day.getDate()
                   const isPastDay = day < startOfToday
-                  const dayItems = filteredItems.filter((item) => {
-                    const d = new Date(item.start_at)
-                    return (
-                      d.getFullYear() === day.getFullYear() &&
-                      d.getMonth() === day.getMonth() &&
-                      d.getDate() === day.getDate()
-                    )
-                  })
+                  const dayItems = filteredItems
+                    .filter((item) => {
+                      const d = new Date(item.start_at)
+                      return (
+                        d.getFullYear() === day.getFullYear() &&
+                        d.getMonth() === day.getMonth() &&
+                        d.getDate() === day.getDate()
+                      )
+                    })
+                    .sort((a, b) => {
+                      if (a.all_day && !b.all_day) return -1
+                      if (!a.all_day && b.all_day) return 1
+                      return new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+                    })
 
                   const handleSelectMonthDay = () => {
                     setMonthZoom(1)
@@ -1974,6 +1980,12 @@ export function AgendaPage() {
                           const folder = folders.find((f) => f.id === item.folder_id)
                           const color = folder?.color || '#00E5FF'
                           const isOverdue = !item.is_completed && new Date(item.start_at) < now
+                          const timeStr = !item.all_day
+                            ? new Date(item.start_at).toLocaleTimeString('pt-BR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : null
 
                           return (
                             <div
@@ -1987,7 +1999,7 @@ export function AgendaPage() {
                                 e.stopPropagation()
                                 handleSelectMonthDay()
                               }}
-                              className={`rounded-md sm:rounded-full px-1 sm:px-2 py-0.5 text-[10px] leading-tight font-semibold line-clamp-2 sm:line-clamp-1 transition-opacity ${
+                              className={`flex items-center gap-1 min-w-0 rounded-md sm:rounded-full px-1 sm:px-2 py-0.5 text-[10px] leading-tight font-semibold transition-opacity ${
                                 item.is_completed || isOverdue ? 'opacity-50' : ''
                               }`}
                               style={{
@@ -1996,9 +2008,22 @@ export function AgendaPage() {
                                 color: '#F4F4F4',
                                 boxShadow: `0 0 6px ${color}45`,
                               }}
-                              title={item.title}
+                              title={timeStr ? `${timeStr} ${item.title}` : item.title}
                             >
-                              <span className={item.is_completed ? 'line-through' : ''}>
+                              {timeStr ? (
+                                <span className="shrink-0 font-extrabold tabular-nums text-[#F5F6F7]">
+                                  {timeStr}
+                                </span>
+                              ) : item.all_day ? (
+                                <span className="shrink-0 text-[8px] sm:text-[9px] font-bold uppercase tracking-tight text-[#C0C0C0]">
+                                  Dia inteiro
+                                </span>
+                              ) : null}
+                              <span
+                                className={`truncate flex-1 min-w-0 ${
+                                  item.is_completed ? 'line-through' : ''
+                                }`}
+                              >
                                 {item.title}
                               </span>
                             </div>

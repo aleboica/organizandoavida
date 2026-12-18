@@ -16,14 +16,17 @@ import {
   HeartPulse,
   Info,
   LayoutGrid,
+  MapPin,
   Mic,
   MicOff,
+  Navigation,
   Pencil,
   RefreshCw,
   Repeat,
   Search,
   Settings,
   SlidersHorizontal,
+  Sparkles,
   Tag,
   Trash2,
   User,
@@ -82,19 +85,22 @@ export function AgendaPage() {
   const pinchStartZoomRef = useRef<number>(1)
   const [agendaSearch, setAgendaSearch] = useState('')
   const [selectedDayForModal, setSelectedDayForModal] = useState<Date | null>(null)
+  const [showModal, setShowModal] = useState(false)
+  const [locationConfirmed, setLocationConfirmed] = useState(false)
+  const [savingItem, setSavingItem] = useState(false)
 
   useEffect(() => {
-    if (!selectedDayForModal && !showMobileCategoriesModal) return
+    if (!selectedDayForModal && !showMobileCategoriesModal && !showModal) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSelectedDayForModal(null)
         setShowMobileCategoriesModal(false)
+        setShowModal(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectedDayForModal, showMobileCategoriesModal])
-  const [showModal, setShowModal] = useState(false)
+  }, [selectedDayForModal, showMobileCategoriesModal, showModal])
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
   const [editingSharedFrom, setEditingSharedFrom] = useState<string | null>(null)
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
@@ -351,6 +357,7 @@ export function AgendaPage() {
     setTitle('')
     setDescription('')
     setLocation('')
+    setLocationConfirmed(false)
     setAllDay(false)
     setAlarmEnabled(false)
     const d = new Date(date)
@@ -386,6 +393,7 @@ export function AgendaPage() {
     setTitle(item.title)
     setDescription(item.description || '')
     setLocation(item.location || '')
+    setLocationConfirmed(Boolean(item.location?.trim()))
     const d = new Date(item.start_at)
     const end = item.end_at ? new Date(item.end_at) : new Date(d.getTime() + 3600000)
     setStartAt(toLocalInput(d))
@@ -619,7 +627,9 @@ export function AgendaPage() {
 
   async function handleCreateItem(e: FormEvent) {
     e.preventDefault()
-    if (!user || !title.trim()) return
+    if (!user || !title.trim() || savingItem) return
+    setSavingItem(true)
+    try {
 
     let computedAlarmMinutes: number | null = null
     if (alarmEnabled && alarmTime) {
@@ -793,6 +803,9 @@ export function AgendaPage() {
       setDescription('')
       setSharedMemberIds([])
       setShowModal(false)
+    }
+    } finally {
+      setSavingItem(false)
     }
   }
 
@@ -2582,326 +2595,342 @@ export function AgendaPage() {
         </div>
       )}
 
-      {/* Modal Criação Rápida + Compartilhamento */}
+      {/* Modal Novo / Editar Compromisso ou Tarefa (Black Glass Chrome) */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-slate-900 mb-3">
-              {editingItemId ? 'Editar Compromisso / Tarefa' : 'Novo Compromisso / Tarefa'}
-            </h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4"
+          style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-xl rounded-3xl p-4 sm:p-6 text-[#F4F4F4] max-h-[92vh] overflow-y-auto"
+            style={{
+              boxShadow:
+                '0 24px 60px -16px rgba(0,0,0,0.98), 0 0 32px -12px rgba(245,246,247,0.26), inset 0 1px 1px rgba(255,255,255,0.42)',
+            }}
+          >
+            {/* Cabeçalho do Modal */}
+            <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E8E8E8]/60 bg-gradient-to-b from-[#24262B] to-[#0D0E11]"
+                  style={{ boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.4)' }}
+                >
+                  <CalendarPlus className="h-4 w-4 text-[#F5F6F7]" strokeWidth={2} />
+                </span>
+                <h3 className="text-base sm:text-lg font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent truncate">
+                  {editingItemId ? 'Editar Compromisso / Tarefa' : 'Novo Compromisso / Tarefa'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="chrome-btn-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
             {editingSharedFrom && (
-              <div className="mb-3 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
-                <Users className="h-4 w-4 shrink-0" />
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#C0C0C0]/40 bg-[#191B20] px-3 py-2 text-xs font-semibold text-[#E8E8E8]">
+                <Users className="h-4 w-4 shrink-0 text-[#E8E8E8]" />
                 <span>Evento enviado por {editingSharedFrom}</span>
               </div>
             )}
-            <form onSubmit={handleCreateItem} className="space-y-3">
-              {!editingItemId && (
-                <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-2.5 space-y-1.5">
-                  <label className="block text-[11px] font-medium text-zinc-600">
-                    Preencher com texto (IA)
+
+            <form onSubmit={handleCreateItem} className="mt-4 space-y-4">
+              {/* 1. DESCRIÇÃO INTELIGENTE COM IA + VOZ */}
+              <div className="chrome-card rounded-2xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E8E8E8]">
+                    Descrição Inteligente
                   </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={quickAiText}
-                      onChange={(e) => setQuickAiText(e.target.value)}
-                      placeholder={
-                        isListening
-                          ? 'Ouvindo... fale sua tarefa ou compromisso'
-                          : 'Ex: "ligar mae" ou "Dentista sexta às 10h"'
-                      }
-                      className="flex-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs"
-                    />
+                  <span className="text-[10px] font-medium text-[#858991]">
+                    Texto ou voz com IA
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={quickAiText}
+                    onChange={(e) => setQuickAiText(e.target.value)}
+                    placeholder={
+                      isListening
+                        ? 'Ouvindo... fale sua tarefa ou compromisso'
+                        : 'Descreva o que você quer agendar...'
+                    }
+                    className="chrome-input flex-1 h-10 rounded-xl px-3.5 text-xs sm:text-sm placeholder:text-[#858991]"
+                  />
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={handleVoiceInput}
-                      title="Falar tarefa ou compromisso"
-                      className={`inline-flex items-center justify-center rounded-md border px-2.5 py-1.5 text-xs cursor-pointer ${
-                        isListening
-                          ? 'border-rose-500 bg-rose-50 text-rose-700 animate-pulse'
-                          : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      title="Entrada por voz"
+                      aria-label="Entrada por voz"
+                      className={`chrome-btn-secondary inline-flex h-10 w-10 items-center justify-center rounded-xl cursor-pointer ${
+                        isListening ? 'ring-2 ring-[#F5F6F7] animate-pulse' : ''
                       }`}
                     >
-                      {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                      {isListening ? (
+                        <MicOff className="h-4 w-4 text-[#F5F6F7]" />
+                      ) : (
+                        <Mic className="h-4 w-4 text-[#E8E8E8]" />
+                      )}
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleQuickAiFill()}
+                      onClick={async () => {
+                        await handleQuickAiFill()
+                        setLocationConfirmed(false)
+                      }}
                       disabled={quickAiLoading}
-                      className="rounded-md bg-[#1E3A2F] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 cursor-pointer"
+                      className="chrome-pill-active inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold disabled:opacity-60 cursor-pointer"
                     >
-                      {quickAiLoading ? 'Lendo...' : 'Preencher'}
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{quickAiLoading ? 'Lendo...' : 'IA'}</span>
                     </button>
                   </div>
-                  {quickAiError && <p className="text-[11px] text-rose-700">{quickAiError}</p>}
                 </div>
-              )}
-              <input
-                type="text"
-                required
-                placeholder="Adicionar título"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Local ou link do Waze/Maps (opcional)"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <textarea
-                placeholder="Descrição (opcional)"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={2}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              {allDay ? (
+                <p className="text-[11px] text-[#858991] leading-relaxed">
+                  Ex: &ldquo;Consulta com dermatologista sexta às 14h na Avenida Faria Lima, com lembrete de uma hora.&rdquo;
+                </p>
+                {quickAiError && (
+                  <p className="rounded-lg border border-[#FF334F]/50 bg-[#FF334F]/15 px-2.5 py-1.5 text-[11px] text-[#F4F4F4]">
+                    {quickAiError}
+                  </p>
+                )}
+              </div>
+
+              {/* TÍTULO */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                  Título
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Nome do compromisso ou tarefa"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="chrome-input w-full h-10 rounded-xl px-3.5 text-sm placeholder:text-[#858991]"
+                />
+              </div>
+
+              {/* 2. DATA, HORÁRIO E DIA INTEIRO */}
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Data</label>
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                    Data
+                  </label>
                   <input
                     type="date"
                     required
                     value={startAt.slice(0, 10)}
                     onChange={(e) => {
-                      if (e.target.value) {
-                        setStartAt(`${e.target.value}T09:00`)
-                        setEndAt(`${e.target.value}T10:00`)
-                      }
+                      if (!e.target.value) return
+                      const timePart = startAt.slice(11, 16) || '09:00'
+                      handleStartAtChange(`${e.target.value}T${timePart}`)
                     }}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="chrome-input w-full h-10 rounded-xl px-3 text-xs sm:text-sm tabular-nums"
                   />
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Início</label>
-                    <input
-                      type="datetime-local"
-                      required
-                      value={startAt}
-                      onChange={(e) => handleStartAtChange(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Fim (1h padrão)</label>
-                    <input
-                      type="datetime-local"
-                      required
-                      value={endAt}
-                      onChange={(e) => setEndAt(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-              )}
-              <div>
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-medium text-slate-600">Grupo / Cor</label>
-                    <button
-                      type="button"
-                      onClick={() => setShowNewGroup((v) => !v)}
-                      className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
-                    >
-                      + Novo grupo
-                    </button>
-                  </div>
-                  <select
-                    value={folderId}
-                    onChange={(e) => setFolderId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                    Horário
+                  </label>
+                  <input
+                    type="time"
+                    disabled={allDay}
+                    value={startAt.slice(11, 16) || '09:00'}
+                    onChange={(e) => {
+                      if (!e.target.value) return
+                      const datePart = startAt.slice(0, 10) || new Date().toISOString().slice(0, 10)
+                      handleStartAtChange(`${datePart}T${e.target.value}`)
+                    }}
+                    className="chrome-input w-full h-10 rounded-xl px-3 text-xs sm:text-sm tabular-nums disabled:opacity-40 disabled:cursor-not-allowed"
+                  />
+                </div>
+                <label className="chrome-btn-secondary inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-semibold cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={allDay}
+                    onChange={(e) => setAllDay(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[#E8E8E8] cursor-pointer"
+                  />
+                  <span>Dia inteiro</span>
+                </label>
+              </div>
+
+              {/* 3. CATEGORIA (Dinâmica com cores neon preservadas) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
+                    Categoria
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewGroup(true)}
+                    className="text-[11px] font-semibold text-[#C0C0C0] hover:text-white cursor-pointer"
                   >
-                    {folders.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
-                      </option>
-                    ))}
-                  </select>
+                    Gerenciar categorias
+                  </button>
                 </div>
-              </div>
-
-              {showNewGroup && (
-                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                  <input
-                    type="text"
-                    placeholder="Ex: Médico, Urgente..."
-                    value={newGroupName}
-                    onChange={(e) => setNewGroupName(e.target.value)}
-                    className="w-full rounded border border-slate-300 bg-white px-2.5 py-1 text-sm"
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      {FIXED_COLORS.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => setNewGroupColor(c)}
-                          className={`h-6 w-6 rounded-full border-2 cursor-pointer ${
-                            newGroupColor === c ? 'border-slate-900 scale-110' : 'border-transparent'
-                          }`}
-                          style={{ backgroundColor: c }}
-                        />
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!newGroupName.trim()) return
-                        await addFolder(newGroupName.trim(), newGroupColor)
-                        setNewGroupName('')
-                        setShowNewGroup(false)
-                      }}
-                      className="rounded bg-emerald-600 px-3 py-1 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      Adicionar
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <select
-                  value={recurrenceRule}
-                  onChange={(e) => setRecurrenceRule(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="none">Sem recorrência</option>
-                  <option value="daily">Diária</option>
-                  <option value="weekly">Semanal</option>
-                  <option value="monthly">Mensal</option>
-                  <option value="interval_hours">Personalizada (a cada X horas)</option>
-                </select>
-                {recurrenceRule === 'interval_hours' && (
-                  <input
-                    type="number"
-                    min={1}
-                    value={recurrenceInterval}
-                    onChange={(e) => setRecurrenceInterval(e.target.value)}
-                    placeholder="A cada quantas horas?"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                )}
-              </div>
-
-              {recurrenceRule !== 'none' && (
-                <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 space-y-2">
-                  <label className="block text-xs font-medium text-zinc-700">Termina em:</label>
-                  <div className="flex flex-wrap gap-2">
-                    <select
-                      value={recurrenceEndType}
-                      onChange={(e) =>
-                        setRecurrenceEndType(e.target.value as 'never' | 'date' | 'count')
-                      }
-                      className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
-                    >
-                      <option value="never">Nunca</option>
-                      <option value="date">Na data</option>
-                      <option value="count">Após X ocorrências</option>
-                    </select>
-                    {recurrenceEndType === 'date' && (
-                      <input
-                        type="date"
-                        value={recurrenceEndDate}
-                        onChange={(e) => setRecurrenceEndDate(e.target.value)}
-                        className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
-                      />
-                    )}
-                    {recurrenceEndType === 'count' && (
-                      <input
-                        type="number"
-                        min={1}
-                        value={recurrenceCount}
-                        onChange={(e) => setRecurrenceCount(e.target.value)}
-                        className="w-24 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
-                        placeholder="Ex: 10"
-                      />
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Envio direto para agenda de familiares conectados */}
-              {connections.length > 0 && (
-                <div className="rounded-lg border border-slate-200 p-3">
-                  <p className="text-xs font-semibold text-slate-700 mb-2">
-                    Enviar para a agenda de:
+                {folders.length === 0 ? (
+                  <p className="chrome-card rounded-xl px-3 py-2.5 text-xs text-[#858991]">
+                    Nenhuma categoria cadastrada. Clique em &ldquo;Gerenciar categorias&rdquo; para criar.
                   </p>
+                ) : (
                   <div className="flex flex-wrap gap-2">
-                    {connections.map((c) => {
-                      const checked = sharedMemberIds.includes(c.id)
+                    {folders.map((f) => {
+                      const selected = (folderId || folders[0]?.id) === f.id
                       return (
-                        <label
-                          key={c.id}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs cursor-pointer"
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setFolderId(f.id)}
+                          className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                            selected ? 'text-white' : 'text-[#B8BBC1] hover:text-white'
+                          }`}
+                          style={{
+                            backgroundColor: selected ? `${f.color}28` : '#0D0E11',
+                            border: `1.5px solid ${selected ? f.color : `${f.color}60`}`,
+                            boxShadow: selected
+                              ? `0 0 14px ${f.color}70, inset 0 0 8px ${f.color}30`
+                              : 'none',
+                          }}
                         >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setSharedMemberIds((prev) =>
-                                checked ? prev.filter((id) => id !== c.id) : [...prev, c.id]
-                              )
-                            }
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{
+                              backgroundColor: f.color,
+                              boxShadow: `0 0 6px ${f.color}`,
+                            }}
                           />
-                          <span>
-                            {c.nickname} ({c.connected_email})
-                          </span>
-                        </label>
+                          <span>{f.name}</span>
+                        </button>
                       )
                     })}
                   </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center rounded-lg border border-slate-200 p-3">
-                <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={alarmEnabled}
-                    onChange={(e) => setAlarmEnabled(e.target.checked)}
-                  />
-                  <span>Criar alarme com voz</span>
-                </label>
-                {alarmEnabled && (
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs text-slate-600">Horário:</label>
-                    <input
-                      type="time"
-                      value={alarmTime}
-                      onChange={(e) => setAlarmTime(e.target.value)}
-                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                    />
-                  </div>
                 )}
               </div>
 
-              <label className="inline-flex items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={allDay}
-                  onChange={(e) => setAllDay(e.target.checked)}
-                />
-                Dia inteiro
-              </label>
+              {/* 4. LOCAL E NAVEGAÇÃO (WAZE COM CONFIRMAÇÃO EXPLÍCITA) */}
+              <div className="chrome-card rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#E8E8E8]">
+                    <MapPin className="h-3.5 w-3.5 text-[#E8E8E8]" />
+                    <span>Local e Navegação</span>
+                  </label>
+                  {location.trim() && locationConfirmed && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E8E8E8]/50 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#F5F6F7]">
+                      <Check className="h-3 w-3" /> Endereço confirmado
+                    </span>
+                  )}
+                </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Digite o endereço ou cole um link de localização..."
+                    value={location}
+                    disabled={locationConfirmed}
+                    onChange={(e) => {
+                      setLocation(e.target.value)
+                      setLocationConfirmed(false)
+                    }}
+                    className="chrome-input flex-1 h-10 rounded-xl px-3.5 text-xs sm:text-sm placeholder:text-[#858991] disabled:opacity-75"
+                  />
+                  {location.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocation('')
+                        setLocationConfirmed(false)
+                      }}
+                      title="Limpar endereço"
+                      aria-label="Limpar endereço"
+                      className="chrome-btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#C0C0C0] hover:text-white cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {location.trim() && !locationConfirmed ? (
+                    <button
+                      type="button"
+                      onClick={() => setLocationConfirmed(true)}
+                      className="chrome-pill-active inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold cursor-pointer"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Confirmar endereço</span>
+                    </button>
+                  ) : location.trim() && locationConfirmed ? (
+                    <button
+                      type="button"
+                      onClick={() => setLocationConfirmed(false)}
+                      className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold cursor-pointer"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      <span>Editar</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-[#858991]">
+                      Confirme o endereço para habilitar o Waze.
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={!location.trim() || !locationConfirmed}
+                    onClick={() => {
+                      const raw = location.trim()
+                      if (!raw) return
+                      const url = /^https?:\/\//i.test(raw)
+                        ? raw
+                        : `https://waze.com/ul?q=${encodeURIComponent(raw)}&navigate=yes`
+                      window.open(url, '_blank', 'noopener,noreferrer')
+                    }}
+                    className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <Navigation className="h-3.5 w-3.5 text-[#F5F6F7]" />
+                    <span>Abrir no Waze</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 5. OBSERVAÇÕES */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1.5">
+                  Observações
+                </label>
+                <textarea
+                  placeholder="Informações adicionais, instruções ou detalhes..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  rows={3}
+                  className="chrome-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm placeholder:text-[#858991]"
+                />
+              </div>
+
+              {/* 6. BOTÕES INFERIORES: CANCELAR + SALVAR */}
+              <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                  className="chrome-btn-secondary h-11 rounded-full text-xs sm:text-sm font-bold tracking-wide uppercase cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                  disabled={savingItem}
+                  className="chrome-pill-active h-11 rounded-full text-xs sm:text-sm font-extrabold tracking-wide uppercase disabled:opacity-60 cursor-pointer"
                 >
-                  Salvar
+                  {savingItem ? 'Salvando...' : 'Salvar'}
                 </button>
               </div>
             </form>

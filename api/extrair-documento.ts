@@ -12,7 +12,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const { tipo, texto, imageBase64, mimeType } = req.body || {}
-    const validTypes = ['boleto', 'consulta', 'receita', 'agenda', 'fatura']
+    const validTypes = ['boleto', 'consulta', 'receita', 'agenda', 'fatura', 'saude_inteligente']
     if ((!texto && !imageBase64) || !validTypes.includes(tipo)) {
       return res.status(400).json({ error: 'Parâmetros inválidos.' })
     }
@@ -27,6 +27,52 @@ export default async function handler(req: any, res: any) {
           mimeType,
         },
       })
+    }
+
+    if (tipo === 'saude_inteligente') {
+      parts.push({
+        text: `Analise este documento, foto, PDF, receita, exame, atestado, prontuário ou e-mail de saúde.
+Classifique-o EXATAMENTE em uma destas 10 categorias:
+CONSULTA, EXAME, MEDICAMENTO, RECEITA_MEDICA, PEDIDO_EXAME, RESULTADO_EXAME, PRONTUARIO, ATESTADO, PLANO_REEMBOLSO, OUTROS.
+
+Regras rigorosas:
+- Extraia apenas informações explicitamente presentes no documento.
+- NUNCA invente datas, dosagens, diagnósticos ou orientações ausentes.
+- Liste em uncertain_fields os nomes dos campos importantes que estavam ausentes ou ilegíveis (ex: ["data", "dosagem"]).
+- Retorne date em YYYY-MM-DD (ou string vazia se ausente) e time em HH:MM (ou string vazia se ausente).${
+          texto ? `\n\nConteúdo textual:\n${texto}` : ''
+        }`,
+      })
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              classification: { type: Type.STRING },
+              title: { type: Type.STRING },
+              doctor_name: { type: Type.STRING },
+              specialty: { type: Type.STRING },
+              location: { type: Type.STRING },
+              date: { type: Type.STRING },
+              time: { type: Type.STRING },
+              medication_name: { type: Type.STRING },
+              dosage: { type: Type.STRING },
+              frequency: { type: Type.STRING },
+              prep_notes: { type: Type.STRING },
+              summary: { type: Type.STRING },
+              uncertain_fields: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['classification', 'title'],
+          },
+        },
+      })
+      return res.status(200).json(JSON.parse(response.text || '{}'))
     }
 
     if (tipo === 'boleto') {

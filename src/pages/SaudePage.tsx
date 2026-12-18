@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CalendarCheck, Camera, FileText, Mail, Pill, Plus, Stethoscope, Trash2 } from 'lucide-react'
+import { CalendarCheck, Camera, FileText, Mail, Pill, Plus, Sparkles, Stethoscope, Trash2 } from 'lucide-react'
 import { CrohnModule } from '../components/CrohnModule'
+import { HealthSmartIntakeModal } from '../components/HealthSmartIntakeModal'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
@@ -26,6 +27,7 @@ export function SaudePage() {
   const [loading, setLoading] = useState(true)
 
   // Modals
+  const [showSmartAIModal, setShowSmartAIModal] = useState(false)
   const [showApptModal, setShowApptModal] = useState(false)
   const [showEmailModal, setShowEmailModal] = useState(false)
   const [showMedModal, setShowMedModal] = useState(false)
@@ -417,40 +419,40 @@ export function SaudePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer">
-            <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>{extracting ? 'Lendo dados da imagem...' : 'Escanear Foto / Print'}</span>
-            <input
-              type="file"
-              accept="image/*,.pdf"
-              capture="environment"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) handleScanAppointmentFile(file)
-                e.target.value = ''
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() => setShowEmailModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
-          >
-            <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Importar de E-mail</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowApptModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Nova Consulta</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowSmartAIModal(true)}
+          className="chrome-panel group inline-flex items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-all duration-150 hover:brightness-110 active:scale-[0.99] cursor-pointer w-full sm:w-auto"
+        >
+          <span className="chrome-pill-active flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+            <Sparkles className="h-5 w-5 text-[#08090B]" strokeWidth={2.2} />
+          </span>
+          <div className="min-w-0">
+            <span className="block text-xs sm:text-sm font-extrabold tracking-wide uppercase bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
+              IA Inteligente
+            </span>
+            <span className="block text-[11px] text-[#B8BBC1] leading-snug">
+              Envie documentos e deixe a IA organizar sua saúde.
+            </span>
+          </div>
+        </button>
       </div>
+
+      {user && (
+        <HealthSmartIntakeModal
+          open={showSmartAIModal}
+          onClose={() => setShowSmartAIModal(false)}
+          userId={user.id}
+          defaultMemberId={members[0]?.id || ''}
+          healthFolderId={
+            folders.find((f) => f.name.toLowerCase().includes('saúd') || f.name.toLowerCase().includes('saud'))
+              ?.id || null
+          }
+          existingTitles={[...records.map((r) => r.title), ...appointments.map((a) => a.doctor_name)]}
+          onSaved={loadAll}
+          onOpenManualAppointment={() => setShowApptModal(true)}
+        />
+      )}
 
       {/* Dashboard de Saúde */}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">

@@ -1,7 +1,84 @@
 import { neon } from '@neondatabase/serverless'
-import { parseIcsText } from './importar-google-agenda'
 
-export default async function handler(req: any, res: any) {
+interface ParsedIcsEvent {
+  uid: string
+  title: string
+  description: string | null
+  start_at: string
+  end_at: string | null
+  all_day: boolean
+}
+
+function parseIcsDate(raw: string): { iso: string; allDay: boolean } | null {
+  const clean = raw.trim()
+  if (/^\d{8}$/.test(clean)) {
+    const y = clean.slice(0, 4)
+    const m = clean.slice(4, 6)
+    const d = clean.slice(6, 8)
+    return { iso: new Date(`${y}-${m}-${d}T09:00:00-03:00`).toISOString(), allDay: true }
+  }
+  const match = clean.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/)
+  if (match) {
+    const [, y, m, d, hh, mm, ss, z] = match
+    const date = new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}${z || '-03:00'}`)
+    if (!isNaN(date.getTime())) return { iso: date.toISOString(), allDay: false }
+  }
+  return null
+}
+
+function parseIcsFutureEvents(icsText: string): ParsedIcsEvent[] {
+  const unfolded = icsText.replace(/\r?\n[ \t]/g, '')
+  const blocks = unfolded.split('BEGIN:VEVENT').slice(1)
+  const events: ParsedIcsEvent[] = []
+  const nowBr = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }))
+  const todayStart = new Date(nowBr.getFullYear(), nowBr.getMonth(), nowBr.getDate(), 0, 0, 0, 0)
+
+  for (const block of blocks) {
+    const endIdx = block.indexOf('END:VEVENT')
+    const content = endIdx >= 0 ? block.slice(0, endIdx) : block
+    const lines = content.split(/\r?\n/)
+
+    let uid = ''
+    let title = ''
+    let description: string | null = null
+    let startRaw = ''
+    let endRaw = ''
+    let status = ''
+
+    for (const line of lines) {
+      if (line.startsWith('UID:')) uid = line.slice(4).trim()
+      else if (line.startsWith('SUMMARY:')) title = line.slice(8).trim()
+      else if (line.startsWith('STATUS:')) status = line.slice(7).trim()
+      else if (line.startsWith('DESCRIPTION:')) {
+        description = line.slice(12).replace(/\\n/g, '\n').trim() || null
+      } else if (line.startsWith('DTSTART')) {
+        const idx = line.indexOf(':')
+        if (idx >= 0) startRaw = line.slice(idx + 1).trim()
+      } else if (line.startsWith('DTEND')) {
+        const idx = line.indexOf(':')
+        if (idx >= 0) endRaw = line.slice(idx + 1).trim()
+      }
+    }
+
+    if (status === 'CANCELLED') continue
+    const parsedStart = parseIcsDate(startRaw)
+    if (!title || !parsedStart) continue
+    if (new Date(parsedStart.iso) < todayStart) continue
+    const parsedEnd = endRaw ? parseIcsDate(endRaw) : null
+
+    events.push({
+      uid: uid || `${title}-${parsedStart.iso}`,
+      title,
+      description,
+      start_at: parsedStart.iso,
+      end_at: parsedEnd ? parsedEnd.iso : null,
+      all_day: parsedStart.allDay,
+    })
+  }
+  return events
+}
+
+export default async function handler(_req: any, res: any) {
   const databaseUrl = process.env.DATABASE_URL
   const icsUrl = process.env.GOOGLE_ICAL_URL
   const userId = process.env.GOOGLE_SYNC_USER_ID || '24748b5e-2260-4086-a61d-3a4b934ee824'
@@ -19,12 +96,7 @@ export default async function handler(req: any, res: any) {
       return res.status(502).json({ ok: false, error: 'Falha ao buscar feed iCal do Google.' })
     }
     const text = await response.text()
-    const parsed = parseIcsText(text)
-
-    // Somente eventos a partir de hoje (America/Sao_Paulo)
-    const nowBr = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }))
-    const todayStart = new Date(nowBr.getFullYear(), nowBr.getMonth(), nowBr.getDate(), 0, 0, 0, 0)
-    const futureEvents = parsed.filter((ev) => new Date(ev.start_at) >= todayStart)
+    const futureEvents = parseIcsFutureEvents(text)
 
     const sql = neon(databaseUrl)
     const existingRows = await sql`

@@ -384,6 +384,12 @@ export function AgendaPage() {
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   })
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null)
+  const [undoCompletedNotice, setUndoCompletedNotice] = useState<{
+    id: string
+    title: string
+    token: number
+  } | null>(null)
+  const undoTimerRef = useRef<number | null>(null)
   const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null)
   const [touchDragGhost, setTouchDragGhost] = useState<{
     item: AgendaItem
@@ -627,11 +633,23 @@ export function AgendaPage() {
     setModalFormError('')
     setEditingItemId(null)
     setEditingSharedFrom(null)
+    setQuickAiText('')
+    setQuickAiSuccess('')
+    setQuickAiError('')
     setTitle('')
     setDescription('')
     setLocation('')
     setLocationConfirmed(false)
     setAllDay(false)
+    setFolderId('')
+    setSharedMemberIds([])
+    setRecurrenceRule('none')
+    setRecurrenceInterval('1')
+    setRecurrenceUnit('weekly')
+    setRecurrenceWeekdays([])
+    setRecurrenceEndType('never')
+    setRecurrenceEndDate('')
+    setRecurrenceCount('')
     setAlarmEnabled(false)
     const d = date ? new Date(date) : new Date()
     if (d.getHours() === 0 && d.getMinutes() === 0) d.setHours(9, 0, 0, 0)
@@ -933,6 +951,17 @@ export function AgendaPage() {
   async function handleToggleComplete(item: AgendaItem) {
     const nextCompleted = !item.is_completed
     const completedAt = nextCompleted ? new Date().toISOString() : null
+    if (nextCompleted) {
+      const token = Date.now()
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
+      setUndoCompletedNotice({ id: item.id, title: item.title, token })
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoCompletedNotice((prev) => (prev && prev.token === token ? null : prev))
+      }, 5000)
+    } else if (undoCompletedNotice?.id === item.id) {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
+      setUndoCompletedNotice(null)
+    }
     setItems((prev) =>
       prev.map((i) =>
         i.id === item.id ? { ...i, is_completed: nextCompleted, completed_at: completedAt } : i
@@ -1522,6 +1551,19 @@ export function AgendaPage() {
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
+                  {(viewMode === 'month' || viewMode === 'week') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const today = new Date()
+                        setReferenceDate(today)
+                        setSelectedMobileDay(today)
+                      }}
+                      className="chrome-btn-secondary h-8 shrink-0 rounded-full px-2 text-[10px] font-bold uppercase tracking-wide text-[#F4F4F4] cursor-pointer"
+                    >
+                      Hoje
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1619,6 +1661,19 @@ export function AgendaPage() {
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
+                {(viewMode === 'month' || viewMode === 'week') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const today = new Date()
+                      setReferenceDate(today)
+                      setSelectedMobileDay(today)
+                    }}
+                    className="chrome-btn-secondary h-9 rounded-full px-3 text-xs font-bold uppercase tracking-wide text-[#F4F4F4] hover:brightness-110 transition-all cursor-pointer"
+                  >
+                    Hoje
+                  </button>
+                )}
               </div>
 
               {/* C. Seletor Semana | Mês + D. Sync Google (ícone) + E. + Criar (Prata Cromada Intensa) */}
@@ -2065,14 +2120,16 @@ export function AgendaPage() {
                     >
                       <div className="flex items-center justify-between mb-1 sm:mb-1.5">
                         <span
-                          className={`text-xs sm:text-sm font-extrabold tabular-nums leading-none ${
-                            isToday ? 'text-[#08090B]' : 'text-[#F4F4F4]'
+                          className={`text-xs sm:text-sm font-black tabular-nums leading-none ${
+                            isToday
+                              ? 'inline-flex h-6 min-w-[24px] items-center justify-center rounded-md bg-gradient-to-b from-[#FFFFFF] via-[#DCE0E6] to-[#9FA5AE] px-1.5 text-[#08090B] shadow-[0_1px_4px_rgba(0,0,0,0.65)] ring-1 ring-black/30'
+                              : 'text-[#F4F4F4]'
                           }`}
                         >
                           {day.getDate()}
                         </span>
                         {isToday && (
-                          <span className="hidden sm:inline-block rounded-full bg-[#08090B]/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#F5F6F7]">
+                          <span className="hidden sm:inline-block rounded-full bg-gradient-to-b from-[#FFFFFF] to-[#BFC4CC] px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-[#08090B] shadow-sm">
                             Hoje
                           </span>
                         )}
@@ -2173,10 +2230,11 @@ export function AgendaPage() {
                                   : 'cursor-grab'
                               }`}
                               style={{
-                                background: `linear-gradient(90deg, ${color}38 0%, ${isToday ? '#08090B' : '#0D0E11'} 88%)`,
-                                border: `1.5px solid ${color}`,
-                                color: '#F4F4F4',
-                                boxShadow: `0 0 10px ${color}66, inset 2px 0 8px ${color}40`,
+                                background: `linear-gradient(90deg, ${color}52 0%, ${color}24 55%, #0A0B0F 100%)`,
+                                border: `2px solid ${color}`,
+                                color: '#FFFFFF',
+                                boxShadow: `0 0 12px ${color}7A, inset 3px 0 10px ${color}55`,
+                                textShadow: '0 1px 2px rgba(0,0,0,0.85)',
                               }}
                               title={timeStr ? `${timeStr} ${item.title}` : item.title}
                             >
@@ -2410,17 +2468,17 @@ export function AgendaPage() {
                                       item.is_completed || isOverdue ? 'opacity-55' : ''
                                     }`}
                                     style={{
-                                      background: `linear-gradient(90deg, ${accent}28 0%, ${accent}10 38%, rgba(13,14,17,0.92) 100%)`,
-                                      border: `1.5px solid ${accent}88`,
-                                      boxShadow: `inset 10px 0 28px -12px ${accent}, 0 0 16px -4px ${accent}55, 0 10px 24px -14px rgba(0,0,0,0.92)`,
+                                      background: `linear-gradient(90deg, ${accent}38 0%, ${accent}18 42%, rgba(10,11,15,0.95) 100%)`,
+                                      border: `2px solid ${accent}`,
+                                      boxShadow: `inset 12px 0 32px -12px ${accent}, 0 0 20px -4px ${accent}75, 0 10px 24px -14px rgba(0,0,0,0.92)`,
                                     }}
                                   >
                                     <span
                                       aria-hidden="true"
-                                      className="absolute left-0 top-1 bottom-1 w-2 rounded-r-full"
+                                      className="absolute left-0 top-1 bottom-1 w-2.5 rounded-r-full"
                                       style={{
                                         backgroundColor: accent,
-                                        boxShadow: `0 0 16px ${accent}`,
+                                        boxShadow: `0 0 18px ${accent}`,
                                       }}
                                     />
                                     <div className="flex items-start justify-between gap-2.5 min-w-0 flex-1">
@@ -2497,15 +2555,15 @@ export function AgendaPage() {
                                         <button
                                           type="button"
                                           onClick={() => handleToggleComplete(item)}
-                                          title={item.is_completed ? 'Reabrir' : 'Concluir'}
-                                          aria-label={item.is_completed ? 'Reabrir' : 'Concluir'}
+                                          title={item.is_completed ? 'Desfazer conclusão' : 'Concluir'}
+                                          aria-label={item.is_completed ? 'Desfazer conclusão' : 'Concluir'}
                                           className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all cursor-pointer ${
                                             item.is_completed
                                               ? 'border-[#00FF88] bg-[#00FF88]/20 text-[#00FF88] shadow-[0_0_8px_rgba(0,255,136,0.45)]'
-                                              : 'border-[#00FF88]/50 bg-[#0D0E11]/90 text-[#00FF88] hover:bg-[#00FF88]/15'
+                                              : 'border-[#C0C0C0]/60 bg-[#0D0E11]/90 text-transparent hover:border-[#E8E8E8]'
                                           }`}
                                         >
-                                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                          {item.is_completed && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
                                         </button>
                                         <button
                                           type="button"
@@ -2560,11 +2618,13 @@ export function AgendaPage() {
 
           const pendingCount = allListTasks.filter((t) => !t.is_completed).length
           const completedCount = allListTasks.filter((t) => t.is_completed).length
-          const visibleListTasks = allListTasks.filter((t) => {
-            if (listStatusFilter === 'pending') return !t.is_completed
-            if (listStatusFilter === 'completed') return t.is_completed
-            return true
-          })
+          const visibleListTasks = allListTasks
+            .filter((t) => {
+              if (listStatusFilter === 'pending') return !t.is_completed
+              if (listStatusFilter === 'completed') return t.is_completed
+              return true
+            })
+            .sort((a, b) => Number(a.is_completed) - Number(b.is_completed))
 
           return (
             <div className="space-y-4">
@@ -2722,12 +2782,12 @@ export function AgendaPage() {
                           </div>
                         </div>
 
-                        {/* Ação Principal: COLOCAR NA AGENDA (abre formulário completo Novo Compromisso / Tarefa antes de transferir) */}
+                        {/* Ação Principal: COLOCAR NA AGENDA (unificado com o pop-up Editar Tarefa) */}
                         {!item.is_completed && (
                           <div className="pt-2 border-t border-white/10 flex justify-end">
                             <button
                               type="button"
-                              onClick={() => openConvertListToAgendaModal(item)}
+                              onClick={() => openEditListModal(item)}
                               className="chrome-pill-active inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-extrabold tracking-wide uppercase cursor-pointer"
                             >
                               <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2.25} />
@@ -2992,11 +3052,18 @@ export function AgendaPage() {
                     d.getDate() === mobileDayDetailDate.getDate()
                   )
                 })
-                const mobileAllDay = mobileTasks.filter((t) => t.all_day)
-                const mobileTimed = mobileTasks
-                  .filter((t) => !t.all_day)
+                const mobilePendingAllDay = mobileTasks.filter((t) => !t.is_completed && t.all_day)
+                const mobilePendingTimed = mobileTasks
+                  .filter((t) => !t.is_completed && !t.all_day)
                   .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
-                const orderedMobileTasks = [...mobileAllDay, ...mobileTimed]
+                const mobileCompleted = mobileTasks
+                  .filter((t) => t.is_completed)
+                  .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+                const orderedMobileTasks = [
+                  ...mobilePendingAllDay,
+                  ...mobilePendingTimed,
+                  ...mobileCompleted,
+                ]
 
                 return (
                   <>
@@ -3105,15 +3172,15 @@ export function AgendaPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleToggleComplete(item)}
-                                    title={item.is_completed ? 'Reabrir' : 'Concluir'}
-                                    aria-label={item.is_completed ? 'Reabrir' : 'Concluir'}
+                                    title={item.is_completed ? 'Desfazer conclusão' : 'Concluir'}
+                                    aria-label={item.is_completed ? 'Desfazer conclusão' : 'Concluir'}
                                     className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all cursor-pointer ${
                                       item.is_completed
                                         ? 'border-[#00FF88] bg-[#00FF88]/20 text-[#00FF88] shadow-[0_0_8px_rgba(0,255,136,0.45)]'
-                                        : 'border-[#00FF88]/50 bg-[#0D0E11]/90 text-[#00FF88] hover:bg-[#00FF88]/15'
+                                        : 'border-[#C0C0C0]/60 bg-[#0D0E11]/90 text-transparent hover:border-[#E8E8E8]'
                                     }`}
                                   >
-                                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                    {item.is_completed && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
                                   </button>
                                   <button
                                     type="button"
@@ -3144,6 +3211,27 @@ export function AgendaPage() {
                         })
                       )}
                     </div>
+
+                    {undoCompletedNotice && (
+                      <div className="chrome-panel flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs text-[#F4F4F4] border border-[#00FF88]/50">
+                        <span className="truncate font-semibold">Evento concluído</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const notice = undoCompletedNotice
+                            if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
+                            setUndoCompletedNotice(null)
+                            const target = items.find((i) => i.id === notice.id)
+                            if (target && target.is_completed) {
+                              handleToggleComplete(target)
+                            }
+                          }}
+                          className="chrome-pill-active shrink-0 h-7 rounded-full px-3 text-[11px] font-extrabold uppercase tracking-wide text-[#08090B] cursor-pointer"
+                        >
+                          Desfazer
+                        </button>
+                      </div>
+                    )}
 
                     {/* Ações inferiores: Adicionar compromisso + Ver no calendário mensal */}
                     <div className="pt-3 space-y-2.5">
@@ -3195,6 +3283,120 @@ export function AgendaPage() {
                 return itemDay.getTime() === targetDay.getTime()
               })
 
+              const pendingTasks = dayTasks
+                .filter((t) => !t.is_completed)
+                .sort((a, b) => {
+                  if (a.all_day && !b.all_day) return -1
+                  if (!a.all_day && b.all_day) return 1
+                  return new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+                })
+              const completedTasks = dayTasks
+                .filter((t) => t.is_completed)
+                .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+
+              const renderDayModalCard = (item: AgendaItem, isDone: boolean) => {
+                const folder = folders.find((f) => f.id === item.folder_id)
+                const accent = folder?.color || '#00E5FF'
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      setSelectedDayForModal(null)
+                      openEditModal(item)
+                    }}
+                    className={`chrome-card relative flex items-center justify-between gap-3 rounded-xl pl-4 pr-3 py-3 cursor-pointer overflow-hidden transition-all ${
+                      isDone ? 'bg-[#0B0C0F]/90' : ''
+                    }`}
+                    style={
+                      isDone
+                        ? {
+                            background: `linear-gradient(90deg, ${accent}10 0%, rgba(11,12,15,0.95) 60%)`,
+                            border: `1px solid ${accent}40`,
+                            boxShadow: 'inset 4px 0 12px -8px rgba(0,0,0,0.9)',
+                          }
+                        : {
+                            background: `linear-gradient(90deg, ${accent}26 0%, ${accent}0D 40%, rgba(13,14,17,0.94) 100%)`,
+                            border: `1.5px solid ${accent}88`,
+                            boxShadow: `inset 8px 0 22px -12px ${accent}, 0 0 14px -4px ${accent}50`,
+                          }
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 top-1.5 bottom-1.5 rounded-r-full ${
+                        isDone ? 'w-1 opacity-45' : 'w-2'
+                      }`}
+                      style={{
+                        backgroundColor: accent,
+                        boxShadow: isDone ? 'none' : `0 0 14px ${accent}`,
+                      }}
+                    />
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleToggleComplete(item)
+                        }}
+                        title={isDone ? 'Desfazer conclusão' : 'Concluir'}
+                        aria-label={isDone ? 'Desfazer conclusão' : 'Concluir'}
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all cursor-pointer ${
+                          isDone
+                            ? 'border-[#00FF88] bg-[#00FF88]/20 text-[#00FF88] shadow-[0_0_8px_rgba(0,255,136,0.45)]'
+                            : 'border-[#C0C0C0]/65 bg-[#0D0E11]/90 text-transparent hover:border-[#E8E8E8]'
+                        }`}
+                      >
+                        {isDone && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                      </button>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-sm font-bold truncate ${
+                            isDone ? 'line-through text-[#B8BBC1]' : 'text-[#F4F4F4]'
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                        <p
+                          className={`text-xs tabular-nums ${
+                            isDone ? 'text-[#858991]' : 'text-[#E8E8E8]'
+                          }`}
+                        >
+                          {item.all_day
+                            ? 'Dia inteiro'
+                            : new Date(item.start_at).toLocaleTimeString('pt-BR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                          {folder ? ` • ${folder.name}` : ''}
+                        </p>
+                        {item.description && (
+                          <p
+                            className={`text-xs truncate mt-0.5 ${
+                              isDone ? 'text-[#777B82]' : 'text-[#B8BBC1]'
+                            }`}
+                          >
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div
+                      className="flex items-center gap-1 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteItem(item.id)}
+                        className="rounded px-1.5 py-0.5 text-[11px] font-medium text-[#FF334F] hover:bg-[#FF334F]/15 cursor-pointer"
+                        title="Excluir evento"
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  </div>
+                )
+              }
+
               return (
                 <>
                   <div className="flex items-center justify-between gap-3">
@@ -3227,89 +3429,59 @@ export function AgendaPage() {
                       Nenhuma tarefa ou compromisso para este dia.
                     </div>
                   ) : (
-                    <div className="space-y-2.5">
-                      {dayTasks.map((item) => {
-                        const folder = folders.find((f) => f.id === item.folder_id)
-                        const accent = folder?.color || '#00E5FF'
-                        return (
-                          <div
-                            key={item.id}
-                            onClick={() => {
-                              setSelectedDayForModal(null)
-                              openEditModal(item)
-                            }}
-                            className={`chrome-card relative flex items-center justify-between gap-3 rounded-xl pl-4 pr-3 py-3 cursor-pointer overflow-hidden ${
-                              item.is_completed ? 'opacity-50' : ''
-                            }`}
-                            style={{
-                              boxShadow: `inset 6px 0 18px -10px ${accent}`,
-                            }}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="absolute left-0 top-1.5 bottom-1.5 w-1.5 rounded-r-full"
-                              style={{
-                                backgroundColor: accent,
-                                boxShadow: `0 0 10px ${accent}`,
-                              }}
-                            />
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleToggleComplete(item)
-                                }}
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 cursor-pointer ${
-                                  item.is_completed
-                                    ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
-                                    : 'border-[#858991] hover:border-[#E8E8E8]'
-                                }`}
-                                aria-label="Concluir"
-                              >
-                                {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
-                              </button>
-                              <div className="min-w-0">
-                                <p
-                                  className={`text-sm font-bold truncate ${
-                                    item.is_completed ? 'line-through text-[#858991]' : ''
-                                  }`}
-                                  style={{ color: item.is_completed ? undefined : accent }}
-                                >
-                                  {item.title}
-                                </p>
-                                <p className="text-xs text-[#F4F4F4] tabular-nums">
-                                  {item.all_day
-                                    ? 'Dia inteiro'
-                                    : new Date(item.start_at).toLocaleTimeString('pt-BR', {
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                      })}
-                                  {folder ? ` • ${folder.name}` : ''}
-                                </p>
-                                {item.description && (
-                                  <p className="text-xs text-[#B8BBC1] truncate mt-0.5">
-                                    {item.description}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <div
-                              className="flex items-center gap-1 shrink-0"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteItem(item.id)}
-                                className="rounded px-1.5 py-0.5 text-[11px] font-medium text-[#FF334F] hover:bg-[#FF334F]/15 cursor-pointer"
-                                title="Excluir evento"
-                              >
-                                Excluir
-                              </button>
-                            </div>
+                    <div className="space-y-4">
+                      {pendingTasks.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#E8E8E8]">
+                              Pendentes ({pendingTasks.length})
+                            </span>
+                            <div className="flex-1 h-px bg-gradient-to-r from-[#C0C0C0]/35 to-transparent" />
                           </div>
-                        )
-                      })}
+                          <div className="space-y-2">
+                            {pendingTasks.map((item) => renderDayModalCard(item, false))}
+                          </div>
+                        </div>
+                      )}
+
+                      {pendingTasks.length > 0 && completedTasks.length > 0 && (
+                        <div className="h-px bg-gradient-to-r from-transparent via-[#C0C0C0]/35 to-transparent" />
+                      )}
+
+                      {completedTasks.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#858991]">
+                              Concluídos ({completedTasks.length})
+                            </span>
+                            <div className="flex-1 h-px bg-gradient-to-r from-[#777B82]/30 to-transparent" />
+                          </div>
+                          <div className="space-y-2">
+                            {completedTasks.map((item) => renderDayModalCard(item, true))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {undoCompletedNotice && (
+                    <div className="mt-3 chrome-panel flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs text-[#F4F4F4] border border-[#00FF88]/50">
+                      <span className="truncate font-semibold">Evento concluído</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const notice = undoCompletedNotice
+                          if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
+                          setUndoCompletedNotice(null)
+                          const target = items.find((i) => i.id === notice.id)
+                          if (target && target.is_completed) {
+                            handleToggleComplete(target)
+                          }
+                        }}
+                        className="chrome-pill-active shrink-0 h-7 rounded-full px-3 text-[11px] font-extrabold uppercase tracking-wide text-[#08090B] cursor-pointer"
+                      >
+                        Desfazer
+                      </button>
                     </div>
                   )}
 

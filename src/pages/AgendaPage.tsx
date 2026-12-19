@@ -4,6 +4,13 @@ import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
 import { getLocalDateString } from '../lib/localDate'
 import {
+  buildWhatsAppUrl,
+  findSimilarEvents,
+  isDeviceContactPickerSupported,
+  pickDeviceContact,
+  type AgendaItemWithContact,
+} from '../lib/contactMemory'
+import {
   ArrowLeft,
   Bell,
   Briefcase,
@@ -21,10 +28,12 @@ import {
   Info,
   LayoutGrid,
   MapPin,
+  MessageCircle,
   Mic,
   MicOff,
   Navigation,
   Pencil,
+  Phone,
   RefreshCw,
   Repeat,
   Search,
@@ -112,6 +121,11 @@ export function AgendaPage() {
   const aiImageInputRef = useRef<HTMLInputElement>(null)
   const timeInputRef = useRef<HTMLInputElement>(null)
   const [locationConfirmed, setLocationConfirmed] = useState(false)
+  const [contactName, setContactName] = useState('')
+  const [contactPhone, setContactPhone] = useState('')
+  const [memoryDismissed, setMemoryDismissed] = useState(false)
+  const [memoryIndex, setMemoryIndex] = useState(0)
+  const [showMemoryPicker, setShowMemoryPicker] = useState(false)
   const [savingItem, setSavingItem] = useState(false)
 
   // Aba Listas (tarefas sem data/horário)
@@ -773,6 +787,25 @@ export function AgendaPage() {
     })
   }, [expandedItems, participantsMap, selectedMemberId, selectedCategoryId, selectedCategoryIds, visibleFolderIds, agendaSearch])
 
+  const memoryMatches = useMemo(() => {
+    if (editingItemId || convertingListTaskId || memoryDismissed) return []
+    return findSimilarEvents(title, items as AgendaItemWithContact[])
+  }, [title, items, editingItemId, convertingListTaskId, memoryDismissed])
+
+  function applyMemoryMatch(match: AgendaItemWithContact) {
+    if (match.location) {
+      setLocation(match.location)
+      setLocationConfirmed(true)
+    }
+    if (match.contact_name) setContactName(match.contact_name)
+    if (match.contact_phone) setContactPhone(match.contact_phone)
+    if (match.folder_id) setFolderId(match.folder_id)
+    if (match.description && !description.trim()) setDescription(match.description)
+    setMemoryDismissed(true)
+    setShowMemoryPicker(false)
+    showToastMessage('ok', 'Informações anteriores aplicadas. Revise data e horário antes de salvar.')
+  }
+
   const monthWeeks = useMemo(() => {
     const year = referenceDate.getFullYear()
     const month = referenceDate.getMonth()
@@ -826,6 +859,11 @@ export function AgendaPage() {
     setDescription('')
     setLocation('')
     setLocationConfirmed(false)
+    setContactName('')
+    setContactPhone('')
+    setMemoryDismissed(false)
+    setMemoryIndex(0)
+    setShowMemoryPicker(false)
     setAllDay(false)
     setFolderId('')
     setSharedMemberIds([])
@@ -873,6 +911,10 @@ export function AgendaPage() {
     setDescription(item.description || '')
     setLocation(item.location || '')
     setLocationConfirmed(Boolean(item.location?.trim()))
+    const withContact = item as AgendaItemWithContact
+    setContactName(withContact.contact_name || '')
+    setContactPhone(withContact.contact_phone || '')
+    setMemoryDismissed(true)
     const d = new Date(item.start_at)
     const end = item.end_at ? new Date(item.end_at) : new Date(d.getTime() + 3600000)
     setStartAt(toLocalInput(d))
@@ -1354,6 +1396,8 @@ export function AgendaPage() {
       title: title.trim(),
       description: description.trim() || null,
       location: location.trim() || null,
+      contact_name: contactName.trim() || null,
+      contact_phone: contactPhone.trim() || null,
       start_at: new Date(effectiveStartAt).toISOString(),
       end_at:
         !convertingListTaskId && endAt
@@ -1382,6 +1426,8 @@ export function AgendaPage() {
         title: payload.title,
         description: payload.description,
         location: payload.location,
+        contact_name: payload.contact_name,
+        contact_phone: payload.contact_phone,
         start_at: payload.start_at,
         end_at: payload.end_at,
         all_day: payload.all_day,
@@ -3123,6 +3169,36 @@ export function AgendaPage() {
                                             Local: {item.location}
                                           </p>
                                         )}
+                                        {(() => {
+                                          const c = item as AgendaItemWithContact
+                                          if (!c.contact_name && !c.contact_phone) return null
+                                          const waUrl = c.contact_phone ? buildWhatsAppUrl(c.contact_phone) : null
+                                          return (
+                                            <div
+                                              className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#E8E8E8]"
+                                              onClick={(e) => e.stopPropagation()}
+                                            >
+                                              <span className="inline-flex items-center gap-1 text-[#B8BBC1]">
+                                                <Phone className="h-3 w-3 text-[#C0C0C0]" />
+                                                <span>
+                                                  {c.contact_name || 'Responsável'}
+                                                  {c.contact_phone ? ` • ${c.contact_phone}` : ''}
+                                                </span>
+                                              </span>
+                                              {waUrl && (
+                                                <a
+                                                  href={waUrl}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="inline-flex items-center gap-1 rounded-full border border-[#00FF88]/60 bg-[#00FF88]/15 px-2 py-0.5 text-[10px] font-bold text-[#00FF88] hover:bg-[#00FF88]/25 transition-colors"
+                                                >
+                                                  <MessageCircle className="h-3 w-3" />
+                                                  <span>WhatsApp</span>
+                                                </a>
+                                              )}
+                                            </div>
+                                          )
+                                        })()}
                                         {item.description && (
                                           <p className="mt-0.5 text-xs text-[#858991] line-clamp-2">
                                             {item.description}
@@ -3938,6 +4014,33 @@ export function AgendaPage() {
                             {item.description}
                           </p>
                         )}
+                        {(() => {
+                          const c = item as AgendaItemWithContact
+                          if (!c.contact_name && !c.contact_phone) return null
+                          const waUrl = c.contact_phone ? buildWhatsAppUrl(c.contact_phone) : null
+                          return (
+                            <div
+                              className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span className="text-[#B8BBC1]">
+                                {c.contact_name || 'Responsável'}
+                                {c.contact_phone ? ` • ${c.contact_phone}` : ''}
+                              </span>
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#00FF88]/60 bg-[#00FF88]/15 px-2 py-0.5 text-[10px] font-bold text-[#00FF88] hover:bg-[#00FF88]/25"
+                                >
+                                  <MessageCircle className="h-2.5 w-2.5" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              )}
+                            </div>
+                          )
+                        })()}
                       </div>
                     </div>
                     <div
@@ -4456,9 +4559,93 @@ export function AgendaPage() {
                   required
                   placeholder="Nome do compromisso ou tarefa"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value)
+                    setMemoryDismissed(false)
+                    setMemoryIndex(0)
+                    setShowMemoryPicker(false)
+                  }}
                   className="chrome-input w-full h-8 sm:h-9 rounded-lg px-3 text-xs sm:text-sm placeholder:text-[#858991]"
                 />
+                {memoryMatches.length > 0 && (() => {
+                  const activeMatch = memoryMatches[memoryIndex] || memoryMatches[0]
+                  const matchFolder = folders.find((f) => f.id === activeMatch.folder_id)
+                  return (
+                    <div className="mt-2 rounded-xl border border-[#00E5FF]/55 bg-[#0D0E11] p-2.5 space-y-2 shadow-[0_0_14px_rgba(0,229,255,0.18)]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#00E5FF]">
+                          Encontramos informações de um compromisso anterior
+                        </span>
+                        <span className="text-[10px] text-[#858991] tabular-nums">
+                          Último: {new Date(activeMatch.start_at).toLocaleDateString('pt-BR')}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#E8E8E8] space-y-0.5">
+                        <p className="font-bold">{activeMatch.title}</p>
+                        {activeMatch.location && (
+                          <p className="text-[#B8BBC1] truncate">Local: {activeMatch.location}</p>
+                        )}
+                        {(activeMatch.contact_name || activeMatch.contact_phone) && (
+                          <p className="text-[#B8BBC1] truncate">
+                            Responsável: {activeMatch.contact_name || 'Contato'}
+                            {activeMatch.contact_phone ? ` (${activeMatch.contact_phone})` : ''}
+                          </p>
+                        )}
+                        {matchFolder && (
+                          <p className="text-[#B8BBC1]">Categoria: {matchFolder.name}</p>
+                        )}
+                      </div>
+                      {showMemoryPicker && memoryMatches.length > 1 && (
+                        <div className="space-y-1 pt-1 border-t border-white/10">
+                          {memoryMatches.map((m, idx) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                setMemoryIndex(idx)
+                                setShowMemoryPicker(false)
+                              }}
+                              className={`w-full text-left rounded-lg px-2 py-1 text-[11px] cursor-pointer transition-colors ${
+                                idx === memoryIndex
+                                  ? 'bg-[#00E5FF]/20 text-white font-semibold'
+                                  : 'bg-white/5 text-[#B8BBC1] hover:bg-white/10'
+                              }`}
+                            >
+                              {m.title}
+                              {m.location ? ` — ${m.location}` : ''}
+                              {m.contact_name ? ` (${m.contact_name})` : ''}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => applyMemoryMatch(activeMatch)}
+                          className="chrome-pill-active h-7 rounded-full px-3 text-[10px] font-extrabold uppercase text-[#08090B] cursor-pointer"
+                        >
+                          Usar informações anteriores
+                        </button>
+                        {memoryMatches.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowMemoryPicker((v) => !v)}
+                            className="chrome-btn-secondary h-7 rounded-full px-2.5 text-[10px] font-semibold text-[#E8E8E8] cursor-pointer"
+                          >
+                            Escolher outro ({memoryMatches.length})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setMemoryDismissed(true)}
+                          className="chrome-btn-secondary h-7 rounded-full px-2.5 text-[10px] font-semibold text-[#858991] hover:text-white cursor-pointer"
+                        >
+                          Ignorar
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* 3. DATA, HORÁRIO E DIA INTEIRO (Sempre na mesma linha) */}
@@ -4660,6 +4847,60 @@ export function AgendaPage() {
                     <Navigation className="h-3 w-3 text-[#F5F6F7]" />
                     <span>Abrir no Waze</span>
                   </button>
+                </div>
+              </div>
+
+              {/* 5A-2. PESSOA RESPONSÁVEL + WHATSAPP (Compacto) */}
+              <div className="chrome-card rounded-xl px-2.5 py-2 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
+                    Pessoa Responsável
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {isDeviceContactPickerSupported() && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const picked = await pickDeviceContact()
+                          if (picked) {
+                            if (picked.name) setContactName(picked.name)
+                            if (picked.phone) setContactPhone(picked.phone)
+                          }
+                        }}
+                        className="chrome-btn-secondary inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[10px] font-semibold text-[#E8E8E8] cursor-pointer"
+                      >
+                        <Phone className="h-2.5 w-2.5" />
+                        <span>Contatos do celular</span>
+                      </button>
+                    )}
+                    {contactPhone.trim() && buildWhatsAppUrl(contactPhone) && (
+                      <a
+                        href={buildWhatsAppUrl(contactPhone) || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-6 items-center gap-1 rounded-full border border-[#00FF88]/60 bg-[#00FF88]/15 px-2.5 text-[10px] font-bold text-[#00FF88] hover:bg-[#00FF88]/25"
+                      >
+                        <MessageCircle className="h-2.5 w-2.5" />
+                        <span>WhatsApp</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    placeholder="Nome do contato"
+                    className="chrome-input h-8 rounded-lg px-2.5 text-xs placeholder:text-[#858991]"
+                  />
+                  <input
+                    type="tel"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    placeholder="Telefone com DDD"
+                    className="chrome-input h-8 rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#858991]"
+                  />
                 </div>
               </div>
 

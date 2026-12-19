@@ -63,7 +63,9 @@ export async function handleDbRequest(body: any) {
     if (action === 'load_agenda') {
       await sql`
         ALTER TABLE public.agenda_items
-        ADD COLUMN IF NOT EXISTS recurrence_exceptions JSONB DEFAULT NULL
+        ADD COLUMN IF NOT EXISTS recurrence_exceptions JSONB DEFAULT NULL,
+        ADD COLUMN IF NOT EXISTS contact_name TEXT DEFAULT NULL,
+        ADD COLUMN IF NOT EXISTS contact_phone TEXT DEFAULT NULL
       `
       // 1. Regra prioritária: itens de dia inteiro não recorrentes com data final ultrapassada são concluídos automaticamente (idempotente)
       await sql`
@@ -131,12 +133,12 @@ export async function handleDbRequest(body: any) {
       }
       const [row] = await sql`
         INSERT INTO public.agenda_items (
-          user_id, folder_id, title, description, location, start_at, end_at, all_day,
+          user_id, folder_id, title, description, location, contact_name, contact_phone, start_at, end_at, all_day,
           recurrence_rule, recurrence_interval, recurrence_end_type, recurrence_end_date,
           recurrence_count, alarm_minutes_before, source_type
         ) VALUES (
           ${userId}, ${resolvedFolderId}, ${payload.title}, ${payload.description || null},
-          ${payload.location || null}, ${payload.start_at}, ${payload.end_at || null}, ${Boolean(payload.all_day)},
+          ${payload.location || null}, ${payload.contact_name || null}, ${payload.contact_phone || null}, ${payload.start_at}, ${payload.end_at || null}, ${Boolean(payload.all_day)},
           ${payload.recurrence_rule || 'none'}, ${payload.recurrence_interval || null},
           ${payload.recurrence_end_type || 'never'}, ${payload.recurrence_end_date || null},
           ${payload.recurrence_count || null}, ${payload.alarm_minutes_before ?? null},
@@ -154,6 +156,8 @@ export async function handleDbRequest(body: any) {
           title = COALESCE(${payload.title ?? null}, title),
           description = COALESCE(${payload.description ?? null}, description),
           location = COALESCE(${payload.location ?? null}, location),
+          contact_name = CASE WHEN ${payload.contact_name !== undefined} THEN ${payload.contact_name || null} ELSE contact_name END,
+          contact_phone = CASE WHEN ${payload.contact_phone !== undefined} THEN ${payload.contact_phone || null} ELSE contact_phone END,
           start_at = COALESCE(${payload.start_at ?? null}, start_at),
           end_at = COALESCE(${payload.end_at ?? null}, end_at),
           all_day = COALESCE(${payload.all_day ?? null}, all_day),

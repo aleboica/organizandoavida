@@ -61,6 +61,10 @@ export async function handleDbRequest(body: any) {
     }
 
     if (action === 'load_agenda') {
+      await sql`
+        ALTER TABLE public.agenda_items
+        ADD COLUMN IF NOT EXISTS recurrence_exceptions JSONB DEFAULT NULL
+      `
       // 1. Regra prioritária: itens de dia inteiro não recorrentes com data final ultrapassada são concluídos automaticamente (idempotente)
       await sql`
         UPDATE public.agenda_items
@@ -151,6 +155,10 @@ export async function handleDbRequest(body: any) {
           recurrence_end_type = COALESCE(${payload.recurrence_end_type ?? null}, recurrence_end_type),
           recurrence_end_date = ${payload.recurrence_end_date !== undefined ? payload.recurrence_end_date : null},
           recurrence_count = ${payload.recurrence_count !== undefined ? payload.recurrence_count : null},
+          recurrence_exceptions = CASE
+            WHEN ${payload.recurrence_exceptions !== undefined} THEN ${payload.recurrence_exceptions ? JSON.stringify(payload.recurrence_exceptions) : null}::jsonb
+            ELSE recurrence_exceptions
+          END,
           is_completed = COALESCE(${payload.is_completed ?? null}, is_completed),
           completed_at = ${payload.completed_at ?? null}
         WHERE id = ${payload.id} AND user_id = ${userId}

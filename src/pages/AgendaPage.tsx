@@ -266,8 +266,10 @@ export function AgendaPage() {
 
     try {
       const existing = items.find((i) => i.id === editingListItemId)
-      const targetFolderId = listFolderId || null
       const movingToAgenda = Boolean(listDate)
+      const defaultDiaADiaId =
+        folders.find((f) => f.name.trim().toLowerCase() === 'dia a dia')?.id || folders[0]?.id || null
+      const targetFolderId = listFolderId || (movingToAgenda ? defaultDiaADiaId : null)
 
       let computedStart = existing ? new Date(existing.start_at) : new Date()
       let computedEnd: Date | null = existing?.end_at ? new Date(existing.end_at) : null
@@ -384,12 +386,17 @@ export function AgendaPage() {
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   })
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null)
-  const [undoCompletedNotice, setUndoCompletedNotice] = useState<{
-    id: string
-    title: string
-    token: number
+  const [recurringDeleteTarget, setRecurringDeleteTarget] = useState<{
+    item: AgendaItem
+    scope: 'single' | 'following' | 'all'
   } | null>(null)
-  const undoTimerRef = useRef<number | null>(null)
+  const [recurringEditPending, setRecurringEditPending] = useState<{
+    item: AgendaItem
+    updatedFields: Record<string, unknown>
+    payload: Record<string, unknown>
+    scope: 'single' | 'following' | 'all'
+  } | null>(null)
+  const [processingRecurrenceAction, setProcessingRecurrenceAction] = useState(false)
   const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null)
   const [touchDragGhost, setTouchDragGhost] = useState<{
     item: AgendaItem
@@ -533,26 +540,53 @@ export function AgendaPage() {
           ? new Date(item.recurrence_end_date + 'T23:59:59')
           : null
 
+      const exc = ((item as AgendaItem & {
+        recurrence_exceptions?: {
+          deleted?: string[]
+          overrides?: Record<string, Partial<AgendaItem>>
+        } | null
+      }).recurrence_exceptions || {}) as {
+        deleted?: string[]
+        overrides?: Record<string, Partial<AgendaItem>>
+      }
+      const deletedDates = new Set(exc.deleted || [])
+      const overrides = exc.overrides || {}
+      const step = Math.max(1, Number(item.recurrence_interval) || 1)
+
+      // Verifica se a primeira ocorrência (i=0) foi excluída ou editada individualmente
+      const firstKey = getLocalDateString(new Date(item.start_at))
+      if (deletedDates.has(firstKey)) {
+        result.pop()
+      } else if (overrides[firstKey]) {
+        result[result.length - 1] = { ...result[result.length - 1], ...overrides[firstKey] }
+      }
+
       for (let i = 1; i <= maxCount; i++) {
         const nextStart = new Date(item.start_at)
-        if (item.recurrence_rule === 'daily') nextStart.setDate(nextStart.getDate() + i)
-        else if (item.recurrence_rule === 'weekly') nextStart.setDate(nextStart.getDate() + i * 7)
-        else if (item.recurrence_rule === 'monthly') nextStart.setMonth(nextStart.getMonth() + i)
+        if (item.recurrence_rule === 'daily') nextStart.setDate(nextStart.getDate() + i * step)
+        else if (item.recurrence_rule === 'weekly') nextStart.setDate(nextStart.getDate() + i * 7 * step)
+        else if (item.recurrence_rule === 'monthly') nextStart.setMonth(nextStart.getMonth() + i * step)
+        else if (item.recurrence_rule === 'yearly') nextStart.setFullYear(nextStart.getFullYear() + i * step)
         if (endDateLimit && nextStart > endDateLimit) break
+
+        const occKey = getLocalDateString(nextStart)
+        if (deletedDates.has(occKey)) continue
 
         const nextEnd = item.end_at ? new Date(item.end_at) : null
         if (nextEnd) {
-          if (item.recurrence_rule === 'daily') nextEnd.setDate(nextEnd.getDate() + i)
-          else if (item.recurrence_rule === 'weekly') nextEnd.setDate(nextEnd.getDate() + i * 7)
-          else if (item.recurrence_rule === 'monthly') nextEnd.setMonth(nextEnd.getMonth() + i)
+          if (item.recurrence_rule === 'daily') nextEnd.setDate(nextEnd.getDate() + i * step)
+          else if (item.recurrence_rule === 'weekly') nextEnd.setDate(nextEnd.getDate() + i * 7 * step)
+          else if (item.recurrence_rule === 'monthly') nextEnd.setMonth(nextEnd.getMonth() + i * step)
+          else if (item.recurrence_rule === 'yearly') nextEnd.setFullYear(nextEnd.getFullYear() + i * step)
         }
-        result.push({
+        const baseOcc: AgendaItem = {
           ...item,
           id: `${item.id}__occ_${i}`,
           start_at: nextStart.toISOString(),
           end_at: nextEnd ? nextEnd.toISOString() : null,
           is_completed: false,
-        })
+        }
+        result.push(overrides[occKey] ? { ...baseOcc, ...overrides[occKey] } : baseOcc)
       }
     }
     return result
@@ -951,17 +985,6 @@ export function AgendaPage() {
   async function handleToggleComplete(item: AgendaItem) {
     const nextCompleted = !item.is_completed
     const completedAt = nextCompleted ? new Date().toISOString() : null
-    if (nextCompleted) {
-      const token = Date.now()
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
-      setUndoCompletedNotice({ id: item.id, title: item.title, token })
-      undoTimerRef.current = window.setTimeout(() => {
-        setUndoCompletedNotice((prev) => (prev && prev.token === token ? null : prev))
-      }, 5000)
-    } else if (undoCompletedNotice?.id === item.id) {
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
-      setUndoCompletedNotice(null)
-    }
     setItems((prev) =>
       prev.map((i) =>
         i.id === item.id ? { ...i, is_completed: nextCompleted, completed_at: completedAt } : i
@@ -1042,6 +1065,8 @@ export function AgendaPage() {
       const effectiveRule = isCustom ? recurrenceUnit : recurrenceRule
       const effectiveInterval = isCustom ? Math.max(1, Number(recurrenceInterval) || 1) : 1
 
+      const defaultDiaADiaId =
+        folders.find((f) => f.name.trim().toLowerCase() === 'dia a dia')?.id || folders[0]?.id || null
       const payload = {
       user_id: user.id,
       title: title.trim(),
@@ -1053,7 +1078,7 @@ export function AgendaPage() {
           ? new Date(endAt).toISOString()
           : new Date(new Date(effectiveStartAt).getTime() + 3600000).toISOString(),
       all_day: effectiveAllDay,
-      folder_id: folderId || folders[0]?.id || null,
+      folder_id: folderId || defaultDiaADiaId,
       family_member_id: selectedMemberId !== 'all' ? selectedMemberId : null,
       recurrence_rule: effectiveRule,
       recurrence_interval: effectiveRule !== 'none' ? effectiveInterval : null,
@@ -1081,17 +1106,44 @@ export function AgendaPage() {
         folder_id: payload.folder_id,
         recurrence_rule: payload.recurrence_rule,
         recurrence_interval: payload.recurrence_interval,
+        recurrence_end_type: payload.recurrence_end_type,
+        recurrence_end_date: payload.recurrence_end_date,
+        recurrence_count: payload.recurrence_count,
         alarm_minutes_before: payload.alarm_minutes_before,
         ...(convertingListTaskId ? { source_type: 'manual' as const } : {}),
       }
-      if (!editingItemId.startsWith('local-')) {
+
+      const baseEditId = editingItemId.includes('__occ_')
+        ? editingItemId.split('__occ_')[0]
+        : editingItemId
+      const masterForEdit = items.find((i) => i.id === baseEditId)
+      const clickedOccForEdit = expandedItems.find((i) => i.id === editingItemId) || masterForEdit
+
+      if (
+        !convertingListTaskId &&
+        masterForEdit &&
+        masterForEdit.recurrence_rule &&
+        masterForEdit.recurrence_rule !== 'none' &&
+        clickedOccForEdit
+      ) {
+        setRecurringEditPending({
+          item: clickedOccForEdit,
+          updatedFields,
+          payload,
+          scope: 'single',
+        })
+        setSavingItem(false)
+        return
+      }
+
+      if (!baseEditId.startsWith('local-')) {
         const updateRes = await fetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'update_agenda',
             userId: user.id,
-            payload: { id: editingItemId, ...updatedFields },
+            payload: { id: baseEditId, ...updatedFields },
           }),
         })
         if (!updateRes.ok) {
@@ -1101,7 +1153,7 @@ export function AgendaPage() {
       }
       setItems((prev) => {
         const next = prev
-          .map((i) => (i.id === editingItemId ? { ...i, ...updatedFields } : i))
+          .map((i) => (i.id === baseEditId ? { ...i, ...updatedFields } : i))
           .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
         localStorage.setItem('hub_local_agenda_items', JSON.stringify(next))
         return next
@@ -1216,12 +1268,210 @@ export function AgendaPage() {
   }
 
   async function handleDeleteItem(id: string) {
-    setItems((prev) => prev.filter((i) => i.id !== id))
+    const baseId = id.includes('__occ_') ? id.split('__occ_')[0] : id
+    const master = items.find((i) => i.id === baseId)
+    const clickedOcc = expandedItems.find((i) => i.id === id) || master
+    if (master && master.recurrence_rule && master.recurrence_rule !== 'none' && clickedOcc) {
+      setRecurringDeleteTarget({ item: clickedOcc, scope: 'single' })
+      return
+    }
+
+    setItems((prev) => prev.filter((i) => i.id !== baseId))
     await fetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'delete_agenda', userId: user?.id, payload: { id } }),
+      body: JSON.stringify({ action: 'delete_agenda', userId: user?.id, payload: { id: baseId } }),
     })
+  }
+
+  async function handleConfirmRecurringDelete() {
+    if (!recurringDeleteTarget || !user || processingRecurrenceAction) return
+    const { item, scope } = recurringDeleteTarget
+    const baseId = item.id.includes('__occ_') ? item.id.split('__occ_')[0] : item.id
+    const master = items.find((i) => i.id === baseId)
+    if (!master) {
+      setRecurringDeleteTarget(null)
+      return
+    }
+
+    setProcessingRecurrenceAction(true)
+    try {
+      const occDateKey = getLocalDateString(new Date(item.start_at))
+      const masterDateKey = getLocalDateString(new Date(master.start_at))
+
+      if (scope === 'all' || (scope === 'following' && occDateKey <= masterDateKey)) {
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete_agenda', userId: user.id, payload: { id: baseId } }),
+        })
+        if (!res.ok) throw new Error('Falha ao excluir série.')
+        setItems((prev) => prev.filter((i) => i.id !== baseId))
+        showToastMessage('ok', 'Série recorrente excluída.')
+      } else if (scope === 'following') {
+        const prevDay = new Date(item.start_at)
+        prevDay.setDate(prevDay.getDate() - 1)
+        const endDateStr = getLocalDateString(prevDay)
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: {
+              id: baseId,
+              recurrence_end_type: 'date',
+              recurrence_end_date: endDateStr,
+            },
+          }),
+        })
+        if (!res.ok) throw new Error('Falha ao encerrar série.')
+        setItems((prev) =>
+          prev.map((i) =>
+            i.id === baseId
+              ? { ...i, recurrence_end_type: 'date' as const, recurrence_end_date: endDateStr }
+              : i
+          )
+        )
+        showToastMessage('ok', 'Esta e as próximas ocorrências foram excluídas.')
+      } else {
+        const currentExc = ((master as AgendaItem & {
+          recurrence_exceptions?: { deleted?: string[]; overrides?: Record<string, Partial<AgendaItem>> } | null
+        }).recurrence_exceptions || {}) as {
+          deleted?: string[]
+          overrides?: Record<string, Partial<AgendaItem>>
+        }
+        const nextExc = {
+          ...currentExc,
+          deleted: Array.from(new Set([...(currentExc.deleted || []), occDateKey])),
+        }
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: { id: baseId, recurrence_exceptions: nextExc },
+          }),
+        })
+        if (!res.ok) throw new Error('Falha ao excluir ocorrência.')
+        setItems((prev) =>
+          prev.map((i) => (i.id === baseId ? ({ ...i, recurrence_exceptions: nextExc } as AgendaItem) : i))
+        )
+        showToastMessage('ok', 'Ocorrência excluída.')
+      }
+      setRecurringDeleteTarget(null)
+    } catch {
+      showToastMessage('err', 'Não foi possível excluir no banco. Tente novamente.')
+    } finally {
+      setProcessingRecurrenceAction(false)
+    }
+  }
+
+  async function handleConfirmRecurringEdit() {
+    if (!recurringEditPending || !user || processingRecurrenceAction) return
+    const { item, updatedFields, payload, scope } = recurringEditPending
+    const baseId = item.id.includes('__occ_') ? item.id.split('__occ_')[0] : item.id
+    const master = items.find((i) => i.id === baseId)
+    if (!master) {
+      setRecurringEditPending(null)
+      return
+    }
+
+    setProcessingRecurrenceAction(true)
+    try {
+      const occDateKey = getLocalDateString(new Date(item.start_at))
+      const masterDateKey = getLocalDateString(new Date(master.start_at))
+
+      if (scope === 'all' || (scope === 'following' && occDateKey <= masterDateKey)) {
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: { id: baseId, ...updatedFields },
+          }),
+        })
+        if (!res.ok) throw new Error('Falha ao atualizar série.')
+        setItems((prev) => prev.map((i) => (i.id === baseId ? ({ ...i, ...updatedFields } as AgendaItem) : i)))
+        showToastMessage('ok', 'Toda a série foi atualizada.')
+      } else if (scope === 'following') {
+        const prevDay = new Date(item.start_at)
+        prevDay.setDate(prevDay.getDate() - 1)
+        const endDateStr = getLocalDateString(prevDay)
+        const truncRes = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: { id: baseId, recurrence_end_type: 'date', recurrence_end_date: endDateStr },
+          }),
+        })
+        if (!truncRes.ok) throw new Error('Falha ao encerrar série anterior.')
+        const createRes = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'create_agenda', userId: user.id, payload }),
+        })
+        const createJson = await createRes.json()
+        if (!createRes.ok || !createJson.row) throw new Error('Falha ao criar nova série.')
+        setItems((prev) => [
+          ...prev.map((i) =>
+            i.id === baseId
+              ? { ...i, recurrence_end_type: 'date' as const, recurrence_end_date: endDateStr }
+              : i
+          ),
+          createJson.row as AgendaItem,
+        ])
+        showToastMessage('ok', 'Esta e as próximas ocorrências foram atualizadas.')
+      } else {
+        const currentExc = ((master as AgendaItem & {
+          recurrence_exceptions?: { deleted?: string[]; overrides?: Record<string, Partial<AgendaItem>> } | null
+        }).recurrence_exceptions || {}) as {
+          deleted?: string[]
+          overrides?: Record<string, Partial<AgendaItem>>
+        }
+        const nextExc = {
+          ...currentExc,
+          overrides: {
+            ...(currentExc.overrides || {}),
+            [occDateKey]: {
+              title: updatedFields.title as string,
+              description: updatedFields.description as string | null,
+              location: updatedFields.location as string | null,
+              start_at: updatedFields.start_at as string,
+              end_at: updatedFields.end_at as string | null,
+              all_day: updatedFields.all_day as boolean,
+              folder_id: updatedFields.folder_id as string | null,
+            },
+          },
+        }
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: { id: baseId, recurrence_exceptions: nextExc },
+          }),
+        })
+        if (!res.ok) throw new Error('Falha ao atualizar ocorrência.')
+        setItems((prev) =>
+          prev.map((i) => (i.id === baseId ? ({ ...i, recurrence_exceptions: nextExc } as AgendaItem) : i))
+        )
+        showToastMessage('ok', 'Ocorrência atualizada.')
+      }
+
+      setRecurringEditPending(null)
+      setEditingItemId(null)
+      setShowModal(false)
+    } catch {
+      showToastMessage('err', 'Não foi possível salvar no banco. Tente novamente.')
+    } finally {
+      setProcessingRecurrenceAction(false)
+    }
   }
 
   async function handleSyncGoogleCalendar(e: FormEvent) {
@@ -1729,8 +1979,8 @@ export function AgendaPage() {
               </div>
             </div>
 
-            {/* SEGUNDA LINHA: Desktop (Todas + Categorias + Gerenciar) | Mobile ("Categorias e Listas") | Contador */}
-            <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-2.5">
+            {/* SEGUNDA LINHA: Desktop (Todas + Categorias + Gerenciar com flex-wrap) | Mobile ("Categorias e Listas") | Contador */}
+            <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5">
               {/* Mobile (< md): Botão único "Categorias e Listas" */}
               <div className="flex md:hidden items-center gap-2 min-w-0">
                 <button
@@ -1751,15 +2001,15 @@ export function AgendaPage() {
                 </button>
               </div>
 
-              {/* Desktop (>= md): Todas + Categorias individuais neon + Gerenciar Categorias */}
-              <div className="hidden md:flex items-center gap-2 sm:gap-3 overflow-x-auto flex-nowrap no-scrollbar py-0.5 min-w-0 flex-1">
+              {/* Desktop (>= md): Todas + Categorias compactas + Engrenagem (linha única) */}
+              <div className="hidden md:flex flex-nowrap items-center gap-1.5 py-0.5 min-w-0 flex-1 overflow-x-auto no-scrollbar">
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategoryId('all')
                     setSelectedCategoryIds([])
                   }}
-                  className={`shrink-0 inline-flex items-center gap-2 h-9 rounded-full px-3.5 text-xs font-semibold transition-all cursor-pointer ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 h-8 rounded-full px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
                     selectedCategoryId === 'all' && selectedCategoryIds.length === 0
                       ? 'chrome-pill-active'
                       : 'chrome-btn-secondary text-[#E8E8E8]'
@@ -1782,19 +2032,19 @@ export function AgendaPage() {
                         setSelectedCategoryIds([])
                         setSelectedCategoryId(folder.id)
                       }}
-                      className={`shrink-0 inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer border-l border-white/10 first:border-l-0 ${
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-all cursor-pointer border-l border-white/10 first:border-l-0 ${
                         active
                           ? 'bg-white/[0.1] text-[#F4F4F4]'
                           : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
                       }`}
                     >
                       <span
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0D0E11] transition-all"
+                        className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0D0E11] transition-all"
                         style={{
                           border: `1.5px solid ${folder.color}`,
                           boxShadow: active
-                            ? `0 0 14px ${folder.color}85, inset 0 0 8px ${folder.color}35`
-                            : `0 0 8px ${folder.color}40`,
+                            ? `0 0 12px ${folder.color}85, inset 0 0 6px ${folder.color}35`
+                            : `0 0 6px ${folder.color}40`,
                         }}
                       >
                         {renderCategoryIcon(folder.name, folder.color)}
@@ -1813,15 +2063,16 @@ export function AgendaPage() {
                     setNewGroupName('')
                     setShowNewGroup(true)
                   }}
-                  className="chrome-btn-secondary shrink-0 inline-flex items-center gap-1.5 h-9 rounded-full px-3.5 text-xs font-semibold text-[#E8E8E8] cursor-pointer ml-1"
+                  title="Gerenciar Categorias"
+                  aria-label="Gerenciar Categorias"
+                  className="chrome-btn-secondary shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer ml-0.5"
                 >
-                  <Settings className="h-3.5 w-3.5 text-[#C0C0C0]" strokeWidth={1.9} />
-                  <span className="whitespace-nowrap">Gerenciar Categorias</span>
+                  <Settings className="h-3.5 w-3.5 text-[#E8E8E8]" strokeWidth={1.9} />
                 </button>
               </div>
 
               {/* Contador dinâmico de eventos */}
-              <span className="shrink-0 text-xs font-semibold text-[#C0C0C0] tabular-nums whitespace-nowrap">
+              <span className="shrink-0 text-[11px] font-semibold text-[#C0C0C0] tabular-nums whitespace-nowrap">
                 {viewMode === 'week'
                   ? `Eventos da semana: ${weekEventCount}`
                   : viewMode === 'month'
@@ -2238,11 +2489,6 @@ export function AgendaPage() {
                               }}
                               title={timeStr ? `${timeStr} ${item.title}` : item.title}
                             >
-                              <span
-                                aria-hidden="true"
-                                className="h-1.5 w-1.5 rounded-full shrink-0"
-                                style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}` }}
-                              />
                               {timeStr && (
                                 <span className="shrink-0 font-extrabold tabular-nums text-[#F5F6F7]">
                                   {timeStr}
@@ -3212,27 +3458,6 @@ export function AgendaPage() {
                       )}
                     </div>
 
-                    {undoCompletedNotice && (
-                      <div className="chrome-panel flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs text-[#F4F4F4] border border-[#00FF88]/50">
-                        <span className="truncate font-semibold">Evento concluído</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const notice = undoCompletedNotice
-                            if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
-                            setUndoCompletedNotice(null)
-                            const target = items.find((i) => i.id === notice.id)
-                            if (target && target.is_completed) {
-                              handleToggleComplete(target)
-                            }
-                          }}
-                          className="chrome-pill-active shrink-0 h-7 rounded-full px-3 text-[11px] font-extrabold uppercase tracking-wide text-[#08090B] cursor-pointer"
-                        >
-                          Desfazer
-                        </button>
-                      </div>
-                    )}
-
                     {/* Ações inferiores: Adicionar compromisso + Ver no calendário mensal */}
                     <div className="pt-3 space-y-2.5">
                       <button
@@ -3461,27 +3686,6 @@ export function AgendaPage() {
                           </div>
                         </div>
                       )}
-                    </div>
-                  )}
-
-                  {undoCompletedNotice && (
-                    <div className="mt-3 chrome-panel flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs text-[#F4F4F4] border border-[#00FF88]/50">
-                      <span className="truncate font-semibold">Evento concluído</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const notice = undoCompletedNotice
-                          if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
-                          setUndoCompletedNotice(null)
-                          const target = items.find((i) => i.id === notice.id)
-                          if (target && target.is_completed) {
-                            handleToggleComplete(target)
-                          }
-                        }}
-                        className="chrome-pill-active shrink-0 h-7 rounded-full px-3 text-[11px] font-extrabold uppercase tracking-wide text-[#08090B] cursor-pointer"
-                      >
-                        Desfazer
-                      </button>
                     </div>
                   )}
 
@@ -3924,23 +4128,16 @@ export function AgendaPage() {
                 </label>
               </div>
 
-              {/* 4. CATEGORIA (Mobile: círculos neon em 1 linha + filtro | Desktop: pílulas compactas) */}
+              {/* 4. CATEGORIA (Todas as categorias visíveis com flex-wrap, borda neon sem bolinhas) */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
-                      Categoria
-                    </label>
-                    {folders.length > 0 && (
-                      <span className="sm:hidden text-[11px] font-semibold text-[#F4F4F4] truncate">
-                        • {(folders.find((f) => f.id === (folderId || folders[0]?.id)) || folders[0])?.name}
-                      </span>
-                    )}
-                  </div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
+                    Categoria
+                  </label>
                   <button
                     type="button"
                     onClick={() => setShowNewGroup(true)}
-                    className="hidden sm:inline text-[10px] font-semibold text-[#C0C0C0] hover:text-white cursor-pointer"
+                    className="text-[10px] font-semibold uppercase tracking-wide text-[#E8E8E8] hover:text-white cursor-pointer"
                   >
                     Gerenciar
                   </button>
@@ -3951,69 +4148,31 @@ export function AgendaPage() {
                     Nenhuma categoria cadastrada.
                   </p>
                 ) : (
-                  <>
-                    {/* Mobile: indicadores circulares em linha única + ícone de filtro */}
-                    <div className="flex sm:hidden items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-                        {folders.map((f) => {
-                          const selected = (folderId || folders[0]?.id) === f.id
-                          return (
-                            <button
-                              key={f.id}
-                              type="button"
-                              onClick={() => setFolderId(f.id)}
-                              title={f.name}
-                              aria-label={f.name}
-                              className={`h-7 w-7 shrink-0 rounded-full transition-transform cursor-pointer ${
-                                selected ? 'scale-110 ring-2 ring-[#F5F6F7]' : 'opacity-75'
-                              }`}
-                              style={{
-                                backgroundColor: f.color,
-                                boxShadow: selected ? `0 0 12px ${f.color}` : `0 0 5px ${f.color}60`,
-                              }}
-                            />
-                          )
-                        })}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowNewGroup(true)}
-                        title="Gerenciar categorias"
-                        aria-label="Gerenciar categorias"
-                        className="chrome-btn-secondary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
-                      >
-                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    {/* Desktop: pílulas neon compactas em linha */}
-                    <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                      {folders.map((f) => {
-                        const selected = (folderId || folders[0]?.id) === f.id
-                        return (
-                          <button
-                            key={f.id}
-                            type="button"
-                            onClick={() => setFolderId(f.id)}
-                            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-                              selected ? 'text-white' : 'text-[#B8BBC1] hover:text-white'
-                            }`}
-                            style={{
-                              backgroundColor: selected ? `${f.color}28` : '#0D0E11',
-                              border: `1.5px solid ${selected ? f.color : `${f.color}60`}`,
-                              boxShadow: selected ? `0 0 12px ${f.color}65` : 'none',
-                            }}
-                          >
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: f.color }}
-                            />
-                            <span>{f.name}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {folders.map((f) => {
+                      const defaultDiaADiaId =
+                        folders.find((cat) => cat.name.trim().toLowerCase() === 'dia a dia')?.id ||
+                        folders[0]?.id
+                      const selected = (folderId || defaultDiaADiaId) === f.id
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setFolderId(f.id)}
+                          className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                            selected ? 'text-white scale-[1.02]' : 'text-[#E8E8E8] hover:text-white'
+                          }`}
+                          style={{
+                            backgroundColor: selected ? `${f.color}38` : '#0D0E11',
+                            border: `${selected ? '2px' : '1.5px'} solid ${selected ? f.color : `${f.color}B3`}`,
+                            boxShadow: selected ? `0 0 14px ${f.color}85` : `0 0 6px ${f.color}30`,
+                          }}
+                        >
+                          <span>{f.name}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 )}
               </div>
 
@@ -4468,6 +4627,128 @@ export function AgendaPage() {
           </div>
         </div>
       )}
+      {recurringDeleteTarget && (
+        <div
+          className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+          onClick={() => setRecurringDeleteTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-sm rounded-2xl p-4 sm:p-5 text-[#F4F4F4] space-y-4"
+          >
+            <div>
+              <h3 className="text-base font-extrabold text-[#F4F4F4]">Excluir evento recorrente</h3>
+              <p className="text-xs text-[#B8BBC1] mt-1 truncate">{recurringDeleteTarget.item.title}</p>
+            </div>
+            <div className="space-y-2">
+              {([
+                { id: 'single', label: 'Excluir somente esta ocorrência' },
+                { id: 'following', label: 'Excluir esta e as próximas' },
+                { id: 'all', label: 'Excluir toda a série' },
+              ] as const).map((opt) => (
+                <label
+                  key={opt.id}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold cursor-pointer border transition-all ${
+                    recurringDeleteTarget.scope === opt.id
+                      ? 'border-[#FF334F] bg-[#FF334F]/15 text-white'
+                      : 'border-white/10 bg-[#0D0E11] text-[#B8BBC1]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="recurringDeleteScope"
+                    checked={recurringDeleteTarget.scope === opt.id}
+                    onChange={() =>
+                      setRecurringDeleteTarget((prev) => (prev ? { ...prev, scope: opt.id } : null))
+                    }
+                    className="accent-[#FF334F]"
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setRecurringDeleteTarget(null)}
+                className="chrome-btn-secondary h-9 rounded-full text-xs font-bold uppercase cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={processingRecurrenceAction}
+                onClick={handleConfirmRecurringDelete}
+                className="h-9 rounded-full bg-[#FF334F] text-white text-xs font-extrabold uppercase disabled:opacity-50 cursor-pointer"
+              >
+                {processingRecurrenceAction ? 'Excluindo...' : 'Confirmar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {recurringEditPending && (
+        <div
+          className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+          onClick={() => setRecurringEditPending(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-sm rounded-2xl p-4 sm:p-5 text-[#F4F4F4] space-y-4"
+          >
+            <div>
+              <h3 className="text-base font-extrabold text-[#F4F4F4]">Editar evento recorrente</h3>
+              <p className="text-xs text-[#B8BBC1] mt-1 truncate">{recurringEditPending.item.title}</p>
+            </div>
+            <div className="space-y-2">
+              {([
+                { id: 'single', label: 'Somente esta ocorrência' },
+                { id: 'following', label: 'Esta e as próximas' },
+                { id: 'all', label: 'Toda a série' },
+              ] as const).map((opt) => (
+                <label
+                  key={opt.id}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold cursor-pointer border transition-all ${
+                    recurringEditPending.scope === opt.id
+                      ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-white'
+                      : 'border-white/10 bg-[#0D0E11] text-[#B8BBC1]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="recurringEditScope"
+                    checked={recurringEditPending.scope === opt.id}
+                    onChange={() =>
+                      setRecurringEditPending((prev) => (prev ? { ...prev, scope: opt.id } : null))
+                    }
+                    className="accent-[#00E5FF]"
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setRecurringEditPending(null)}
+                className="chrome-btn-secondary h-9 rounded-full text-xs font-bold uppercase cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={processingRecurrenceAction}
+                onClick={handleConfirmRecurringEdit}
+                className="chrome-pill-active h-9 rounded-full text-xs font-extrabold uppercase text-[#08090B] disabled:opacity-50 cursor-pointer"
+              >
+                {processingRecurrenceAction ? 'Salvando...' : 'Confirmar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {touchDragGhost && (
         <div
           className="fixed z-[9999] pointer-events-none rounded-full px-3 py-1.5 text-xs font-bold text-[#F4F4F4] shadow-2xl"

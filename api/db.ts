@@ -146,6 +146,11 @@ export async function handleDbRequest(body: any) {
           all_day = COALESCE(${payload.all_day ?? null}, all_day),
           folder_id = COALESCE(${payload.folder_id ?? null}, folder_id),
           source_type = COALESCE(${payload.source_type ?? null}, source_type),
+          recurrence_rule = COALESCE(${payload.recurrence_rule ?? null}, recurrence_rule),
+          recurrence_interval = ${payload.recurrence_interval !== undefined ? payload.recurrence_interval : null},
+          recurrence_end_type = COALESCE(${payload.recurrence_end_type ?? null}, recurrence_end_type),
+          recurrence_end_date = ${payload.recurrence_end_date !== undefined ? payload.recurrence_end_date : null},
+          recurrence_count = ${payload.recurrence_count !== undefined ? payload.recurrence_count : null},
           is_completed = COALESCE(${payload.is_completed ?? null}, is_completed),
           completed_at = ${payload.completed_at ?? null}
         WHERE id = ${payload.id} AND user_id = ${userId}

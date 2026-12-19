@@ -347,41 +347,6 @@ export function AgendaPage() {
     }
   }
 
-  async function handleTransferListToAgenda(item: AgendaItem) {
-    if (!user || transferringListId || item.is_completed) return
-    setTransferringListId(item.id)
-    try {
-      const todayLocal = new Date()
-      todayLocal.setHours(9, 0, 0, 0)
-      const endLocal = new Date(todayLocal.getTime() + 3600000)
-      const res = await fetch('/api/db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'transfer_list_to_agenda',
-          userId: user.id,
-          payload: {
-            id: item.id,
-            start_at: todayLocal.toISOString(),
-            end_at: endLocal.toISOString(),
-          },
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.row) {
-        showToastMessage('err', data.error || 'Não foi possível transferir a tarefa.')
-        return
-      }
-      const updated = data.row as AgendaItem
-      setItems((prev) => prev.map((i) => (i.id === item.id ? updated : i)))
-      showToastMessage('ok', 'Tarefa adicionada à Agenda de hoje.')
-    } catch {
-      showToastMessage('err', 'Erro de conexão. Tente novamente.')
-    } finally {
-      setTransferringListId(null)
-    }
-  }
-
   useEffect(() => {
     if (!selectedDayForModal && !showMobileCategoriesModal && !showModal) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -419,6 +384,16 @@ export function AgendaPage() {
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   })
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null)
+  const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null)
+  const [touchDragGhost, setTouchDragGhost] = useState<{
+    item: AgendaItem
+    x: number
+    y: number
+    color: string
+  } | null>(null)
+  const touchLongPressRef = useRef<number | null>(null)
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null)
+  const droppingItemRef = useRef(false)
   const [allDay, setAllDay] = useState(false)
   const [folderId, setFolderId] = useState('')
   const [newGroupName, setNewGroupName] = useState('')
@@ -427,6 +402,8 @@ export function AgendaPage() {
   const [sharedMemberIds, setSharedMemberIds] = useState<string[]>([])
   const [recurrenceRule, setRecurrenceRule] = useState('none')
   const [recurrenceInterval, setRecurrenceInterval] = useState('1')
+  const [recurrenceUnit, setRecurrenceUnit] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('weekly')
+  const [recurrenceWeekdays, setRecurrenceWeekdays] = useState<number[]>([])
   const [recurrenceEndType, setRecurrenceEndType] = useState<'never' | 'date' | 'count'>('never')
   const [recurrenceEndDate, setRecurrenceEndDate] = useState('')
   const [recurrenceCount, setRecurrenceCount] = useState('10')
@@ -868,13 +845,28 @@ export function AgendaPage() {
     setDuplicateTargetItem(null)
   }
 
-  async function handleDropOnSlot(targetDate: Date, targetHour?: number) {
-    if (!draggedItemId) return
-    const item = items.find((i) => i.id === draggedItemId)
+  async function handleDropOnSlot(targetDate: Date, targetHour?: number, explicitItemId?: string) {
+    const activeId = explicitItemId || draggedItemId
     setDraggedItemId(null)
-    if (!item) return
+    setDragOverDayKey(null)
+    if (!activeId || droppingItemRef.current) return
+    const item = items.find((i) => i.id === activeId)
+    if (!item || item.is_completed) return
 
     const oldStart = new Date(item.start_at)
+    const isSameDay =
+      oldStart.getFullYear() === targetDate.getFullYear() &&
+      oldStart.getMonth() === targetDate.getMonth() &&
+      oldStart.getDate() === targetDate.getDate()
+    if (isSameDay && targetHour === undefined) return
+
+    if (item.recurrence_rule && item.recurrence_rule !== 'none') {
+      const proceed = window.confirm(
+        `"${item.title}" pertence a uma série recorrente. Deseja mover a série para ${targetDate.toLocaleDateString('pt-BR')}?`
+      )
+      if (!proceed) return
+    }
+
     const oldEnd = item.end_at ? new Date(item.end_at) : new Date(oldStart.getTime() + 3600000)
     const durationMs = Math.max(1800000, oldEnd.getTime() - oldStart.getTime())
 
@@ -888,12 +880,13 @@ export function AgendaPage() {
 
     const updatedFields = {
       start_at: newStart.toISOString(),
-      end_at: newEnd.toISOString(),
+      end_at: item.end_at ? newEnd.toISOString() : null,
     }
 
-    if (!item.id.startsWith('local-')) {
-      await neon.from('agenda_items').update(updatedFields).eq('id', item.id)
-    }
+    const previousSnapshot = items
+    droppingItemRef.current = true
+
+    // Atualização otimista imediata
     setItems((prev) => {
       const next = prev
         .map((i) => (i.id === item.id ? { ...i, ...updatedFields } : i))
@@ -901,6 +894,32 @@ export function AgendaPage() {
       localStorage.setItem('hub_local_agenda_items', JSON.stringify(next))
       return next
     })
+
+    try {
+      if (!item.id.startsWith('local-') && user) {
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: { id: item.id, ...updatedFields },
+          }),
+        })
+        if (!res.ok) throw new Error('Falha ao atualizar data no banco.')
+      }
+      showToastMessage(
+        'ok',
+        `Movido para ${newStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}.`
+      )
+    } catch {
+      // Restaura data original em caso de erro
+      setItems(previousSnapshot)
+      localStorage.setItem('hub_local_agenda_items', JSON.stringify(previousSnapshot))
+      showToastMessage('err', 'Não foi possível alterar a data. Posição restaurada.')
+    } finally {
+      droppingItemRef.current = false
+    }
   }
 
   function navigatePeriod(dir: -1 | 1) {
@@ -990,7 +1009,11 @@ export function AgendaPage() {
       )
     }
 
-    const payload = {
+      const isCustom = recurrenceRule === 'custom'
+      const effectiveRule = isCustom ? recurrenceUnit : recurrenceRule
+      const effectiveInterval = isCustom ? Math.max(1, Number(recurrenceInterval) || 1) : 1
+
+      const payload = {
       user_id: user.id,
       title: title.trim(),
       description: description.trim() || null,
@@ -1003,15 +1026,15 @@ export function AgendaPage() {
       all_day: effectiveAllDay,
       folder_id: folderId || folders[0]?.id || null,
       family_member_id: selectedMemberId !== 'all' ? selectedMemberId : null,
-      recurrence_rule: recurrenceRule,
-      recurrence_interval: recurrenceRule === 'interval_hours' ? Number(recurrenceInterval) || 1 : null,
-      recurrence_end_type: recurrenceRule !== 'none' ? recurrenceEndType : 'never',
+      recurrence_rule: effectiveRule,
+      recurrence_interval: effectiveRule !== 'none' ? effectiveInterval : null,
+      recurrence_end_type: effectiveRule !== 'none' ? recurrenceEndType : 'never',
       recurrence_end_date:
-        recurrenceRule !== 'none' && recurrenceEndType === 'date' && recurrenceEndDate
+        effectiveRule !== 'none' && recurrenceEndType === 'date' && recurrenceEndDate
           ? recurrenceEndDate
           : null,
       recurrence_count:
-        recurrenceRule !== 'none' && recurrenceEndType === 'count'
+        effectiveRule !== 'none' && recurrenceEndType === 'count'
           ? Number(recurrenceCount) || 1
           : null,
       alarm_minutes_before: computedAlarmMinutes,
@@ -2015,11 +2038,23 @@ export function AgendaPage() {
                   return (
                     <div
                       key={key}
+                      data-month-day-key={key}
                       onClick={handleSelectMonthDay}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => handleDropOnSlot(day)}
+                      onDragOver={(e) => {
+                        e.preventDefault()
+                        if (dragOverDayKey !== key) setDragOverDayKey(key)
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverDayKey === key) setDragOverDayKey(null)
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        handleDropOnSlot(day)
+                      }}
                       className={`h-full min-h-[68px] sm:min-h-[82px] rounded-lg sm:rounded-xl p-1 sm:p-2 cursor-pointer transition-all duration-150 ${
-                        isToday
+                        dragOverDayKey === key
+                          ? 'ring-2 ring-[#00E5FF] bg-[#00E5FF]/15 shadow-[0_0_18px_rgba(0,229,255,0.45)] scale-[1.01]'
+                          : isToday
                           ? 'chrome-today-tile'
                           : isSelectedDay
                           ? 'chrome-selected-tile'
@@ -2058,26 +2093,98 @@ export function AgendaPage() {
                           return (
                             <div
                               key={item.id}
-                              draggable={!item.all_day}
+                              draggable={!item.is_completed}
                               onDragStart={(e) => {
                                 e.stopPropagation()
                                 setDraggedItemId(item.id)
+                                e.dataTransfer.effectAllowed = 'move'
+                                e.dataTransfer.setData('text/plain', item.id)
+                              }}
+                              onDragEnd={() => {
+                                setDraggedItemId(null)
+                                setDragOverDayKey(null)
+                              }}
+                              onTouchStart={(e) => {
+                                if (item.is_completed || e.touches.length !== 1) return
+                                const touch = e.touches[0]
+                                touchStartPosRef.current = { x: touch.clientX, y: touch.clientY }
+                                touchLongPressRef.current = window.setTimeout(() => {
+                                  setDraggedItemId(item.id)
+                                  setTouchDragGhost({
+                                    item,
+                                    x: touch.clientX,
+                                    y: touch.clientY,
+                                    color,
+                                  })
+                                }, 320)
+                              }}
+                              onTouchMove={(e) => {
+                                const touch = e.touches[0]
+                                if (!touch) return
+                                if (!touchDragGhost && touchStartPosRef.current) {
+                                  const dx = Math.abs(touch.clientX - touchStartPosRef.current.x)
+                                  const dy = Math.abs(touch.clientY - touchStartPosRef.current.y)
+                                  if (dx > 8 || dy > 8) {
+                                    if (touchLongPressRef.current) {
+                                      clearTimeout(touchLongPressRef.current)
+                                      touchLongPressRef.current = null
+                                    }
+                                  }
+                                  return
+                                }
+                                if (touchDragGhost) {
+                                  e.preventDefault()
+                                  setTouchDragGhost((prev) =>
+                                    prev ? { ...prev, x: touch.clientX, y: touch.clientY } : null
+                                  )
+                                  const el = document.elementFromPoint(touch.clientX, touch.clientY)
+                                  const dayCell = el?.closest('[data-month-day-key]') as HTMLElement | null
+                                  setDragOverDayKey(dayCell?.dataset.monthDayKey || null)
+                                }
+                              }}
+                              onTouchEnd={() => {
+                                if (touchLongPressRef.current) {
+                                  clearTimeout(touchLongPressRef.current)
+                                  touchLongPressRef.current = null
+                                }
+                                touchStartPosRef.current = null
+                                if (touchDragGhost) {
+                                  const targetKey = dragOverDayKey
+                                  const movingId = touchDragGhost.item.id
+                                  setTouchDragGhost(null)
+                                  setDragOverDayKey(null)
+                                  if (targetKey) {
+                                    const [yy, mm, dd] = targetKey.split('-').map(Number)
+                                    handleDropOnSlot(new Date(yy, (mm || 1) - 1, dd || 1), undefined, movingId)
+                                  } else {
+                                    setDraggedItemId(null)
+                                  }
+                                }
                               }}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 handleSelectMonthDay()
                               }}
-                              className={`flex items-center gap-1 min-w-0 rounded-md sm:rounded-full px-1 sm:px-2 py-0.5 text-[10px] leading-tight font-semibold transition-opacity ${
-                                isOverdue ? 'opacity-65' : ''
+                              className={`flex items-center gap-1 min-w-0 rounded-md sm:rounded-full px-1 sm:px-2 py-0.5 text-[10px] leading-tight font-semibold transition-all select-none ${
+                                draggedItemId === item.id
+                                  ? 'opacity-40 scale-95 cursor-grabbing'
+                                  : isOverdue
+                                  ? 'opacity-65 cursor-grab'
+                                  : 'cursor-grab'
                               }`}
                               style={{
-                                backgroundColor: isToday ? '#08090B' : '#0D0E11',
-                                border: `1px solid ${color}`,
+                                background: `linear-gradient(90deg, ${color}38 0%, ${isToday ? '#08090B' : '#0D0E11'} 88%)`,
+                                border: `1.5px solid ${color}`,
                                 color: '#F4F4F4',
-                                boxShadow: `0 0 6px ${color}45`,
+                                boxShadow: `0 0 10px ${color}66, inset 2px 0 8px ${color}40`,
                               }}
                               title={timeStr ? `${timeStr} ${item.title}` : item.title}
                             >
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}` }}
+                              />
                               {timeStr && (
                                 <span className="shrink-0 font-extrabold tabular-nums text-[#F5F6F7]">
                                   {timeStr}
@@ -2241,11 +2348,14 @@ export function AgendaPage() {
                           d.getDate() === day.getDate()
                         )
                       })
-                      const dayAllDay = itemsForDay.filter((t) => t.all_day)
-                      const dayTimed = itemsForDay
-                        .filter((t) => !t.all_day)
+                      const dayPendingAllDay = itemsForDay.filter((t) => !t.is_completed && t.all_day)
+                      const dayPendingTimed = itemsForDay
+                        .filter((t) => !t.is_completed && !t.all_day)
                         .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
-                      const orderedDayItems = [...dayAllDay, ...dayTimed]
+                      const dayCompleted = itemsForDay
+                        .filter((t) => t.is_completed)
+                        .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+                      const orderedDayItems = [...dayPendingAllDay, ...dayPendingTimed, ...dayCompleted]
 
                       return (
                         <section
@@ -2300,15 +2410,17 @@ export function AgendaPage() {
                                       item.is_completed || isOverdue ? 'opacity-55' : ''
                                     }`}
                                     style={{
-                                      boxShadow: `inset 7px 0 20px -12px ${accent}, 0 10px 24px -14px rgba(0,0,0,0.92)`,
+                                      background: `linear-gradient(90deg, ${accent}28 0%, ${accent}10 38%, rgba(13,14,17,0.92) 100%)`,
+                                      border: `1.5px solid ${accent}88`,
+                                      boxShadow: `inset 10px 0 28px -12px ${accent}, 0 0 16px -4px ${accent}55, 0 10px 24px -14px rgba(0,0,0,0.92)`,
                                     }}
                                   >
                                     <span
                                       aria-hidden="true"
-                                      className="absolute left-0 top-1.5 bottom-1.5 w-1.5 rounded-r-full"
+                                      className="absolute left-0 top-1 bottom-1 w-2 rounded-r-full"
                                       style={{
                                         backgroundColor: accent,
-                                        boxShadow: `0 0 12px ${accent}`,
+                                        boxShadow: `0 0 16px ${accent}`,
                                       }}
                                     />
                                     <div className="flex items-start justify-between gap-2.5 min-w-0 flex-1">
@@ -3188,17 +3300,6 @@ export function AgendaPage() {
                             >
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedDayForModal(null)
-                                  openDuplicateModal(item)
-                                }}
-                                className="rounded px-1.5 py-0.5 text-[11px] font-medium text-[#B8BBC1] hover:bg-white/10 hover:text-white cursor-pointer"
-                                title="Duplicar evento"
-                              >
-                                Duplicar
-                              </button>
-                              <button
-                                type="button"
                                 onClick={() => handleDeleteItem(item.id)}
                                 className="rounded px-1.5 py-0.5 text-[11px] font-medium text-[#FF334F] hover:bg-[#FF334F]/15 cursor-pointer"
                                 title="Excluir evento"
@@ -3830,6 +3931,163 @@ export function AgendaPage() {
                 </div>
               </div>
 
+              {/* 5B. REPETIR (Recorrência compacta com expansão condicional para Personalizado) */}
+              <div className="chrome-card rounded-xl p-2 sm:p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
+                    Repetir
+                  </label>
+                  <select
+                    value={recurrenceRule}
+                    onChange={(e) => setRecurrenceRule(e.target.value)}
+                    aria-label="Frequência de repetição"
+                    className="chrome-input h-7 rounded-lg px-2 text-xs font-semibold text-[#F4F4F4] bg-[#0D0E11] cursor-pointer"
+                  >
+                    <option value="none" className="bg-[#0D0E11]">Não repetir</option>
+                    <option value="daily" className="bg-[#0D0E11]">Diariamente</option>
+                    <option value="weekly" className="bg-[#0D0E11]">Semanalmente</option>
+                    <option value="monthly" className="bg-[#0D0E11]">Mensalmente</option>
+                    <option value="yearly" className="bg-[#0D0E11]">Anualmente</option>
+                    <option value="custom" className="bg-[#0D0E11]">Personalizado</option>
+                  </select>
+                </div>
+
+                {recurrenceRule === 'custom' && (
+                  <div className="space-y-2 pt-1 border-t border-white/10">
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="text-[11px] text-[#B8BBC1] shrink-0">A cada</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={recurrenceInterval}
+                        onChange={(e) => setRecurrenceInterval(e.target.value)}
+                        className="chrome-input w-14 h-7 rounded-lg px-2 text-xs text-center tabular-nums"
+                      />
+                      <select
+                        value={recurrenceUnit}
+                        onChange={(e) =>
+                          setRecurrenceUnit(e.target.value as 'daily' | 'weekly' | 'monthly' | 'yearly')
+                        }
+                        className="chrome-input flex-1 h-7 rounded-lg px-2 text-xs text-[#F4F4F4] bg-[#0D0E11]"
+                      >
+                        <option value="daily" className="bg-[#0D0E11]">dia(s)</option>
+                        <option value="weekly" className="bg-[#0D0E11]">semana(s)</option>
+                        <option value="monthly" className="bg-[#0D0E11]">mês(es)</option>
+                        <option value="yearly" className="bg-[#0D0E11]">ano(s)</option>
+                      </select>
+                    </div>
+
+                    {recurrenceUnit === 'weekly' && (
+                      <div className="flex items-center justify-between gap-1">
+                        {[
+                          { d: 1, l: 'S' },
+                          { d: 2, l: 'T' },
+                          { d: 3, l: 'Q' },
+                          { d: 4, l: 'Q' },
+                          { d: 5, l: 'S' },
+                          { d: 6, l: 'S' },
+                          { d: 0, l: 'D' },
+                        ].map(({ d, l }) => {
+                          const active = recurrenceWeekdays.includes(d)
+                          return (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() =>
+                                setRecurrenceWeekdays((prev) =>
+                                  prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
+                                )
+                              }
+                              className={`h-7 w-7 rounded-full text-[10px] font-bold cursor-pointer transition-all ${
+                                active
+                                  ? 'chrome-pill-active text-[#08090B]'
+                                  : 'chrome-btn-secondary text-[#B8BBC1]'
+                              }`}
+                            >
+                              {l}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {recurrenceRule !== 'none' && (
+                  <div className="space-y-1.5 pt-1 border-t border-white/10">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase text-[#858991]">Termina:</span>
+                      {(['never', 'date', 'count'] as const).map((et) => (
+                        <button
+                          key={et}
+                          type="button"
+                          onClick={() => setRecurrenceEndType(et)}
+                          className={`h-6 rounded-full px-2.5 text-[10px] font-semibold cursor-pointer ${
+                            recurrenceEndType === et
+                              ? 'chrome-pill-active text-[#08090B]'
+                              : 'chrome-btn-secondary text-[#B8BBC1]'
+                          }`}
+                        >
+                          {et === 'never' ? 'Nunca' : et === 'date' ? 'Em uma data' : 'Após X vezes'}
+                        </button>
+                      ))}
+                    </div>
+
+                    {recurrenceEndType === 'date' && (
+                      <DatePicker
+                        value={recurrenceEndDate}
+                        onChange={setRecurrenceEndDate}
+                        placeholder="Data final"
+                        className="h-8"
+                        ariaLabel="Data final da recorrência"
+                      />
+                    )}
+                    {recurrenceEndType === 'count' && (
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-[11px] text-[#B8BBC1]">Total de ocorrências:</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={365}
+                          value={recurrenceCount}
+                          onChange={(e) => setRecurrenceCount(e.target.value)}
+                          className="chrome-input w-20 h-7 rounded-lg px-2 text-xs text-center tabular-nums"
+                        />
+                      </div>
+                    )}
+
+                    <p className="text-[10px] text-[#00E5FF] font-medium">
+                      {(() => {
+                        const unitLabel =
+                          recurrenceRule === 'daily' || (recurrenceRule === 'custom' && recurrenceUnit === 'daily')
+                            ? Number(recurrenceInterval) > 1 && recurrenceRule === 'custom'
+                              ? `a cada ${recurrenceInterval} dias`
+                              : 'todos os dias'
+                            : recurrenceRule === 'weekly' || (recurrenceRule === 'custom' && recurrenceUnit === 'weekly')
+                            ? Number(recurrenceInterval) > 1 && recurrenceRule === 'custom'
+                              ? `a cada ${recurrenceInterval} semanas`
+                              : 'toda semana'
+                            : recurrenceRule === 'monthly' || (recurrenceRule === 'custom' && recurrenceUnit === 'monthly')
+                            ? Number(recurrenceInterval) > 1 && recurrenceRule === 'custom'
+                              ? `a cada ${recurrenceInterval} meses`
+                              : 'todo mês'
+                            : Number(recurrenceInterval) > 1 && recurrenceRule === 'custom'
+                            ? `a cada ${recurrenceInterval} anos`
+                            : 'todo ano'
+                        const endLabel =
+                          recurrenceEndType === 'date' && recurrenceEndDate
+                            ? ` até ${recurrenceEndDate.split('-').reverse().join('/')}`
+                            : recurrenceEndType === 'count'
+                            ? ` por ${recurrenceCount || 1} ocorrências`
+                            : ', sem data final'
+                        return `Repete ${unitLabel}${endLabel}.`
+                      })()}
+                    </p>
+                  </div>
+                )}
+              </div>
+
               {/* 6. OBSERVAÇÕES (Altura inicial compacta) */}
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
@@ -4036,6 +4294,21 @@ export function AgendaPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {touchDragGhost && (
+        <div
+          className="fixed z-[9999] pointer-events-none rounded-full px-3 py-1.5 text-xs font-bold text-[#F4F4F4] shadow-2xl"
+          style={{
+            left: touchDragGhost.x,
+            top: touchDragGhost.y - 28,
+            transform: 'translate(-50%, -50%) scale(1.06)',
+            backgroundColor: '#08090B',
+            border: `1.5px solid ${touchDragGhost.color}`,
+            boxShadow: `0 12px 28px rgba(0,0,0,0.9), 0 0 14px ${touchDragGhost.color}80`,
+          }}
+        >
+          {touchDragGhost.item.title}
         </div>
       )}
       </div>

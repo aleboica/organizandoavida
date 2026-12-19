@@ -193,3 +193,75 @@
     border-width: 2px;
   }
 }
+
+/* ==================== MODO DIURNO (CLARO + PRATA CROMADA) ==================== */
+html.theme-day,
+html.theme-day body {
+  background-color: #F3F5F8 !important;
+  color: #14161A !important;
+}
+
+html.theme-day header {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 243, 247, 0.96) 100%) !important;
+  border-bottom-color: rgba(140, 146, 156, 0.35) !important;
+  box-shadow: 0 8px 24px -12px rgba(20, 22, 26, 0.14) !important;
+}
+
+html.theme-day .chrome-stage {
+  background: linear-gradient(180deg, #F5F7FA 0%, #ECEFF4 100%) !important;
+  color: #14161A !important;
+}
+
+html.theme-day .chrome-panel {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 246, 250, 0.98) 100%) padding-box,
+    linear-gradient(135deg, #FFFFFF 0%, #B8BEC8 45%, #8A909B 100%) border-box !important;
+  color: #14161A !important;
+  box-shadow: 0 10px 28px -12px rgba(20, 22, 26, 0.14), inset 0 1px 0 #FFFFFF !important;
+}
+
+html.theme-day .chrome-card {
+  background:
+    linear-gradient(160deg, #FFFFFF 0%, #F7F8FB 100%) padding-box,
+    linear-gradient(135deg, #D5D9E0 0%, #A9B0BC 50%, #D5D9E0 100%) border-box !important;
+  color: #14161A !important;
+  box-shadow: 0 6px 18px -10px rgba(20, 22, 26, 0.12) !important;
+}
+
+html.theme-day .chrome-capsule {
+  background: #E8ECF2 !important;
+  border-color: #C2C8D1 !important;
+  color: #14161A !important;
+}
+
+html.theme-day .chrome-btn-secondary {
+  background: linear-gradient(180deg, #FFFFFF 0%, #ECEFF4 100%) !important;
+  border: 1px solid #BFC5CE !important;
+  color: #191B20 !important;
+  box-shadow: 0 2px 6px rgba(20, 22, 26, 0.08) !important;
+}
+
+html.theme-day .chrome-input {
+  background: #FFFFFF !important;
+  border: 1px solid #BFC5CE !important;
+  color: #14161A !important;
+}
+
+html.theme-day .chrome-today-tile {
+  border: 2.5px solid #4A505A !important;
+  background: linear-gradient(160deg, #FFFFFF 0%, #E8ECF2 100%) !important;
+  color: #14161A !important;
+  box-shadow: 0 0 16px rgba(74, 80, 90, 0.2) !important;
+}
+
+html.theme-day .text-\[\#F4F4F4\],
+html.theme-day .text-\[\#E8E8E8\],
+html.theme-day .text-\[\#F5F6F7\] {
+  color: #14161A !important;
+}
+
+html.theme-day .text-\[\#B8BBC1\],
+html.theme-day .text-\[\#C0C0C0\],
+html.theme-day .text-\[\#858991\] {
+  color: #4B515C !important;
+}

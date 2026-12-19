@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Plus, Sparkles, User, Users, Wallet } from 'lucide-react'
+import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Moon, Plus, Sparkles, Sun, User, Users, Wallet } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 
@@ -26,6 +26,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [showAccountMenu, setShowAccountMenu] = useState(false)
   const [connEmail, setConnEmail] = useState('')
   const [connNickname, setConnNickname] = useState('')
+  const [themeMode, setThemeMode] = useState<'night' | 'day'>(() => {
+    try {
+      return localStorage.getItem('hub_theme_mode') === 'day' ? 'day' : 'night'
+    } catch {
+      return 'night'
+    }
+  })
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('theme-day', themeMode === 'day')
+    try {
+      localStorage.setItem('hub_theme_mode', themeMode)
+    } catch {
+      // ignore
+    }
+  }, [themeMode])
 
   useEffect(() => {
     setShowAccountMenu(false)
@@ -91,8 +107,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          {/* DIREITA: Modo Simples, Família, Sair */}
+          {/* DIREITA: Tema Diurno/Noturno, Modo Simples, Família, Sair */}
           <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setThemeMode((m) => (m === 'night' ? 'day' : 'night'))}
+              title={themeMode === 'night' ? 'Ativar Modo Diurno' : 'Ativar Modo Noturno'}
+              aria-label={themeMode === 'night' ? 'Ativar Modo Diurno' : 'Ativar Modo Noturno'}
+              className="chrome-btn-secondary inline-flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 cursor-pointer"
+            >
+              {themeMode === 'night' ? (
+                <Sun className="h-3.5 w-3.5 text-[#FFE600]" strokeWidth={2} />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-[#191B20]" strokeWidth={2} />
+              )}
+            </button>
             <NavLink
               to="/simples"
               className="chrome-btn-secondary inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition-all duration-150"

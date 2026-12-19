@@ -32,6 +32,7 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Undo2,
   User,
   Users,
   X,
@@ -42,6 +43,8 @@ import { useFamily } from '../contexts/FamilyContext'
 import type { AgendaItem, EventShareRequest } from '../types/database'
 
 type ViewMode = 'month' | 'week' | 'lists'
+
+const CHROME_SILVER_COLOR = '#C9CDD2'
 
 const FIXED_COLORS = [
   '#00E5FF', // Ciano
@@ -55,6 +58,11 @@ const FIXED_COLORS = [
   '#00FF88', // Verde laser
   '#FF00E5', // Magenta
   '#00FFC8', // Turquesa
+  '#FF4D6D', // Coral
+  '#6C3BFF', // Violeta intenso
+  '#D4FF00', // Lima
+  '#4169FF', // Azul royal
+  CHROME_SILVER_COLOR, // Prata Cromada (metálico espelhado)
 ]
 
 function getWeekNumber(d: Date): number {
@@ -397,6 +405,139 @@ export function AgendaPage() {
     scope: 'single' | 'following' | 'all'
   } | null>(null)
   const [processingRecurrenceAction, setProcessingRecurrenceAction] = useState(false)
+  const [undoingGlobal, setUndoingGlobal] = useState(false)
+  const [lastUndoAction, setLastUndoAction] = useState<
+    | { type: 'create'; createdId: string; title: string; timestamp: number }
+    | { type: 'update'; itemId: string; previousItem: AgendaItem; label: string; timestamp: number }
+    | { type: 'delete'; deletedItem: AgendaItem; label: string; timestamp: number }
+    | null
+  >(null)
+
+  const undoStorageKey = user ? `hub_agenda_last_undo_${user.id}` : null
+
+  useEffect(() => {
+    if (!undoStorageKey) return
+    try {
+      const raw = localStorage.getItem(undoStorageKey)
+      if (raw) setLastUndoAction(JSON.parse(raw))
+    } catch {
+      // ignore
+    }
+  }, [undoStorageKey])
+
+  function recordUndoAction(
+    action:
+      | { type: 'create'; createdId: string; title: string; timestamp: number }
+      | { type: 'update'; itemId: string; previousItem: AgendaItem; label: string; timestamp: number }
+      | { type: 'delete'; deletedItem: AgendaItem; label: string; timestamp: number }
+      | null
+  ) {
+    setLastUndoAction(action)
+    if (!undoStorageKey) return
+    try {
+      if (action) localStorage.setItem(undoStorageKey, JSON.stringify(action))
+      else localStorage.removeItem(undoStorageKey)
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleGlobalUndo() {
+    if (!lastUndoAction || !user || undoingGlobal) return
+    setUndoingGlobal(true)
+    try {
+      if (lastUndoAction.type === 'create') {
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'delete_agenda',
+            userId: user.id,
+            payload: { id: lastUndoAction.createdId },
+          }),
+        })
+        if (!res.ok) throw new Error('Falha ao desfazer criação.')
+        setItems((prev) => prev.filter((i) => i.id !== lastUndoAction.createdId))
+        recordUndoAction(null)
+        showToastMessage('ok', `Criação desfeita ("${lastUndoAction.title}").`)
+      } else if (lastUndoAction.type === 'update') {
+        const prevItem = lastUndoAction.previousItem
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: {
+              id: prevItem.id,
+              title: prevItem.title,
+              description: prevItem.description,
+              location: prevItem.location,
+              start_at: prevItem.start_at,
+              end_at: prevItem.end_at,
+              all_day: prevItem.all_day,
+              folder_id: prevItem.folder_id,
+              is_completed: prevItem.is_completed,
+              completed_at: prevItem.completed_at,
+              recurrence_rule: prevItem.recurrence_rule,
+              recurrence_interval: prevItem.recurrence_interval,
+              recurrence_end_type: prevItem.recurrence_end_type,
+              recurrence_end_date: prevItem.recurrence_end_date,
+              recurrence_count: prevItem.recurrence_count,
+              recurrence_exceptions: (prevItem as AgendaItem & { recurrence_exceptions?: unknown }).recurrence_exceptions ?? null,
+            },
+          }),
+        })
+        if (!res.ok) throw new Error('Falha ao restaurar estado anterior.')
+        setItems((prev) =>
+          prev
+            .map((i) => (i.id === prevItem.id ? prevItem : i))
+            .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+        )
+        recordUndoAction(null)
+        showToastMessage('ok', lastUndoAction.label)
+      } else if (lastUndoAction.type === 'delete') {
+        const del = lastUndoAction.deletedItem
+        const res = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_agenda',
+            userId: user.id,
+            payload: {
+              title: del.title,
+              description: del.description,
+              location: del.location,
+              start_at: del.start_at,
+              end_at: del.end_at,
+              all_day: del.all_day,
+              folder_id: del.folder_id,
+              recurrence_rule: del.recurrence_rule || 'none',
+              recurrence_interval: del.recurrence_interval,
+              recurrence_end_type: del.recurrence_end_type || 'never',
+              recurrence_end_date: del.recurrence_end_date,
+              recurrence_count: del.recurrence_count,
+              alarm_minutes_before: del.alarm_minutes_before,
+              source_type: del.source_type || 'manual',
+            },
+          }),
+        })
+        const json = await res.json()
+        if (!res.ok || !json.row) throw new Error('Falha ao restaurar compromisso.')
+        setItems((prev) =>
+          [...prev, json.row as AgendaItem].sort(
+            (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+          )
+        )
+        recordUndoAction(null)
+        showToastMessage('ok', lastUndoAction.label)
+      }
+    } catch {
+      showToastMessage('err', 'Não foi possível desfazer a última ação.')
+    } finally {
+      setUndoingGlobal(false)
+    }
+  }
   const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null)
   const [touchDragGhost, setTouchDragGhost] = useState<{
     item: AgendaItem
@@ -964,6 +1105,13 @@ export function AgendaPage() {
         'ok',
         `Movido para ${newStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}.`
       )
+      recordUndoAction({
+        type: 'update',
+        itemId: item.id,
+        previousItem: item,
+        label: `Alteração desfeita. Restaurado para ${oldStart.toLocaleDateString('pt-BR')}.`,
+        timestamp: Date.now(),
+      })
     } catch {
       // Restaura data original em caso de erro
       setItems(previousSnapshot)
@@ -990,7 +1138,7 @@ export function AgendaPage() {
         i.id === item.id ? { ...i, is_completed: nextCompleted, completed_at: completedAt } : i
       )
     )
-    await fetch('/api/db', {
+    const toggleRes = await fetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -999,6 +1147,15 @@ export function AgendaPage() {
         payload: { id: item.id, is_completed: nextCompleted, completed_at: completedAt },
       }),
     })
+    if (toggleRes.ok) {
+      recordUndoAction({
+        type: 'update',
+        itemId: item.id,
+        previousItem: item,
+        label: `Status restaurado ("${item.title}").`,
+        timestamp: Date.now(),
+      })
+    }
 
     if (item.source_type === 'financial' && item.source_id) {
       const { data: fin } = await neon
@@ -1151,6 +1308,15 @@ export function AgendaPage() {
           return
         }
       }
+      if (masterForEdit) {
+        recordUndoAction({
+          type: 'update',
+          itemId: baseEditId,
+          previousItem: masterForEdit,
+          label: `Alteração desfeita ("${masterForEdit.title}").`,
+          timestamp: Date.now(),
+        })
+      }
       setItems((prev) => {
         const next = prev
           .map((i) => (i.id === baseEditId ? { ...i, ...updatedFields } : i))
@@ -1257,6 +1423,12 @@ export function AgendaPage() {
           (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
         )
       )
+      recordUndoAction({
+        type: 'create',
+        createdId: created.id,
+        title: created.title,
+        timestamp: Date.now(),
+      })
       setTitle('')
       setDescription('')
       setSharedMemberIds([])
@@ -1277,11 +1449,19 @@ export function AgendaPage() {
     }
 
     setItems((prev) => prev.filter((i) => i.id !== baseId))
-    await fetch('/api/db', {
+    const delRes = await fetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'delete_agenda', userId: user?.id, payload: { id: baseId } }),
     })
+    if (delRes.ok && master) {
+      recordUndoAction({
+        type: 'delete',
+        deletedItem: master,
+        label: `Exclusão desfeita ("${master.title}" restaurado).`,
+        timestamp: Date.now(),
+      })
+    }
   }
 
   async function handleConfirmRecurringDelete() {
@@ -1965,6 +2145,19 @@ export function AgendaPage() {
                         : 'bg-[#E8E8E8]'
                     }`}
                   />
+                </button>
+
+                {/* Botão Global DESFAZER última ação (Black Glass Chrome) */}
+                <button
+                  type="button"
+                  disabled={!lastUndoAction || undoingGlobal}
+                  onClick={handleGlobalUndo}
+                  title={lastUndoAction ? 'Desfazer última ação' : 'Nenhuma ação para desfazer'}
+                  aria-label="Desfazer última ação"
+                  className="chrome-btn-secondary inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold tracking-wide text-[#E8E8E8] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-all"
+                >
+                  <Undo2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  <span>{undoingGlobal ? 'Desfazendo...' : 'Desfazer'}</span>
                 </button>
 
                 {/* E. Botão Criar (Prata Cromada Espelhada com texto escuro) */}
@@ -4218,12 +4411,12 @@ export function AgendaPage() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5">
                   {location.trim() && !locationConfirmed ? (
                     <button
                       type="button"
                       onClick={() => setLocationConfirmed(true)}
-                      className="chrome-pill-active inline-flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-bold cursor-pointer"
+                      className="chrome-pill-active inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold cursor-pointer"
                     >
                       <Check className="h-3 w-3" />
                       <span>Confirmar endereço</span>
@@ -4232,7 +4425,7 @@ export function AgendaPage() {
                     <button
                       type="button"
                       onClick={() => setLocationConfirmed(false)}
-                      className="chrome-btn-secondary inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold cursor-pointer"
+                      className="chrome-btn-secondary inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-semibold cursor-pointer"
                     >
                       <Pencil className="h-2.5 w-2.5" />
                       <span>Editar</span>
@@ -4254,7 +4447,7 @@ export function AgendaPage() {
                         : `https://waze.com/ul?q=${encodeURIComponent(raw)}&navigate=yes`
                       window.open(url, '_blank', 'noopener,noreferrer')
                     }}
-                    className="chrome-btn-secondary inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    className="chrome-btn-secondary inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-[10px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Navigation className="h-3 w-3 text-[#F5F6F7]" />
                     <span>Abrir no Waze</span>
@@ -4262,8 +4455,8 @@ export function AgendaPage() {
                 </div>
               </div>
 
-              {/* 5B. REPETIR (Recorrência compacta com expansão condicional para Personalizado) */}
-              <div className="chrome-card rounded-xl p-2 sm:p-2.5 space-y-2">
+              {/* 5B. REPETIR (Compacto em linha única quando Não repetir) */}
+              <div className="chrome-card rounded-xl px-2.5 py-1.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1]">
                     Repetir
@@ -4419,17 +4612,17 @@ export function AgendaPage() {
                 )}
               </div>
 
-              {/* 6. OBSERVAÇÕES (Altura inicial compacta) */}
+              {/* 6. OBSERVAÇÕES (Área ampliada para leitura e edição confortável) */}
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                   Observações
                 </label>
                 <textarea
-                  placeholder="Informações adicionais, instruções ou detalhes..."
+                  placeholder="Informações adicionais, instruções, links ou detalhes..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  rows={1}
-                  className="chrome-input w-full rounded-lg px-3 py-1.5 text-xs sm:text-sm placeholder:text-[#858991] resize-none sm:rows-2"
+                  rows={4}
+                  className="chrome-input w-full min-h-[96px] sm:min-h-[112px] rounded-lg px-3 py-2 text-xs sm:text-sm placeholder:text-[#858991] resize-y overflow-y-auto leading-relaxed"
                 />
               </div>
 

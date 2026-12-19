@@ -2,12 +2,13 @@ import crypto from 'node:crypto'
 import { neon } from '@neondatabase/serverless'
 
 /**
- * GET /api/widget-feed — feed JSON somente-leitura para o widget Android
- * mensal do Hub Familiar. Espelha a grade mensal da Agenda
- * (src/pages/AgendaPage.tsx): itens de `agenda_items` não concluídos,
- * sem os itens de Listas (`source_type = 'list'`, que não têm data real),
+ * GET /api/widget-feed — feed JSON somente-leitura para os widgets Android
+ * do Hub Familiar (agenda mensal, agenda semanal e lista de tarefas).
+ * Espelha a Agenda (src/pages/AgendaPage.tsx): `events` são os itens de
+ * `agenda_items` não concluídos com data (sem `source_type = 'list'`),
  * com recorrências expandidas e a cor da categoria (`folders.color`,
- * fallback '#00E5FF', o mesmo da Agenda).
+ * fallback '#00E5FF', o mesmo da Agenda); `tasks` são as tarefas
+ * pendentes da aba Listas (`source_type = 'list'`, sem data real).
  *
  * Segurança:
  * - Exige o token de `WIDGET_FEED_TOKEN` (somente servidor/Vercel) via
@@ -26,15 +27,27 @@ import { neon } from '@neondatabase/serverless'
  * { "month": "YYYY-MM", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD",
  *   "events": [{ "id", "date": "YYYY-MM-DD", "title", "color": "#RRGGBB",
  *                "category", "type": "evento" | "tarefa",
- *                "allDay": boolean, "time": "HH:MM" | null }] }
+ *                "allDay": boolean, "time": "HH:MM" | null,
+ *                "endTime": "HH:MM" | null,
+ *                "description": string | null }],
+ *   "tasks": [{ "id", "title", "color": "#RRGGBB", "category",
+ *               "description": string | null }] }
  * `type` é "tarefa" para itens da categoria TO DO e "evento" nos demais
- * casos (compromissos e tarefas com data vivem na mesma tabela).
+ * casos (compromissos e tarefas com data vivem na mesma tabela). `tasks`
+ * é aditivo/retrocompatível: clientes antigos ignoram o campo, e o widget
+ * de tarefas trata a ausência dele (feed antigo) como "aguardando
+ * atualização". A ordem de `tasks` espelha a aba Listas: pendentes na
+ * ordem de `start_at` (criação), como `items` chega da API do Hub.
+ * `endTime`/`description` de `events` também são aditivos: vêm de
+ * `end_at`/`description` reais de `agenda_items` (com overrides de
+ * recorrência), sem duração inventada; clientes antigos os ignoram.
  */
 
 const TIME_ZONE = 'America/Sao_Paulo'
 const FALLBACK_COLOR = '#00E5FF' // mesmo fallback da grade mensal da Agenda
 const MAX_OCCURRENCES_PER_ITEM = 400
 const MAX_EVENTS = 3000
+const MAX_TASKS = 500
 
 export interface WidgetFeedEvent {
   id: string
@@ -45,13 +58,17 @@ export interface WidgetFeedEvent {
   type: 'evento' | 'tarefa'
   allDay: boolean
   time: string | null
+  endTime: string | null
+  description: string | null
 }
 
 interface AgendaRow {
   id: string
   folder_id: string | null
   title: string
+  description: string | null
   start_at: string
+  end_at: string | null
   all_day: boolean
   recurrence_rule: string | null
   recurrence_interval: number | null
@@ -62,6 +79,21 @@ interface AgendaRow {
     deleted?: string[]
     overrides?: Record<string, Record<string, unknown>>
   } | null
+}
+
+export interface WidgetFeedTask {
+  id: string
+  title: string
+  color: string
+  category: string
+  description: string | null
+}
+
+interface ListTaskRow {
+  id: string
+  folder_id: string | null
+  title: string
+  description: string | null
 }
 
 interface FolderRow {
@@ -135,6 +167,10 @@ function validColor(color: unknown): string {
     : FALLBACK_COLOR
 }
 
+function cleanDescription(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null
+}
+
 /**
  * Expande as linhas de `agenda_items` na janela [from, to), espelhando a
  * expansão de recorrência da Agenda (regra/intervalo/fim por data ou
@@ -181,6 +217,24 @@ export function buildWidgetEvents(
       let time: string | null = row.all_day ? null : start.time
       let allDay = Boolean(row.all_day)
       if (typeof override.all_day === 'boolean') allDay = override.all_day
+
+      // Fim real (end_at), deslocado junto com a ocorrência recorrente
+      // como na Agenda: mesmo deslocamento de dias entre o início
+      // original e a data da ocorrência. Sem end_at, endTime é null —
+      // nenhuma duração é inventada.
+      let endTime: string | null = null
+      if (row.end_at) {
+        const end = spDateTime(String(row.end_at))
+        if (end) endTime = end.time
+      }
+      let description = cleanDescription(row.description)
+      if ('description' in override) {
+        description = cleanDescription(override.description)
+      }
+      if (typeof override.end_at === 'string' || override.end_at === null) {
+        const o = override.end_at ? spDateTime(String(override.end_at)) : null
+        endTime = o ? o.time : null
+      }
       if (typeof override.start_at === 'string') {
         const o = spDateTime(override.start_at)
         if (o) {
@@ -188,7 +242,10 @@ export function buildWidgetEvents(
           time = allDay ? null : o.time
         }
       }
-      if (allDay) time = null
+      if (allDay) {
+        time = null
+        endTime = null
+      }
       if (date < from || date >= to) continue
 
       const folderId =
@@ -210,6 +267,8 @@ export function buildWidgetEvents(
         type: category.trim().toUpperCase() === 'TO DO' ? 'tarefa' : 'evento',
         allDay,
         time,
+        endTime,
+        description,
       })
       if (events.length >= MAX_EVENTS) break
     }
@@ -226,6 +285,25 @@ export function buildWidgetEvents(
       a.title.localeCompare(b.title)
   )
   return events
+}
+
+/** Tarefas pendentes de Listas, na ordem da aba (start_at/criação). */
+export function buildWidgetTasks(
+  rows: ListTaskRow[],
+  folders: FolderRow[]
+): WidgetFeedTask[] {
+  const folderById = new Map(folders.map((f) => [f.id, f]))
+  return rows.slice(0, MAX_TASKS).map((row) => {
+    const folder = row.folder_id ? folderById.get(row.folder_id) : undefined
+    const description = cleanDescription(row.description)
+    return {
+      id: String(row.id),
+      title: String(row.title || 'Tarefa'),
+      color: validColor(folder?.color),
+      category: folder?.name || '',
+      description,
+    }
+  })
 }
 
 function tokenMatches(provided: string, expected: string): boolean {
@@ -269,9 +347,10 @@ export async function handleWidgetFeed(input: {
 
   try {
     const sql = neon(databaseUrl)
-    const [rows, folders] = await Promise.all([
+    const [rows, taskRows, folders] = await Promise.all([
       sql`
-        SELECT id, folder_id, title, start_at, all_day, recurrence_rule,
+        SELECT id, folder_id, title, description, start_at, end_at, all_day,
+               recurrence_rule,
                recurrence_interval, recurrence_end_type, recurrence_end_date,
                recurrence_count,
                (to_jsonb(agenda_items) -> 'recurrence_exceptions') AS recurrence_exceptions
@@ -286,6 +365,15 @@ export async function handleWidgetFeed(input: {
           )
         ORDER BY start_at ASC
       `,
+      sql`
+        SELECT id, folder_id, title, description
+        FROM public.agenda_items
+        WHERE user_id = ${userId}
+          AND source_type = 'list'
+          AND is_completed = false
+        ORDER BY start_at ASC, id ASC
+        LIMIT ${MAX_TASKS}
+      `,
       sql`SELECT id, name, color FROM public.folders WHERE user_id = ${userId}`,
     ])
 
@@ -295,7 +383,11 @@ export async function handleWidgetFeed(input: {
       from,
       to
     )
-    return { status: 200, data: { month, from, to, events } }
+    const tasks = buildWidgetTasks(
+      taskRows as unknown as ListTaskRow[],
+      folders as unknown as FolderRow[]
+    )
+    return { status: 200, data: { month, from, to, events, tasks } }
   } catch (err) {
     console.error('widget-feed error:', err)
     return { status: 500, data: { error: 'Erro interno ao gerar o feed.' } }

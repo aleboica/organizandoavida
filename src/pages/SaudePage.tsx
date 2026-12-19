@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CalendarCheck, Camera, FileText, Mail, Pill, Plus, Sparkles, Stethoscope, Trash2 } from 'lucide-react'
+import { CalendarCheck, Camera, FileText, Mail, Pencil, Pill, Plus, Sparkles, Stethoscope, Trash2, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
 import { getLocalDateString, getLocalDateTimeString } from '../lib/localDate'
@@ -9,6 +9,7 @@ import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import type {
+  AgendaItem,
   HealthAppointment,
   HealthDoctor,
   HealthMedication,
@@ -24,6 +25,7 @@ export function SaudePage() {
 
   const [activeTab, setActiveTab] = useState<SaudeTab>('appointments')
   const [appointments, setAppointments] = useState<HealthAppointment[]>([])
+  const [healthAgendaItems, setHealthAgendaItems] = useState<AgendaItem[]>([])
   const [medications, setMedications] = useState<HealthMedication[]>([])
   const [records, setRecords] = useState<HealthRecord[]>([])
   const [doctors, setDoctors] = useState<HealthDoctor[]>([])
@@ -31,6 +33,21 @@ export function SaudePage() {
 
   // Modals
   const [showSmartAIModal, setShowSmartAIModal] = useState(false)
+  const [showCreateMenu, setShowCreateMenu] = useState(false)
+  const [showConsultModal, setShowConsultModal] = useState(false)
+  const [editingConsultId, setEditingConsultId] = useState<string | null>(null)
+  const [consultTitle, setConsultTitle] = useState('')
+  const [consultDoctor, setConsultDoctor] = useState('')
+  const [consultSpecialty, setConsultSpecialty] = useState('')
+  const [consultClinic, setConsultClinic] = useState('')
+  const [consultDate, setConsultDate] = useState('')
+  const [consultTime, setConsultTime] = useState('')
+  const [consultAllDay, setConsultAllDay] = useState(false)
+  const [consultAddress, setConsultAddress] = useState('')
+  const [consultPrep, setConsultPrep] = useState('')
+  const [consultNotes, setConsultNotes] = useState('')
+  const [consultError, setConsultError] = useState('')
+  const [savingConsult, setSavingConsult] = useState(false)
   const [showApptModal, setShowApptModal] = useState(false)
   const [showEmailModal, setShowEmailModal] = useState(false)
   const [showMedModal, setShowMedModal] = useState(false)
@@ -114,6 +131,18 @@ export function SaudePage() {
     if (medsRes?.rows) setMedications(medsRes.rows as HealthMedication[])
     if (recsRes?.rows) setRecords(recsRes.rows as HealthRecord[])
     if (docsRes?.rows) setDoctors(docsRes.rows as HealthDoctor[])
+    try {
+      const agRes = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_agenda', userId: user.id }),
+      }).then((r) => r.json())
+      if (Array.isArray(agRes?.rows)) {
+        setHealthAgendaItems(agRes.rows as AgendaItem[])
+      }
+    } catch {
+      // ignore
+    }
     setLoading(false)
   }, [user])
 
@@ -123,7 +152,133 @@ export function SaudePage() {
 
   const defaultMemberId =
     selectedMemberId !== 'all' ? selectedMemberId : members[0]?.id || ''
-  const healthFolder = folders.find((f) => f.name.toLowerCase() === 'saúde') || folders[0]
+  const healthFolder =
+    folders.find((f) => f.name.toLowerCase().includes('saúd') || f.name.toLowerCase().includes('saud')) ||
+    folders[0]
+
+  const visibleHealthAgendaItems = useMemo(() => {
+    if (!healthFolder) return []
+    return healthAgendaItems.filter((item) => item.folder_id === healthFolder.id)
+  }, [healthAgendaItems, healthFolder])
+
+  function openNewConsultModal() {
+    setShowCreateMenu(false)
+    setEditingConsultId(null)
+    setConsultTitle('')
+    setConsultDoctor('')
+    setConsultSpecialty('')
+    setConsultClinic('')
+    setConsultDate('')
+    setConsultTime('')
+    setConsultAllDay(false)
+    setConsultAddress('')
+    setConsultPrep('')
+    setConsultNotes('')
+    setConsultError('')
+    setShowConsultModal(true)
+  }
+
+  function openEditConsultModal(item: AgendaItem) {
+    setShowCreateMenu(false)
+    setEditingConsultId(item.id)
+    setConsultTitle(item.title)
+    setConsultDoctor('')
+    setConsultSpecialty('')
+    setConsultClinic('')
+    const isList = item.source_type === 'list'
+    if (isList) {
+      setConsultDate('')
+      setConsultTime('')
+      setConsultAllDay(false)
+    } else {
+      const d = new Date(item.start_at)
+      setConsultDate(getLocalDateString(d))
+      setConsultTime(
+        item.all_day
+          ? ''
+          : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      )
+      setConsultAllDay(Boolean(item.all_day))
+    }
+    setConsultAddress(item.location || '')
+    setConsultPrep('')
+    setConsultNotes(item.description || '')
+    setConsultError('')
+    setShowConsultModal(true)
+  }
+
+  async function handleSaveConsult(e: FormEvent) {
+    e.preventDefault()
+    if (!user || !consultTitle.trim() || savingConsult) return
+    setConsultError('')
+
+    // Situação D: Somente horário, sem data
+    if (!consultDate && consultTime && !consultAllDay) {
+      setConsultError('Informe uma data para utilizar um horário.')
+      return
+    }
+
+    setSavingConsult(true)
+    try {
+      const detailsParts: string[] = []
+      if (consultDoctor.trim()) detailsParts.push(`Profissional: ${consultDoctor.trim()}`)
+      if (consultSpecialty.trim()) detailsParts.push(`Especialidade: ${consultSpecialty.trim()}`)
+      if (consultClinic.trim()) detailsParts.push(`Clínica/Lab: ${consultClinic.trim()}`)
+      if (consultPrep.trim()) detailsParts.push(`Preparo: ${consultPrep.trim()}`)
+      if (consultNotes.trim()) detailsParts.push(consultNotes.trim())
+      const fullDescription = detailsParts.join('\n') || null
+
+      const fullLocation =
+        [consultClinic.trim(), consultAddress.trim()].filter(Boolean).join(' — ') || null
+
+      // Situação C: Sem data e sem horário -> Listas (source_type: 'list')
+      // Situação B: Somente data ou Dia inteiro -> Agenda Dia inteiro
+      // Situação A: Data e horário -> Agenda com horário
+      const hasDate = Boolean(consultDate)
+      const isAllDay = !hasDate || consultAllDay || !consultTime
+      const sourceType = hasDate ? 'manual' : 'list'
+      const startDateObj = hasDate
+        ? new Date(`${consultDate}T${isAllDay ? '09:00' : consultTime}:00`)
+        : new Date()
+      const endDateObj = new Date(startDateObj.getTime() + 3600000)
+
+      const payload = {
+        id: editingConsultId || undefined,
+        title: consultTitle.trim(),
+        description: fullDescription,
+        location: fullLocation,
+        start_at: startDateObj.toISOString(),
+        end_at: hasDate ? endDateObj.toISOString() : null,
+        all_day: isAllDay,
+        folder_id: healthFolder?.id || null,
+        recurrence_rule: 'none',
+        source_type: sourceType,
+      }
+
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: editingConsultId ? 'update_agenda' : 'create_agenda',
+          userId: user.id,
+          payload,
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok || !json.row) {
+        setConsultError(json.error || 'Não foi possível salvar. Tente novamente.')
+        return
+      }
+
+      setShowConsultModal(false)
+      setEditingConsultId(null)
+      await loadAll()
+    } catch {
+      setConsultError('Erro de conexão ao salvar consulta/exame.')
+    } finally {
+      setSavingConsult(false)
+    }
+  }
 
   const filteredAppointments = useMemo(
     () =>
@@ -579,12 +734,112 @@ export function SaudePage() {
         </div>
       ) : activeTab === 'appointments' ? (
         <div className="space-y-3">
-          {filteredAppointments.length === 0 ? (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#B8BBC1]">
+              Consultas e Exames ({visibleHealthAgendaItems.length + filteredAppointments.length})
+            </p>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowCreateMenu((v) => !v)}
+                className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold tracking-wide text-[#08090B] hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                <span>Criar</span>
+              </button>
+              {showCreateMenu && (
+                <div className="chrome-panel absolute right-0 mt-1.5 z-30 min-w-[180px] rounded-xl p-1.5 shadow-2xl">
+                  <button
+                    type="button"
+                    onClick={openNewConsultModal}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-[#F4F4F4] hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    <Stethoscope className="h-3.5 w-3.5 text-[#00FF88]" />
+                    <span>Consulta e Exame</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {visibleHealthAgendaItems.length === 0 && filteredAppointments.length === 0 ? (
             <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
               Nenhuma consulta ou exame cadastrado.
             </div>
           ) : (
-            filteredAppointments.map((a) => {
+            <>
+              {visibleHealthAgendaItems.map((item) => {
+                const isList = item.source_type === 'list'
+                const accent = healthFolder?.color || '#00FF88'
+                return (
+                  <div
+                    key={item.id}
+                    className={`chrome-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 ${
+                      item.is_completed ? 'opacity-60' : ''
+                    }`}
+                    style={{
+                      border: `1.5px solid ${accent}88`,
+                      borderLeft: `4px solid ${accent}`,
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`font-bold text-[#F4F4F4] ${
+                            item.is_completed ? 'line-through text-[#858991]' : ''
+                          }`}
+                        >
+                          {item.title}
+                        </span>
+                        <span
+                          className="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                          style={{
+                            border: `1px solid ${accent}`,
+                            backgroundColor: `${accent}20`,
+                            color: '#F4F4F4',
+                          }}
+                        >
+                          {healthFolder?.name || 'Saúde'}
+                        </span>
+                        {isList && (
+                          <span className="rounded-full border border-white/20 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-[#B8BBC1]">
+                            Sem data (em Listas)
+                          </span>
+                        )}
+                      </div>
+                      {!isList && (
+                        <p className="mt-1 text-xs text-[#B8BBC1] tabular-nums">
+                          {item.all_day
+                            ? `${new Date(item.start_at).toLocaleDateString('pt-BR')} • Dia inteiro`
+                            : new Date(item.start_at).toLocaleString('pt-BR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                          {item.location ? ` • ${item.location}` : ''}
+                        </p>
+                      )}
+                      {item.description && (
+                        <p className="mt-1 text-xs text-[#858991] whitespace-pre-line">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openEditConsultModal(item)}
+                      title="Editar consulta/exame"
+                      className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Editar</span>
+                    </button>
+                  </div>
+                )
+              })}
+              {filteredAppointments.map((a) => {
               const member = members.find((m) => m.id === a.family_member_id)
               return (
                 <div
@@ -644,7 +899,8 @@ export function SaudePage() {
                   </button>
                 </div>
               )
-            })
+            })}
+            </>
           )}
         </div>
       ) : activeTab === 'medications' ? (
@@ -1214,6 +1470,212 @@ export function SaudePage() {
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
                 >
                   Salvar Registro
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Consulta e Exame (Black Glass Chrome + Categoria Saúde automática) */}
+      {showConsultModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3"
+          onClick={() => setShowConsultModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-[520px] rounded-2xl sm:rounded-3xl p-4 text-[#F4F4F4] max-h-[92dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <span className="chrome-pill-active flex h-8 w-8 items-center justify-center rounded-xl">
+                  <Stethoscope className="h-4 w-4 text-[#08090B]" strokeWidth={2.2} />
+                </span>
+                <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-[#F4F4F4]">
+                  {editingConsultId ? 'Editar Consulta / Exame' : 'Nova Consulta / Exame'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowConsultModal(false)}
+                className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveConsult} className="mt-3 space-y-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Título da consulta ou exame *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={consultTitle}
+                  onChange={(e) => setConsultTitle(e.target.value)}
+                  placeholder="Ex: Consulta Gastroenterologista, Exame de Sangue..."
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Médico / Profissional
+                  </label>
+                  <input
+                    type="text"
+                    value={consultDoctor}
+                    onChange={(e) => setConsultDoctor(e.target.value)}
+                    placeholder="Nome do profissional"
+                    className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Especialidade
+                  </label>
+                  <input
+                    type="text"
+                    value={consultSpecialty}
+                    onChange={(e) => setConsultSpecialty(e.target.value)}
+                    placeholder="Ex: Gastroenterologia"
+                    className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Clínica / Hospital / Laboratório
+                  </label>
+                  <input
+                    type="text"
+                    value={consultClinic}
+                    onChange={(e) => setConsultClinic(e.target.value)}
+                    placeholder="Nome do local"
+                    className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Endereço ou local
+                  </label>
+                  <input
+                    type="text"
+                    value={consultAddress}
+                    onChange={(e) => setConsultAddress(e.target.value)}
+                    placeholder="Rua, número ou link"
+                    className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[1fr_0.9fr_auto] gap-2 items-end">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Data (opcional)
+                  </label>
+                  <DatePicker
+                    value={consultDate}
+                    onChange={(val) => {
+                      setConsultDate(val)
+                      setConsultError('')
+                    }}
+                    ariaLabel="Data da consulta ou exame"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Horário
+                  </label>
+                  <TimePicker
+                    disabled={consultAllDay}
+                    value={consultTime}
+                    onChange={(val) => {
+                      setConsultTime(val)
+                      setConsultError('')
+                    }}
+                    ariaLabel="Horário da consulta ou exame"
+                  />
+                </div>
+                <label className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold cursor-pointer select-none whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={consultAllDay}
+                    onChange={(e) => setConsultAllDay(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-[#00FF88]"
+                  />
+                  <span>Dia inteiro</span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0D0E11] px-3 py-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1]">
+                  Categoria automática
+                </span>
+                <span
+                  className="inline-flex items-center rounded-full px-3 py-0.5 text-[11px] font-bold text-white"
+                  style={{
+                    border: `2px solid ${healthFolder?.color || '#00FF88'}`,
+                    backgroundColor: `${healthFolder?.color || '#00FF88'}28`,
+                    boxShadow: `0 0 12px ${healthFolder?.color || '#00FF88'}65`,
+                  }}
+                >
+                  {healthFolder?.name || 'Saúde'}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Preparo e instruções
+                </label>
+                <input
+                  type="text"
+                  value={consultPrep}
+                  onChange={(e) => setConsultPrep(e.target.value)}
+                  placeholder="Ex: Jejum de 8h, levar exames anteriores..."
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Observações
+                </label>
+                <textarea
+                  rows={3}
+                  value={consultNotes}
+                  onChange={(e) => setConsultNotes(e.target.value)}
+                  placeholder="Informações adicionais..."
+                  className="chrome-input w-full rounded-lg px-3 py-2 text-xs resize-y"
+                />
+              </div>
+
+              {consultError && (
+                <p className="rounded-lg border border-[#FF334F]/50 bg-[#FF334F]/15 px-3 py-1.5 text-xs font-medium text-[#F4F4F4]">
+                  {consultError}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowConsultModal(false)}
+                  className="chrome-btn-secondary h-9 rounded-full text-xs font-bold uppercase cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingConsult}
+                  className="chrome-pill-active h-9 rounded-full text-xs font-extrabold uppercase text-[#08090B] disabled:opacity-60 cursor-pointer"
+                >
+                  {savingConsult ? 'Salvando...' : 'Salvar'}
                 </button>
               </div>
             </form>

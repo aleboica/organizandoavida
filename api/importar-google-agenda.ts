@@ -44,10 +44,12 @@ export function parseIcsText(icsText: string): ParsedIcsEvent[] {
     let description: string | null = null
     let startRaw = ''
     let endRaw = ''
+    let status = ''
 
     for (const line of lines) {
       if (line.startsWith('UID:')) uid = line.slice(4).trim()
       else if (line.startsWith('SUMMARY:')) title = line.slice(8).trim()
+      else if (line.startsWith('STATUS:')) status = line.slice(7).trim()
       else if (line.startsWith('DESCRIPTION:')) {
         description = line.slice(12).replace(/\\n/g, '\n').trim() || null
       } else if (line.startsWith('DTSTART')) {
@@ -59,8 +61,13 @@ export function parseIcsText(icsText: string): ParsedIcsEvent[] {
       }
     }
 
+    if (status === 'CANCELLED') continue
     const parsedStart = parseIcsDate(startRaw)
     if (!title || !parsedStart) continue
+    // Somente eventos a partir da data vigente (America/Sao_Paulo)
+    const nowBr = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }))
+    const todayStart = new Date(nowBr.getFullYear(), nowBr.getMonth(), nowBr.getDate(), 0, 0, 0, 0)
+    if (new Date(parsedStart.iso) < todayStart) continue
     const parsedEnd = endRaw ? parseIcsDate(endRaw) : null
 
     events.push({

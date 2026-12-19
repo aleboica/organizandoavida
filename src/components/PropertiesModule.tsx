@@ -139,15 +139,19 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-[#1E3A2F]" strokeWidth={1.75} />
-          <h3 className="text-sm font-semibold text-zinc-900">Gestão de Imóveis & Aluguéis</h3>
+      <div className="chrome-panel flex items-center justify-between gap-2 rounded-2xl p-4">
+        <div className="flex items-center gap-2.5">
+          <span className="chrome-pill-active flex h-8 w-8 items-center justify-center rounded-xl">
+            <Building2 className="h-4 w-4 text-[#08090B]" strokeWidth={2.1} />
+          </span>
+          <h3 className="text-sm font-extrabold tracking-tight text-[#F4F4F4]">
+            Gestão de Imóveis & Aluguéis
+          </h3>
         </div>
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white cursor-pointer"
+          className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-[#08090B] cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" /> Novo Imóvel
         </button>
@@ -156,30 +160,30 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="rounded-lg border border-zinc-200 bg-white p-4 space-y-3"
+          className="chrome-panel rounded-2xl p-4 sm:p-5 space-y-3"
         >
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <input
               type="text"
               required
               placeholder="Nome do imóvel (ex: Apto Centro)"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="chrome-input h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
             />
             <input
               type="text"
               placeholder="Inquilino"
               value={tenantName}
               onChange={(e) => setTenantName(e.target.value)}
-              className="rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="chrome-input h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
             />
             <input
               type="text"
               placeholder="Endereço"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="sm:col-span-2 rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="sm:col-span-2 chrome-input h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
             />
             <input
               type="number"
@@ -188,7 +192,7 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
               placeholder="Valor do aluguel (R$)"
               value={rentAmount}
               onChange={(e) => setRentAmount(e.target.value)}
-              className="rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
             <input
               type="number"
@@ -197,7 +201,7 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
               placeholder="Dia do vencimento"
               value={dueDay}
               onChange={(e) => setDueDay(e.target.value)}
-              className="rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
             <input
               type="number"
@@ -205,7 +209,7 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
               placeholder="Condomínio (R$)"
               value={condoAmount}
               onChange={(e) => setCondoAmount(e.target.value)}
-              className="rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
             <input
               type="number"
@@ -213,27 +217,27 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
               placeholder="IPTU (R$)"
               value={iptuAmount}
               onChange={(e) => setIptuAmount(e.target.value)}
-              className="rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
             <input
               type="url"
               placeholder="Link do contrato/documento (opcional)"
               value={contractUrl}
               onChange={(e) => setContractUrl(e.target.value)}
-              className="sm:col-span-2 rounded-md border border-zinc-200 px-3 py-2 text-xs"
+              className="sm:col-span-2 chrome-input h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="h-8 rounded-md border border-zinc-200 px-3 text-xs cursor-pointer"
+              className="chrome-btn-secondary h-9 rounded-full px-4 text-xs font-bold uppercase cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="h-8 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white cursor-pointer"
+              className="chrome-pill-active h-9 rounded-full px-4 text-xs font-extrabold uppercase text-[#08090B] cursor-pointer"
             >
               Salvar Imóvel
             </button>
@@ -242,7 +246,7 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
       )}
 
       {properties.length === 0 ? (
-        <div className="rounded-lg border border-zinc-200 bg-white p-8 text-center text-xs text-zinc-500">
+        <div className="chrome-card rounded-2xl p-8 text-center text-xs text-[#B8BBC1]">
           Nenhum imóvel cadastrado ainda.
         </div>
       ) : (
@@ -250,11 +254,12 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
           {properties.map((p) => (
             <div
               key={p.id}
-              className="rounded-lg border border-zinc-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3"
+              className="chrome-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+              style={{ borderLeft: '3px solid #00E5FF' }}
             >
               <div>
-                <p className="text-sm font-semibold text-zinc-900">{p.name}</p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-sm font-bold text-[#F4F4F4]">{p.name}</p>
+                <p className="text-xs text-[#B8BBC1]">
                   {p.tenant_name ? `Inquilino: ${p.tenant_name} • ` : ''}
                   Aluguel: {fmt(Number(p.rent_amount))} (dia {p.due_day})
                   {Number(p.condo_amount) > 0 ? ` • Cond: ${fmt(Number(p.condo_amount))}` : ''}

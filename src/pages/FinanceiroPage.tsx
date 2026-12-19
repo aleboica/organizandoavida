@@ -327,27 +327,34 @@ export function FinanceiroPage() {
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-zinc-900">Financeiro</h2>
-          <p className="text-xs text-zinc-500">
-            Contas a pagar e receber sincronizadas automaticamente com a Agenda
-          </p>
+    <div className="chrome-stage p-2.5 sm:p-4 space-y-4">
+      <div className="chrome-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 sm:p-4">
+        <div className="flex items-center gap-3">
+          <span className="chrome-pill-active flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+            <Wallet className="h-5 w-5 text-[#08090B]" strokeWidth={2.2} />
+          </span>
+          <div>
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
+              Financeiro
+            </h2>
+            <p className="text-xs text-[#B8BBC1]">
+              Contas a pagar e receber sincronizadas automaticamente com a Agenda
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+            className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer"
           >
-            <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Imprimir / Resumo do mês</span>
+            <Printer className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <span>Imprimir / Resumo</span>
           </button>
-          <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer">
-            <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>{scanningBoleto ? 'Lendo dados da imagem...' : 'Escanear Foto / Print'}</span>
+          <label className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer">
+            <Camera className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <span>{scanningBoleto ? 'Lendo imagem...' : 'Escanear Foto / Print'}</span>
             <input
               type="file"
               accept="image/*,.pdf"
@@ -363,32 +370,32 @@ export function FinanceiroPage() {
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
-            title="Extração por IA será ativada no Prompt 6"
+            className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer"
+            title="Importar / Conciliar Boleto"
           >
-            <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Importar / Conciliar Boleto</span>
+            <FileText className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <span>Importar / Conciliar</span>
           </button>
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer"
+            className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-[#08090B] hover:brightness-105 active:scale-95 transition-all cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
             <span>Nova Conta</span>
           </button>
         </div>
       </div>
 
       {/* Sub-abas do Financeiro */}
-      <div className="flex flex-wrap gap-1.5 border-b border-zinc-200/80 pb-2.5 print:hidden">
+      <div className="chrome-capsule inline-flex flex-wrap items-center gap-1.5 rounded-2xl p-1.5 w-full sm:w-auto print:hidden">
         <button
           type="button"
           onClick={() => setFinTab('entries')}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
             finTab === 'entries'
-              ? 'bg-zinc-900 text-white'
-              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
           }`}
         >
           Contas a Pagar e Receber
@@ -396,10 +403,10 @@ export function FinanceiroPage() {
         <button
           type="button"
           onClick={() => setFinTab('budget')}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
             finTab === 'budget'
-              ? 'bg-zinc-900 text-white'
-              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
           }`}
         >
           Orçamento & Fatura
@@ -407,10 +414,10 @@ export function FinanceiroPage() {
         <button
           type="button"
           onClick={() => setFinTab('properties')}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
             finTab === 'properties'
-              ? 'bg-zinc-900 text-white'
-              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
           }`}
         >
           Imóveis
@@ -423,17 +430,17 @@ export function FinanceiroPage() {
         <PropertiesModule onRentGenerated={loadEntries} />
       ) : (
         <>
-      {/* Seletor de Mês + Resumo Simples (A Pagar e A Receber) */}
+      {/* Seletor de Mês + Filtros */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex h-9 items-center rounded-md border border-zinc-200 bg-white">
+        <div className="chrome-capsule inline-flex h-9 items-center rounded-full px-1">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            className="px-2.5 h-full text-zinc-600 hover:bg-zinc-50 cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] hover:bg-white/10 cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="px-3 text-xs font-semibold text-zinc-800 capitalize tabular-nums">
+          <span className="px-3 text-xs font-bold text-[#F4F4F4] capitalize tabular-nums">
             {new Date(`${selectedMonth}-15T12:00:00`).toLocaleDateString('pt-BR', {
               month: 'long',
               year: 'numeric',
@@ -442,7 +449,7 @@ export function FinanceiroPage() {
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            className="px-2.5 h-full text-zinc-600 hover:bg-zinc-50 cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] hover:bg-white/10 cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -454,10 +461,10 @@ export function FinanceiroPage() {
               key={t}
               type="button"
               onClick={() => setTypeFilter(t)}
-              className={`h-8 rounded-full px-3 text-xs font-medium cursor-pointer ${
+              className={`h-8 rounded-full px-3.5 text-xs font-semibold cursor-pointer transition-all ${
                 typeFilter === t
-                  ? 'bg-[#0F4C5C] text-white'
-                  : 'border border-zinc-200 bg-white text-zinc-600'
+                  ? 'chrome-pill-active text-[#08090B]'
+                  : 'chrome-btn-secondary text-[#B8BBC1]'
               }`}
             >
               {t === 'all' ? 'Todos' : t === 'payable' ? 'A Pagar' : 'A Receber'}
@@ -466,16 +473,17 @@ export function FinanceiroPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3 items-stretch">
+      <div className="grid gap-3 sm:grid-cols-3 items-stretch">
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="hub-glass-card p-5 bg-gradient-to-br from-[#FFF1F2]/90 to-white/90"
+          className="chrome-card rounded-2xl p-4"
+          style={{ borderLeft: '3px solid #FF334F' }}
         >
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-800">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
             A Pagar (Mês)
           </p>
-          <p className="mt-1.5 text-2xl font-bold tabular-nums text-rose-700">
+          <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#FF6B81]">
             {fmt(summary.toPay)}
           </p>
         </motion.div>
@@ -483,12 +491,13 @@ export function FinanceiroPage() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
-          className="hub-glass-card p-5 bg-gradient-to-br from-[#ECFDF5]/90 to-white/90"
+          className="chrome-card rounded-2xl p-4"
+          style={{ borderLeft: '3px solid #00FF88' }}
         >
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0F4C5C]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
             A Receber (Mês)
           </p>
-          <p className="mt-1.5 text-2xl font-bold tabular-nums text-[#0F4C5C]">
+          <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#00FF88]">
             {fmt(summary.toReceive)}
           </p>
         </motion.div>
@@ -496,11 +505,11 @@ export function FinanceiroPage() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="hub-glass-card p-4 flex items-center justify-between"
+          className="chrome-card rounded-2xl p-4 flex items-center justify-between"
         >
           <div className="text-xs">
-            <p className="font-semibold uppercase tracking-wider text-zinc-500">Proporção</p>
-            <p className="text-zinc-600 mt-1">Pagar vs. Receber</p>
+            <p className="font-semibold uppercase tracking-wider text-[#B8BBC1]">Proporção</p>
+            <p className="text-[#858991] mt-1">Pagar vs. Receber</p>
           </div>
           <div className="h-20 w-24">
             <ResponsiveContainer width="100%" height="100%">
@@ -514,10 +523,19 @@ export function FinanceiroPage() {
                   outerRadius={34}
                   dataKey="value"
                 >
-                  <Cell fill="#F43F5E" />
-                  <Cell fill="#10B981" />
+                  <Cell fill="#FF334F" />
+                  <Cell fill="#00FF88" />
                 </Pie>
-                <Tooltip formatter={(v) => fmt(Number(v || 0))} />
+                <Tooltip
+                  formatter={(v) => fmt(Number(v || 0))}
+                  contentStyle={{
+                    backgroundColor: '#0D0E11',
+                    border: '1px solid rgba(232,232,232,0.28)',
+                    borderRadius: '10px',
+                    color: '#F4F4F4',
+                    fontSize: '11px',
+                  }}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -525,11 +543,11 @@ export function FinanceiroPage() {
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+        <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
           Carregando contas...
         </div>
       ) : filteredEntries.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+        <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
           Nenhuma conta cadastrada ainda.
         </div>
       ) : (
@@ -537,29 +555,33 @@ export function FinanceiroPage() {
           {filteredEntries.map((entry) => {
             const member = members.find((m) => m.id === entry.family_member_id)
             const settled = entry.status !== 'pending'
+            const accent = entry.type === 'payable' ? '#FF334F' : '#00FF88'
 
             return (
               <div
                 key={entry.id}
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 ${
-                  settled ? 'border-slate-200 opacity-65' : 'border-slate-200 shadow-2xs'
+                className={`chrome-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 ${
+                  settled ? 'opacity-65' : ''
                 }`}
+                style={{ borderLeft: `3.5px solid ${accent}` }}
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-900">{entry.title}</span>
+                    <span className="font-bold text-[#F4F4F4]">{entry.title}</span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                         entry.type === 'payable'
-                          ? 'bg-rose-100 text-rose-700'
-                          : 'bg-emerald-100 text-emerald-700'
+                          ? 'border border-[#FF334F]/50 bg-[#FF334F]/15 text-[#FF8599]'
+                          : 'border border-[#00FF88]/50 bg-[#00FF88]/15 text-[#7DFFBE]'
                       }`}
                     >
                       {entry.type === 'payable' ? 'Saída' : 'Entrada'}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        settled ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-800'
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        settled
+                          ? 'border border-white/15 bg-white/10 text-[#B8BBC1]'
+                          : 'border border-[#FFE600]/45 bg-[#FFE600]/15 text-[#FFE600]'
                       }`}
                     >
                       {entry.status === 'paid'
@@ -569,29 +591,29 @@ export function FinanceiroPage() {
                         : 'Pendente'}
                     </span>
                     {member && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                      <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-[#B8BBC1]">
                         {member.name}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[#B8BBC1]">
                     Vencimento: {new Date(entry.due_date + 'T12:00:00').toLocaleDateString('pt-BR')}
                     {entry.payment_method ? ` • ${entry.payment_method}` : ''}
                     {entry.beneficiary ? ` • ${entry.beneficiary}` : ''}
                   </p>
                   {(entry.portal_login || entry.portal_password || entry.barcode) && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-600">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#E8E8E8]">
                       {entry.portal_login && (
                         <button
                           type="button"
                           onClick={() => navigator.clipboard.writeText(entry.portal_login || '')}
-                          className="rounded bg-zinc-100 px-2 py-0.5 hover:bg-zinc-200 cursor-pointer"
+                          className="chrome-btn-secondary rounded-md px-2 py-0.5 cursor-pointer"
                         >
                           Copiar login
                         </button>
                       )}
                       {entry.portal_password && (
-                        <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
+                        <span className="chrome-btn-secondary inline-flex items-center gap-1 rounded-md px-2 py-0.5">
                           <span>
                             {revealedIds[entry.id] ? entry.portal_password : '••••••'}
                           </span>
@@ -614,7 +636,7 @@ export function FinanceiroPage() {
                         <button
                           type="button"
                           onClick={() => navigator.clipboard.writeText(entry.barcode || '')}
-                          className="rounded bg-zinc-100 px-2 py-0.5 hover:bg-zinc-200 cursor-pointer"
+                          className="chrome-btn-secondary rounded-md px-2 py-0.5 cursor-pointer"
                         >
                           Copiar código
                         </button>
@@ -624,13 +646,13 @@ export function FinanceiroPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-base font-bold tabular-nums text-slate-900">
+                  <span className="text-base font-extrabold tabular-nums text-[#F4F4F4]">
                     {fmt(Number(entry.amount))}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleRepeatNextMonth(entry)}
-                    className="print:hidden rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800 cursor-pointer"
+                    className="print:hidden chrome-btn-secondary rounded-full p-1.5 text-[#E8E8E8] cursor-pointer"
                     title="Repetir próximo mês"
                   >
                     <Copy className="h-3.5 w-3.5" />
@@ -638,10 +660,10 @@ export function FinanceiroPage() {
                   <button
                     type="button"
                     onClick={() => handleToggleSettle(entry)}
-                    className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
                       settled
-                        ? 'border border-slate-300 bg-white text-slate-700'
-                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        ? 'chrome-btn-secondary text-[#B8BBC1]'
+                        : 'chrome-pill-active text-[#08090B]'
                     }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -650,10 +672,10 @@ export function FinanceiroPage() {
                   <button
                     type="button"
                     onClick={() => handleDelete(entry)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                    className="rounded-full border border-[#FF334F]/40 bg-[#FF334F]/15 p-1.5 text-[#FF334F] hover:bg-[#FF334F]/25 cursor-pointer"
                     title="Excluir"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>

@@ -151,39 +151,45 @@ export function BudgetModule() {
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* 1. Calculadora de Limite Diário */}
-      <div className="rounded-lg border border-zinc-200/80 bg-white p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <Calculator className="h-4 w-4 text-[#1E3A2F]" strokeWidth={1.75} />
-          <h3 className="text-sm font-semibold text-zinc-900">
+      <div className="chrome-panel rounded-2xl p-5 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className="chrome-pill-active flex h-8 w-8 items-center justify-center rounded-xl">
+            <Calculator className="h-4 w-4 text-[#08090B]" strokeWidth={2.1} />
+          </span>
+          <h3 className="text-sm font-extrabold tracking-tight text-[#F4F4F4]">
             Calculadora de Limite e &quot;Quanto tenho por dia&quot;
           </h3>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-medium text-zinc-600 mb-1">Limite total (R$)</label>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+              Limite total (R$)
+            </label>
             <input
               type="number"
               step="0.01"
               value={limitTotal}
               onChange={(e) => setLimitTotal(e.target.value)}
-              className="w-full h-9 rounded-md border border-zinc-200 px-3 text-sm tabular-nums"
+              className="chrome-input w-full h-9 rounded-lg px-3 text-sm tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-zinc-600 mb-1">Já gasto (R$)</label>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+              Já gasto (R$)
+            </label>
             <input
               type="number"
               step="0.01"
               value={spentTotal}
               onChange={(e) => setSpentTotal(e.target.value)}
-              className="w-full h-9 rounded-md border border-zinc-200 px-3 text-sm tabular-nums"
+              className="chrome-input w-full h-9 rounded-lg px-3 text-sm tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-zinc-600 mb-1">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
               Fechamento do ciclo
             </label>
             <DatePicker
@@ -201,57 +207,61 @@ export function BudgetModule() {
             placeholder="Adicionar gasto hoje (R$)"
             value={quickSpend}
             onChange={(e) => setQuickSpend(e.target.value)}
-            className="h-9 w-48 rounded-md border border-zinc-200 px-3 text-xs tabular-nums"
+            className="chrome-input h-9 w-52 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
           />
           <button
             type="submit"
-            className="inline-flex h-9 items-center gap-1 rounded-md bg-[#1E3A2F] px-3 text-xs font-medium text-white cursor-pointer"
+            className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-[#08090B] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Somar hoje
           </button>
         </form>
 
-        <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-zinc-100">
-          <div>
-            <p className="text-xs text-zinc-500">Saldo disponível</p>
+        <div className="grid gap-3 sm:grid-cols-2 pt-3 border-t border-white/10">
+          <div className="chrome-card rounded-xl p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
+              Saldo disponível
+            </p>
             <p
-              className={`text-xl font-semibold tabular-nums ${
-                calc.available >= 0 ? 'text-zinc-900' : 'text-rose-700'
+              className={`mt-1 text-xl font-extrabold tabular-nums ${
+                calc.available >= 0 ? 'text-[#F4F4F4]' : 'text-[#FF334F]'
               }`}
             >
               {fmt(calc.available)}
             </p>
           </div>
-          <div>
-            <p className="text-xs text-zinc-500">
+          <div className="chrome-card rounded-xl p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
               Média por dia ({calc.diffDays} {calc.diffDays === 1 ? 'dia' : 'dias'})
             </p>
             <p
-              className={`text-xl font-semibold tabular-nums ${
-                calc.perDay >= 0 ? 'text-[#1E3A2F]' : 'text-rose-700'
+              className={`mt-1 text-xl font-extrabold tabular-nums ${
+                calc.perDay >= 0 ? 'text-[#00FF88]' : 'text-[#FF334F]'
               }`}
             >
               {fmt(calc.perDay)} / dia
             </p>
             {calc.available < 0 && (
-              <p className="text-xs text-rose-700 mt-0.5">Atenção: limite ultrapassado.</p>
+              <p className="text-xs text-[#FF6B81] mt-0.5">Atenção: limite ultrapassado.</p>
             )}
           </div>
         </div>
       </div>
 
       {/* 2. Importar Fatura / Extrato */}
-      <div className="rounded-lg border border-zinc-200/80 bg-white p-5 space-y-4">
+      <div className="chrome-panel rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-[#1E3A2F]" strokeWidth={1.75} />
-            <h3 className="text-sm font-semibold text-zinc-900">
+          <div className="flex items-center gap-2.5">
+            <span className="chrome-pill-active flex h-8 w-8 items-center justify-center rounded-xl">
+              <FileSpreadsheet className="h-4 w-4 text-[#08090B]" strokeWidth={2.1} />
+            </span>
+            <h3 className="text-sm font-extrabold tracking-tight text-[#F4F4F4]">
               Fatura de Crédito & Extrato de Débito
             </h3>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer">
+            <label className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[#E8E8E8] cursor-pointer">
               <Upload className="h-3.5 w-3.5" />
               <span>{importing ? 'Lendo arquivo...' : 'Importar Fatura / Extrato'}</span>
               <input
@@ -269,7 +279,7 @@ export function BudgetModule() {
               <button
                 type="button"
                 onClick={handleSaveDrafts}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white cursor-pointer"
+                className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-[#08090B] cursor-pointer"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>Salvar {draftItems.length} itens</span>
@@ -279,7 +289,7 @@ export function BudgetModule() {
         </div>
 
         {importError && (
-          <div className="rounded-md border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+          <div className="rounded-xl border border-[#FF334F]/45 bg-[#FF334F]/15 p-2.5 text-xs text-[#FF8599]">
             {importError}
           </div>
         )}
@@ -289,8 +299,10 @@ export function BudgetModule() {
             <button
               type="button"
               onClick={() => setCategoryFilter('all')}
-              className={`h-7 rounded-full px-2.5 text-xs cursor-pointer ${
-                categoryFilter === 'all' ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'
+              className={`h-7 rounded-full px-3 text-xs font-semibold cursor-pointer ${
+                categoryFilter === 'all'
+                  ? 'chrome-pill-active text-[#08090B]'
+                  : 'chrome-btn-secondary text-[#B8BBC1]'
               }`}
             >
               Todas
@@ -300,8 +312,10 @@ export function BudgetModule() {
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`h-7 rounded-full px-2.5 text-xs cursor-pointer ${
-                  categoryFilter === cat ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'
+                className={`h-7 rounded-full px-3 text-xs font-semibold cursor-pointer ${
+                  categoryFilter === cat
+                    ? 'chrome-pill-active text-[#08090B]'
+                    : 'chrome-btn-secondary text-[#B8BBC1]'
                 }`}
               >
                 {cat}
@@ -311,11 +325,11 @@ export function BudgetModule() {
         )}
 
         {filteredList.length === 0 ? (
-          <p className="py-6 text-center text-xs text-zinc-500">
+          <p className="chrome-card rounded-xl py-6 px-4 text-center text-xs text-[#B8BBC1]">
             Importe um PDF, CSV/Excel ou print de fatura/extrato para editar por categoria.
           </p>
         ) : (
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-white/10">
             {filteredList.map((item, idx) => (
               <div key={item.id || idx} className="py-2.5 flex flex-wrap items-center gap-2 text-xs">
                 <div className="w-36 shrink-0">
@@ -342,7 +356,7 @@ export function BudgetModule() {
                       )
                     }
                   }}
-                  className="flex-1 min-w-[140px] rounded border border-zinc-200 px-2 py-1"
+                  className="chrome-input flex-1 min-w-[140px] h-8 rounded-lg px-2.5"
                 />
                 <input
                   type="text"
@@ -354,7 +368,7 @@ export function BudgetModule() {
                       )
                     }
                   }}
-                  className="w-28 rounded border border-zinc-200 px-2 py-1"
+                  className="chrome-input w-28 h-8 rounded-lg px-2.5"
                   placeholder="Categoria"
                 />
                 <input
@@ -367,17 +381,17 @@ export function BudgetModule() {
                       )
                     }
                   }}
-                  className="w-28 rounded border border-zinc-200 px-2 py-1"
+                  className="chrome-input w-28 h-8 rounded-lg px-2.5"
                   placeholder="Subcategoria"
                 />
-                <span className="font-semibold tabular-nums text-zinc-900 w-24 text-right">
+                <span className="font-bold tabular-nums text-[#F4F4F4] w-24 text-right">
                   {fmt(Number(item.amount))}
                 </span>
                 {draftItems.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setDraftItems((prev) => prev.filter((_, i) => i !== idx))}
-                    className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer"
+                    className="p-1 text-[#858991] hover:text-[#FF334F] cursor-pointer"
                     title="Remover linha"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

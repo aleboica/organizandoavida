@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2, Wallet, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
 import { motion } from 'framer-motion'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
@@ -663,26 +663,57 @@ export function FinanceiroPage() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">Nova Conta</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-lg rounded-2xl sm:rounded-3xl p-4 sm:p-5 text-[#F4F4F4] max-h-[92dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <span className="chrome-pill-active flex h-8 w-8 items-center justify-center rounded-xl">
+                  <Wallet className="h-4 w-4 text-[#08090B]" strokeWidth={2.2} />
+                </span>
+                <h3 className="text-base font-extrabold tracking-tight text-[#F4F4F4]">
+                  Nova Conta
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
             {scanError && (
-              <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+              <div className="mt-3 rounded-xl border border-[#FFE600]/45 bg-[#FFE600]/10 p-2.5 text-xs text-[#FFE600]">
                 {scanError}
               </div>
             )}
-            <form onSubmit={handleCreateEntry} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+
+            <form onSubmit={handleCreateEntry} className="mt-3.5 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <select
                   value={type}
                   onChange={(e) => setType(e.target.value as FinancialType)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={`chrome-input h-9 rounded-lg px-3 text-xs font-semibold bg-[#0D0E11] ${
+                    type === 'receivable' ? 'border-[#00FF88]/60' : 'border-[#FF334F]/60'
+                  }`}
                 >
-                  <option value="payable">Conta a Pagar (Saída)</option>
-                  <option value="receivable">A Receber (Entrada)</option>
+                  <option value="payable" className="bg-[#0D0E11] text-[#F4F4F4]">
+                    Conta a Pagar (Saída)
+                  </option>
+                  <option value="receivable" className="bg-[#0D0E11] text-[#F4F4F4]">
+                    A Receber (Entrada)
+                  </option>
                 </select>
-                <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                  Conta: <strong className="ml-1">{user?.name || user?.email}</strong>
+                <div className="chrome-card flex h-9 items-center rounded-lg px-3 text-xs text-[#B8BBC1] truncate">
+                  Conta: <strong className="ml-1 text-[#F4F4F4] truncate">{user?.name || user?.email}</strong>
                 </div>
               </div>
 
@@ -692,16 +723,16 @@ export function FinanceiroPage() {
                 placeholder="Título (ex: Conta de Luz, Aluguel)"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="chrome-input w-full h-9 rounded-lg px-3 text-xs sm:text-sm placeholder:text-[#858991]"
               />
               <input
                 type="text"
                 placeholder="Beneficiário / Pagador (opcional)"
                 value={beneficiary}
                 onChange={(e) => setBeneficiary(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="chrome-input w-full h-9 rounded-lg px-3 text-xs sm:text-sm placeholder:text-[#858991]"
               />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <input
                   type="number"
                   step="0.01"
@@ -709,7 +740,7 @@ export function FinanceiroPage() {
                   placeholder="Valor (R$)"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs sm:text-sm tabular-nums placeholder:text-[#858991]"
                 />
                 <DatePicker
                   required
@@ -718,40 +749,40 @@ export function FinanceiroPage() {
                   ariaLabel="Data de vencimento"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs bg-[#0D0E11]"
                 >
-                  <option value="Boleto">Boleto</option>
-                  <option value="PIX">PIX</option>
-                  <option value="Débito automático">Débito automático</option>
-                  <option value="Transferência">Transferência</option>
-                  <option value="Dinheiro/Lotérica">Dinheiro/Lotérica</option>
+                  <option value="Boleto" className="bg-[#0D0E11] text-[#F4F4F4]">Boleto</option>
+                  <option value="PIX" className="bg-[#0D0E11] text-[#F4F4F4]">PIX</option>
+                  <option value="Débito automático" className="bg-[#0D0E11] text-[#F4F4F4]">Débito automático</option>
+                  <option value="Transferência" className="bg-[#0D0E11] text-[#F4F4F4]">Transferência</option>
+                  <option value="Dinheiro/Lotérica" className="bg-[#0D0E11] text-[#F4F4F4]">Dinheiro/Lotérica</option>
                 </select>
                 <input
                   type="text"
                   placeholder="Portal / Link (opcional)"
                   value={portalUrl}
                   onChange={(e) => setPortalUrl(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <input
                   type="text"
                   placeholder="Login do portal (opcional)"
                   value={portalLogin}
                   onChange={(e) => setPortalLogin(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
                 />
                 <input
                   type="text"
                   placeholder="Senha do portal (opcional)"
                   value={portalPassword}
                   onChange={(e) => setPortalPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
                 />
               </div>
               <input
@@ -759,28 +790,29 @@ export function FinanceiroPage() {
                 placeholder="Linha digitável / código de barras (opcional)"
                 value={barcode}
                 onChange={(e) => setBarcode(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="chrome-input w-full h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
               />
-              <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#B8BBC1] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={recurrenceMonthly}
                   onChange={(e) => setRecurrenceMonthly(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-[#E8E8E8]"
                 />
                 Recorrência mensal
               </label>
 
-              <div className="flex justify-end gap-2 pt-3">
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 cursor-pointer"
+                  className="chrome-btn-secondary h-9 sm:h-10 rounded-full text-xs font-bold uppercase tracking-wide cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                  className="chrome-pill-active h-9 sm:h-10 rounded-full text-xs font-extrabold uppercase tracking-wide text-[#08090B] cursor-pointer"
                 >
                   Salvar Conta
                 </button>
@@ -790,13 +822,39 @@ export function FinanceiroPage() {
         </div>
       )}
       {settleTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 print:hidden">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Confirmar Baixa</h3>
-            <p className="text-xs text-slate-500 mb-4">{settleTarget.title}</p>
-            <form onSubmit={handleConfirmSettle} className="space-y-3">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 print:hidden"
+          onClick={() => setSettleTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-md rounded-2xl sm:rounded-3xl p-4 sm:p-5 text-[#F4F4F4]"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="chrome-pill-active flex h-8 w-8 shrink-0 items-center justify-center rounded-xl">
+                  <CheckCircle2 className="h-4 w-4 text-[#08090B]" strokeWidth={2.2} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-base font-extrabold tracking-tight text-[#F4F4F4]">
+                    Confirmar Baixa
+                  </h3>
+                  <p className="text-xs text-[#B8BBC1] truncate">{settleTarget.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettleTarget(null)}
+                className="chrome-btn-secondary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmSettle} className="mt-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
                   Data de pagamento / recebimento
                 </label>
                 <DatePicker
@@ -807,7 +865,7 @@ export function FinanceiroPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
                   Link do comprovante (opcional)
                 </label>
                 <input
@@ -815,20 +873,20 @@ export function FinanceiroPage() {
                   placeholder="https://..."
                   value={settleReceipt}
                   onChange={(e) => setSettleReceipt(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setSettleTarget(null)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm cursor-pointer"
+                  className="chrome-btn-secondary h-9 rounded-full text-xs font-bold uppercase tracking-wide cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#1E3A2F] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                  className="chrome-pill-active h-9 rounded-full text-xs font-extrabold uppercase tracking-wide text-[#08090B] cursor-pointer"
                 >
                   Confirmar
                 </button>

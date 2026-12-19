@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { FolderLock, Plus, Trash2 } from 'lucide-react'
+import { DatePicker } from '../components/ui/DatePicker'
 import { useAuth } from '../contexts/AuthContext'
 
 export interface VaultDocument {
@@ -250,12 +251,11 @@ export function DocumentosPage() {
                     </option>
                   ))}
                 </select>
-                <input
-                  type="date"
+                <DatePicker
                   value={expiryDate}
-                  onChange={(e) => setExpiryDate(e.target.value)}
-                  title="Validade (opcional)"
-                  className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  onChange={setExpiryDate}
+                  placeholder="Validade (opcional)"
+                  ariaLabel="Validade do documento"
                 />
               </div>
               <input

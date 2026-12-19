@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { CalendarCheck, Camera, FileText, Mail, Pill, Plus, Sparkles, Stethoscope, Trash2 } from 'lucide-react'
+import { DatePicker } from '../components/ui/DatePicker'
+import { TimePicker } from '../components/ui/TimePicker'
+import { getLocalDateString, getLocalDateTimeString } from '../lib/localDate'
 import { CrohnModule } from '../components/CrohnModule'
 import { HealthSmartIntakeModal } from '../components/HealthSmartIntakeModal'
 import { neon } from '../lib/neon'
@@ -34,7 +37,10 @@ export function SaudePage() {
   const [showRecordModal, setShowRecordModal] = useState(false)
 
   useEffect(() => {
-    const onOpenCreate = () => setShowApptModal(true)
+    const onOpenCreate = () => {
+      setAppointmentAt(getLocalDateTimeString(new Date()))
+      setShowApptModal(true)
+    }
     window.addEventListener('hub:open-create', onOpenCreate)
     return () => window.removeEventListener('hub:open-create', onOpenCreate)
   }, [])
@@ -457,7 +463,10 @@ export function SaudePage() {
           }
           existingTitles={[...records.map((r) => r.title), ...appointments.map((a) => a.doctor_name)]}
           onSaved={loadAll}
-          onOpenManualAppointment={() => setShowApptModal(true)}
+          onOpenManualAppointment={() => {
+            setAppointmentAt(getLocalDateTimeString(new Date()))
+            setShowApptModal(true)
+          }}
         />
       )}
 
@@ -643,7 +652,10 @@ export function SaudePage() {
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setShowMedModal(true)}
+              onClick={() => {
+                setStartDate(getLocalDateString())
+                setShowMedModal(true)
+              }}
               className="chrome-pill-active inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-[#08090B] cursor-pointer"
             >
               <Plus className="h-4 w-4" />
@@ -758,7 +770,10 @@ export function SaudePage() {
             />
             <button
               type="button"
-              onClick={() => setShowRecordModal(true)}
+              onClick={() => {
+                setRecDate(getLocalDateString())
+                setShowRecordModal(true)
+              }}
               className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-[#08090B] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2} />
@@ -917,13 +932,26 @@ export function SaudePage() {
                   onChange={(e) => setSpecialty(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
-                <input
-                  type="datetime-local"
-                  required
-                  value={appointmentAt}
-                  onChange={(e) => setAppointmentAt(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <DatePicker
+                    required
+                    value={appointmentAt.slice(0, 10)}
+                    onChange={(val) => {
+                      const t = appointmentAt.slice(11, 16) || '09:00'
+                      setAppointmentAt(val ? `${val}T${t}` : '')
+                    }}
+                    ariaLabel="Data da consulta"
+                  />
+                  <TimePicker
+                    required
+                    value={appointmentAt.slice(11, 16) || '09:00'}
+                    onChange={(val) => {
+                      const d = appointmentAt.slice(0, 10) || new Date().toISOString().slice(0, 10)
+                      setAppointmentAt(`${d}T${val || '09:00'}`)
+                    }}
+                    ariaLabel="Horário da consulta"
+                  />
+                </div>
               </div>
               <input
                 type="text"
@@ -1064,22 +1092,20 @@ export function SaudePage() {
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     Início (opcional)
                   </label>
-                  <input
-                    type="date"
+                  <DatePicker
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    onChange={setStartDate}
+                    ariaLabel="Data de início"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     Término (opcional)
                   </label>
-                  <input
-                    type="date"
+                  <DatePicker
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    onChange={setEndDate}
+                    ariaLabel="Data de término"
                   />
                 </div>
               </div>
@@ -1134,12 +1160,11 @@ export function SaudePage() {
                 onChange={(e) => setRecTitle(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
-              <input
-                type="date"
+              <DatePicker
                 required
                 value={recDate}
-                onChange={(e) => setRecDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                onChange={setRecDate}
+                ariaLabel="Data do registro"
               />
               <textarea
                 rows={3}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2 } from 'lucide-react'
+import { DatePicker } from '../components/ui/DatePicker'
 import { motion } from 'framer-motion'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { BudgetModule } from '../components/BudgetModule'
@@ -710,12 +711,11 @@ export function FinanceiroPage() {
                   onChange={(e) => setAmount(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
-                <input
-                  type="date"
+                <DatePicker
                   required
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  onChange={setDueDate}
+                  ariaLabel="Data de vencimento"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -799,12 +799,11 @@ export function FinanceiroPage() {
                 <label className="block text-xs font-medium text-slate-600 mb-1">
                   Data de pagamento / recebimento
                 </label>
-                <input
-                  type="date"
+                <DatePicker
                   required
                   value={settleDate}
-                  onChange={(e) => setSettleDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  onChange={setSettleDate}
+                  ariaLabel="Data de pagamento ou recebimento"
                 />
               </div>
               <div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Calculator, FileSpreadsheet, Plus, Save, Trash2, Upload } from 'lucide-react'
+import { DatePicker } from './ui/DatePicker'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -185,11 +186,10 @@ export function BudgetModule() {
             <label className="block text-xs font-medium text-zinc-600 mb-1">
               Fechamento do ciclo
             </label>
-            <input
-              type="date"
+            <DatePicker
               value={cycleEndDate}
-              onChange={(e) => setCycleEndDate(e.target.value)}
-              className="w-full h-9 rounded-md border border-zinc-200 px-3 text-sm tabular-nums"
+              onChange={setCycleEndDate}
+              ariaLabel="Fechamento do ciclo"
             />
           </div>
         </div>
@@ -318,18 +318,20 @@ export function BudgetModule() {
           <div className="divide-y divide-zinc-100">
             {filteredList.map((item, idx) => (
               <div key={item.id || idx} className="py-2.5 flex flex-wrap items-center gap-2 text-xs">
-                <input
-                  type="date"
-                  value={item.date}
-                  onChange={(e) => {
-                    if (draftItems.length > 0) {
-                      setDraftItems((prev) =>
-                        prev.map((d, i) => (i === idx ? { ...d, date: e.target.value } : d))
-                      )
-                    }
-                  }}
-                  className="rounded border border-zinc-200 px-2 py-1 tabular-nums"
-                />
+                <div className="w-36 shrink-0">
+                  <DatePicker
+                    value={item.date}
+                    onChange={(val) => {
+                      if (draftItems.length > 0) {
+                        setDraftItems((prev) =>
+                          prev.map((d, i) => (i === idx ? { ...d, date: val } : d))
+                        )
+                      }
+                    }}
+                    className="h-8"
+                    ariaLabel="Data do lançamento"
+                  />
+                </div>
                 <input
                   type="text"
                   value={item.description}

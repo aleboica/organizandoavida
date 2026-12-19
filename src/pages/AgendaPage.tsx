@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { DatePicker } from '../components/ui/DatePicker'
+import { TimePicker } from '../components/ui/TimePicker'
+import { getLocalDateString } from '../lib/localDate'
 import {
   ArrowLeft,
   Bell,
@@ -642,7 +645,9 @@ export function AgendaPage() {
     }
   }
 
-  function openQuickCreateForDate(date: Date) {
+  function openQuickCreateForDate(date?: Date) {
+    setConvertingListTaskId(null)
+    setModalFormError('')
     setEditingItemId(null)
     setEditingSharedFrom(null)
     setTitle('')
@@ -651,7 +656,7 @@ export function AgendaPage() {
     setLocationConfirmed(false)
     setAllDay(false)
     setAlarmEnabled(false)
-    const d = new Date(date)
+    const d = date ? new Date(date) : new Date()
     if (d.getHours() === 0 && d.getMinutes() === 0) d.setHours(9, 0, 0, 0)
     const end = new Date(d.getTime() + 3600000)
     setStartAt(toLocalInput(d))
@@ -664,16 +669,16 @@ export function AgendaPage() {
 
   useEffect(() => {
     const onOpenCreate = () => {
-      openQuickCreateForDate(viewMode === 'week' ? selectedMobileDay : referenceDate)
+      openQuickCreateForDate(new Date())
     }
     window.addEventListener('hub:open-create', onOpenCreate)
     return () => window.removeEventListener('hub:open-create', onOpenCreate)
-  }, [viewMode, selectedMobileDay, referenceDate])
+  }, [])
 
   useEffect(() => {
     const state = routeLocation.state as { openCreate?: boolean } | null
     if (state?.openCreate) {
-      openQuickCreateForDate(selectedMobileDay)
+      openQuickCreateForDate(new Date())
       routeNavigate(routeLocation.pathname, { replace: true, state: null })
     }
   }, [routeLocation.state])
@@ -1637,7 +1642,7 @@ export function AgendaPage() {
                 {/* E. Botão Criar (Prata Cromada Espelhada com texto escuro) */}
                 <button
                   type="button"
-                  onClick={() => openQuickCreateForDate(viewMode === 'week' ? selectedMobileDay : referenceDate)}
+                  onClick={() => openQuickCreateForDate(new Date())}
                   className="chrome-pill-active inline-flex h-9 sm:h-10 items-center gap-1 rounded-full px-3.5 sm:px-5 text-xs sm:text-sm font-bold transition-all duration-150 hover:brightness-105 active:scale-95 cursor-pointer"
                 >
                   <span className="text-base leading-none">+</span>
@@ -1984,6 +1989,7 @@ export function AgendaPage() {
                   const isPastDay = day < startOfToday
                   const dayItems = filteredItems
                     .filter((item) => {
+                      if (item.is_completed) return false
                       const d = new Date(item.start_at)
                       return (
                         d.getFullYear() === day.getFullYear() &&
@@ -2012,7 +2018,7 @@ export function AgendaPage() {
                       onClick={handleSelectMonthDay}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => handleDropOnSlot(day)}
-                      className={`min-h-[78px] sm:min-h-[98px] rounded-lg sm:rounded-xl p-1 sm:p-2 cursor-pointer transition-all duration-150 ${
+                      className={`h-full min-h-[68px] sm:min-h-[82px] rounded-lg sm:rounded-xl p-1 sm:p-2 cursor-pointer transition-all duration-150 ${
                         isToday
                           ? 'chrome-today-tile'
                           : isSelectedDay
@@ -2038,7 +2044,7 @@ export function AgendaPage() {
                       </div>
 
                       <div className="space-y-0.5 sm:space-y-1">
-                        {dayItems.slice(0, 3).map((item) => {
+                        {dayItems.map((item) => {
                           const folder = folders.find((f) => f.id === item.folder_id)
                           const color = folder?.color || '#00E5FF'
                           const isOverdue = !item.is_completed && new Date(item.start_at) < now
@@ -2062,7 +2068,7 @@ export function AgendaPage() {
                                 handleSelectMonthDay()
                               }}
                               className={`flex items-center gap-1 min-w-0 rounded-md sm:rounded-full px-1 sm:px-2 py-0.5 text-[10px] leading-tight font-semibold transition-opacity ${
-                                item.is_completed || isOverdue ? 'opacity-50' : ''
+                                isOverdue ? 'opacity-65' : ''
                               }`}
                               style={{
                                 backgroundColor: isToday ? '#08090B' : '#0D0E11',
@@ -2077,27 +2083,12 @@ export function AgendaPage() {
                                   {timeStr}
                                 </span>
                               )}
-                              <span
-                                className={`truncate flex-1 min-w-0 ${
-                                  item.is_completed ? 'line-through' : ''
-                                }`}
-                              >
+                              <span className="truncate flex-1 min-w-0">
                                 {item.title}
                               </span>
                             </div>
                           )
                         })}
-                        {dayItems.length > 3 && (
-                          <div
-                            className={`inline-flex rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold tabular-nums ${
-                              isToday
-                                ? 'bg-[#08090B]/80 text-[#F4F4F4]'
-                                : 'bg-white/10 text-[#E8E8E8]'
-                            }`}
-                          >
-                            +{dayItems.length - 3}
-                          </div>
-                        )}
                       </div>
                     </div>
                   )
@@ -3375,28 +3366,26 @@ export function AgendaPage() {
                         <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
                           Data (opcional)
                         </label>
-                        <input
-                          type="date"
+                        <DatePicker
                           value={listDate}
-                          onChange={(e) => {
-                            setListDate(e.target.value)
-                            if (e.target.value) setListFormError('')
+                          onChange={(val) => {
+                            setListDate(val)
+                            if (val) setListFormError('')
                           }}
-                          className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                          ariaLabel="Data da tarefa"
                         />
                       </div>
                       <div className="min-w-0">
                         <label className="block text-[10px] font-medium text-[#858991] mb-0.5">
                           Horário (opcional)
                         </label>
-                        <input
-                          type="time"
+                        <TimePicker
                           value={listTime}
-                          onChange={(e) => {
-                            setListTime(e.target.value)
-                            if (!e.target.value) setListFormError('')
+                          onChange={(val) => {
+                            setListTime(val)
+                            if (!val) setListFormError('')
                           }}
-                          className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                          ariaLabel="Horário da tarefa"
                         />
                       </div>
                     </div>
@@ -3598,13 +3587,12 @@ export function AgendaPage() {
                   <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                     Data
                   </label>
-                  <input
-                    type="date"
+                  <DatePicker
                     required={!convertingListTaskId}
                     value={startAt.startsWith('T') ? '' : startAt.slice(0, 10)}
-                    onChange={(e) => {
+                    onChange={(val) => {
                       setModalFormError('')
-                      if (!e.target.value) {
+                      if (!val) {
                         if (convertingListTaskId) {
                           const existingTime = startAt.includes('T') ? startAt.split('T')[1] : ''
                           setStartAt(existingTime ? `T${existingTime}` : '')
@@ -3613,60 +3601,44 @@ export function AgendaPage() {
                       }
                       const existingTime = startAt.includes('T') ? startAt.split('T')[1]?.slice(0, 5) : ''
                       if (convertingListTaskId && !existingTime) {
-                        setStartAt(e.target.value)
+                        setStartAt(val)
                         return
                       }
-                      handleStartAtChange(`${e.target.value}T${existingTime || '09:00'}`)
+                      handleStartAtChange(`${val}T${existingTime || '09:00'}`)
                     }}
-                    className="chrome-input w-full h-8 sm:h-9 rounded-lg px-2 sm:px-2.5 text-xs tabular-nums"
+                    className="h-8 sm:h-9"
+                    ariaLabel="Data do compromisso"
                   />
                 </div>
                 <div className="min-w-0">
                   <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                     Horário
                   </label>
-                  <div className="relative flex items-center">
-                    <input
-                      ref={timeInputRef}
-                      type="time"
-                      disabled={allDay}
-                      value={
-                        startAt.includes('T')
-                          ? startAt.split('T')[1]?.slice(0, 5) || ''
-                          : convertingListTaskId
-                          ? ''
-                          : '09:00'
+                  <TimePicker
+                    disabled={allDay}
+                    value={
+                      startAt.includes('T')
+                        ? startAt.split('T')[1]?.slice(0, 5) || ''
+                        : convertingListTaskId
+                        ? ''
+                        : '09:00'
+                    }
+                    onChange={(val) => {
+                      setModalFormError('')
+                      const datePart = startAt.startsWith('T') ? '' : startAt.slice(0, 10)
+                      if (!val) {
+                        if (convertingListTaskId) setStartAt(datePart)
+                        return
                       }
-                      onChange={(e) => {
-                        setModalFormError('')
-                        const datePart = startAt.startsWith('T') ? '' : startAt.slice(0, 10)
-                        if (!e.target.value) {
-                          if (convertingListTaskId) setStartAt(datePart)
-                          return
-                        }
-                        if (convertingListTaskId && !datePart) {
-                          setStartAt(`T${e.target.value}`)
-                          return
-                        }
-                        handleStartAtChange(`${datePart || new Date().toISOString().slice(0, 10)}T${e.target.value}`)
-                      }}
-                      className="chrome-input w-full h-8 sm:h-9 rounded-lg pl-2 sm:pl-2.5 pr-7 text-xs tabular-nums disabled:opacity-40 disabled:cursor-not-allowed"
-                    />
-                    <button
-                      type="button"
-                      disabled={allDay}
-                      onClick={() => {
-                        const el = timeInputRef.current as (HTMLInputElement & { showPicker?: () => void }) | null
-                        el?.focus()
-                        el?.showPicker?.()
-                      }}
-                      title="Selecionar horário"
-                      aria-label="Selecionar horário"
-                      className="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded text-[#C0C0C0] hover:text-[#F5F6F7] disabled:opacity-35 cursor-pointer"
-                    >
-                      <Clock className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                      if (convertingListTaskId && !datePart) {
+                        setStartAt(`T${val}`)
+                        return
+                      }
+                      handleStartAtChange(`${datePart || getLocalDateString()}T${val}`)
+                    }}
+                    className="h-8 sm:h-9"
+                    ariaLabel="Horário do compromisso"
+                  />
                 </div>
                 <label className="chrome-btn-secondary inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3 text-[11px] font-semibold cursor-pointer select-none whitespace-nowrap">
                   <input
@@ -3910,17 +3882,30 @@ export function AgendaPage() {
             <h3 className="text-base font-semibold text-zinc-900 mb-1">Duplicar Evento</h3>
             <p className="text-xs text-zinc-500 mb-3 truncate">{duplicateTargetItem.title}</p>
             <form onSubmit={handleConfirmDuplicate} className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
-                  Nova data e horário
-                </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={duplicateDateTime}
-                  onChange={(e) => setDuplicateDateTime(e.target.value)}
-                  className="w-full h-10 rounded-md border border-zinc-200 px-3 text-sm"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-medium text-[#B8BBC1] mb-1">Nova data</label>
+                  <DatePicker
+                    required
+                    value={duplicateDateTime.slice(0, 10)}
+                    onChange={(val) => {
+                      const t = duplicateDateTime.slice(11, 16) || '09:00'
+                      setDuplicateDateTime(val ? `${val}T${t}` : '')
+                    }}
+                    ariaLabel="Nova data"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#B8BBC1] mb-1">Horário</label>
+                  <TimePicker
+                    value={duplicateDateTime.slice(11, 16) || '09:00'}
+                    onChange={(val) => {
+                      const d = duplicateDateTime.slice(0, 10) || new Date().toISOString().slice(0, 10)
+                      setDuplicateDateTime(`${d}T${val || '09:00'}`)
+                    }}
+                    ariaLabel="Novo horário"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2">
                 <button

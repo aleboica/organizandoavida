@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Bell, Mic, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { DatePicker } from './ui/DatePicker'
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -223,12 +224,11 @@ export function CrohnModule() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-[#B8BBC1] mb-1">Data</label>
-              <input
-                type="date"
+              <DatePicker
                 required
                 value={logDate}
-                onChange={(e) => setLogDate(e.target.value)}
-                className="chrome-input w-full h-9 rounded-xl px-3 text-sm text-[#F4F4F4]"
+                onChange={setLogDate}
+                ariaLabel="Data do registro diário"
               />
             </div>
             <div>

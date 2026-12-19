@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { DatePicker } from './ui/DatePicker'
+import { TimePicker } from './ui/TimePicker'
 import {
   AlertTriangle,
   Camera,
@@ -617,22 +619,20 @@ export function HealthSmartIntakeModal({
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
                       Data
                     </label>
-                    <input
-                      type="date"
+                    <DatePicker
                       value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      className="chrome-input w-full h-9 rounded-xl px-3 text-xs tabular-nums"
+                      onChange={setDate}
+                      ariaLabel="Data do documento"
                     />
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
                       Horário
                     </label>
-                    <input
-                      type="time"
+                    <TimePicker
                       value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                      className="chrome-input w-full h-9 rounded-xl px-3 text-xs tabular-nums"
+                      onChange={setTime}
+                      ariaLabel="Horário do documento"
                     />
                   </div>
                 </div>

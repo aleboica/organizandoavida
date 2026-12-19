@@ -12,7 +12,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const { tipo, texto, imageBase64, mimeType } = req.body || {}
-    const validTypes = ['boleto', 'consulta', 'receita', 'agenda', 'fatura', 'saude_inteligente']
+    const validTypes = ['boleto', 'consulta', 'receita', 'agenda', 'agenda_imagem', 'fatura', 'saude_inteligente']
     if ((!texto && !imageBase64) || !validTypes.includes(tipo)) {
       return res.status(400).json({ error: 'Parâmetros inválidos.' })
     }
@@ -27,6 +27,49 @@ export default async function handler(req: any, res: any) {
           mimeType,
         },
       })
+    }
+
+    if (tipo === 'agenda_imagem') {
+      parts.push({
+        text: `Analise esta imagem, captura de tela, cartaz, convite, comunicado ou PDF para preencher um formulário de compromisso na Agenda.
+
+REGRAS RIGOROSAS:
+1. Extraia APENAS informações explicitamente visíveis no arquivo. NUNCA invente datas, horários, endereços ou nomes ausentes.
+2. Se uma informação não existir ou estiver ilegível, retorne string vazia "".
+3. NÃO confunda prazo de inscrição, data de pagamento ou validade de promoção com a data do evento/aula/consulta.
+4. Identifique datas brasileiras (DD/MM/AAAA) e converta para YYYY-MM-DD. Horários em HH:MM (24h).
+5. Só marque is_recurring = true se o documento indicar claramente encontros repetidos (ex: "todos os sábados de 08/05/2027 a 14/08/2027"). Nesse caso, informe recurrence_frequency ("weekly", "daily", "monthly" ou "yearly"), recurrence_weekdays (0=Dom, 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb) e end_date como data final da série.
+6. Coloque em observations TODAS as informações complementares úteis (instituição, professor/médico, links, prazos de inscrição, instruções, valores, requisitos) sem descartar nada.
+7. Se houver dúvida entre duas datas ou campos ausentes/ilegíveis, explique brevemente em uncertain_notes.`,
+      })
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              start_date: { type: Type.STRING },
+              end_date: { type: Type.STRING },
+              start_time: { type: Type.STRING },
+              end_time: { type: Type.STRING },
+              all_day: { type: Type.BOOLEAN },
+              is_recurring: { type: Type.BOOLEAN },
+              recurrence_frequency: { type: Type.STRING },
+              recurrence_weekdays: { type: Type.ARRAY, items: { type: Type.INTEGER } },
+              location: { type: Type.STRING },
+              suggested_category: { type: Type.STRING },
+              observations: { type: Type.STRING },
+              uncertain_notes: { type: Type.STRING },
+            },
+            required: ['title', 'start_date', 'start_time', 'all_day', 'is_recurring', 'observations'],
+          },
+        },
+      })
+      const jsonText = response.text || '{}'
+      return res.status(200).json({ data: JSON.parse(jsonText) })
     }
 
     if (tipo === 'saude_inteligente') {

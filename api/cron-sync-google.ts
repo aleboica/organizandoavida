@@ -107,12 +107,12 @@ export default async function handler(_req: any, res: any) {
       existingRows.map((r) => `${String(r.title).trim().toLowerCase()}|${String(r.start_at).slice(0, 10)}`)
     )
 
-    const [diaADiaFolder] = await sql`
+    const [defaultDotFolder] = await sql`
       SELECT id FROM public.folders
-      WHERE user_id = ${userId} AND LOWER(TRIM(name)) = 'dia a dia'
+      WHERE user_id = ${userId} AND TRIM(name) = '.'
       LIMIT 1
     `
-    const defaultFolderId = diaADiaFolder?.id || null
+    const defaultFolderId = defaultDotFolder?.id || null
 
     let inserted = 0
     for (const ev of futureEvents) {

@@ -16,6 +16,7 @@ import {
   Copy,
   Dumbbell,
   ExternalLink,
+  ImagePlus,
   HeartPulse,
   Info,
   LayoutGrid,
@@ -100,6 +101,15 @@ export function AgendaPage() {
   const [convertingListTaskId, setConvertingListTaskId] = useState<string | null>(null)
   const [modalFormError, setModalFormError] = useState('')
   const [quickAiSuccess, setQuickAiSuccess] = useState('')
+  const [aiImageFile, setAiImageFile] = useState<{
+    name: string
+    dataUrl: string
+    base64: string
+    mimeType: string
+  } | null>(null)
+  const [aiImageLoading, setAiImageLoading] = useState(false)
+  const [aiImageWarning, setAiImageWarning] = useState('')
+  const aiImageInputRef = useRef<HTMLInputElement>(null)
   const timeInputRef = useRef<HTMLInputElement>(null)
   const [locationConfirmed, setLocationConfirmed] = useState(false)
   const [savingItem, setSavingItem] = useState(false)
@@ -275,9 +285,8 @@ export function AgendaPage() {
     try {
       const existing = items.find((i) => i.id === editingListItemId)
       const movingToAgenda = Boolean(listDate)
-      const defaultDiaADiaId =
-        folders.find((f) => f.name.trim().toLowerCase() === 'dia a dia')?.id || folders[0]?.id || null
-      const targetFolderId = listFolderId || (movingToAgenda ? defaultDiaADiaId : null)
+      const defaultDotId = folders.find((f) => f.name.trim() === '.')?.id || null
+      const targetFolderId = listFolderId || defaultDotId
 
       let computedStart = existing ? new Date(existing.start_at) : new Date()
       let computedEnd: Date | null = existing?.end_at ? new Date(existing.end_at) : null
@@ -811,6 +820,8 @@ export function AgendaPage() {
     setQuickAiText('')
     setQuickAiSuccess('')
     setQuickAiError('')
+    setAiImageFile(null)
+    setAiImageWarning('')
     setTitle('')
     setDescription('')
     setLocation('')
@@ -905,6 +916,121 @@ export function AgendaPage() {
   function openDuplicateModal(item: AgendaItem) {
     setDuplicateTargetItem(item)
     setDuplicateDateTime(toLocalInput(new Date(item.start_at)))
+  }
+
+  function handleAiImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setAiImageWarning('')
+    setQuickAiError('')
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '')
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl
+      setAiImageFile({
+        name: file.name,
+        dataUrl,
+        base64,
+        mimeType: file.type || 'image/jpeg',
+      })
+    }
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
+
+  async function handleExtractFromImage() {
+    if (!aiImageFile || aiImageLoading) return
+    setAiImageLoading(true)
+    setQuickAiError('')
+    setQuickAiSuccess('')
+    setAiImageWarning('')
+    try {
+      const res = await fetch('/api/extrair-documento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: 'agenda_imagem',
+          imageBase64: aiImageFile.base64,
+          mimeType: aiImageFile.mimeType,
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok || !json.data) {
+        throw new Error(json.error || 'Não foi possível interpretar o arquivo.')
+      }
+      const d = json.data as {
+        title?: string
+        start_date?: string
+        end_date?: string
+        start_time?: string
+        end_time?: string
+        all_day?: boolean
+        is_recurring?: boolean
+        recurrence_frequency?: string
+        recurrence_weekdays?: number[]
+        location?: string
+        suggested_category?: string
+        observations?: string
+        uncertain_notes?: string
+      }
+
+      if (d.title) setTitle(d.title)
+      if (d.location) {
+        setLocation(d.location)
+        setLocationConfirmed(false)
+      }
+      if (d.observations) setDescription(d.observations)
+
+      if (d.start_date) {
+        const isAllDay = Boolean(d.all_day) || !d.start_time
+        setAllDay(isAllDay)
+        const sTime = isAllDay ? '09:00' : d.start_time || '09:00'
+        setStartAt(`${d.start_date}T${sTime}`)
+        if (d.end_time && !isAllDay) {
+          setEndAt(`${d.start_date}T${d.end_time}`)
+        } else {
+          const sDate = new Date(`${d.start_date}T${sTime}`)
+          if (!isNaN(sDate.getTime())) {
+            setEndAt(toLocalInput(new Date(sDate.getTime() + 3600000)))
+          }
+        }
+      } else {
+        // Não inventa data quando ausente na imagem
+        setStartAt('')
+        setEndAt('')
+      }
+
+      if (d.is_recurring && d.recurrence_frequency && d.recurrence_frequency !== 'none') {
+        const hasWeekdays = Array.isArray(d.recurrence_weekdays) && d.recurrence_weekdays.length > 0
+        if (hasWeekdays && d.recurrence_frequency === 'weekly') {
+          setRecurrenceRule('custom')
+          setRecurrenceUnit('weekly')
+          setRecurrenceInterval('1')
+          setRecurrenceWeekdays(d.recurrence_weekdays!)
+        } else {
+          setRecurrenceRule(d.recurrence_frequency)
+        }
+        if (d.end_date) {
+          setRecurrenceEndType('date')
+          setRecurrenceEndDate(d.end_date)
+        }
+      }
+
+      if (d.suggested_category) {
+        const q = d.suggested_category.toLowerCase()
+        const matched = folders.find((f) => f.name.toLowerCase().includes(q) || q.includes(f.name.toLowerCase()))
+        if (matched) setFolderId(matched.id)
+      }
+
+      if (d.uncertain_notes) {
+        setAiImageWarning(d.uncertain_notes)
+      }
+      setQuickAiSuccess('Campos preenchidos pela IA. Revise e clique em SALVAR para confirmar.')
+    } catch (err) {
+      setQuickAiError(err instanceof Error ? err.message : 'Erro ao processar imagem com IA.')
+    } finally {
+      setAiImageLoading(false)
+    }
   }
 
   async function handleQuickAiFill(overrideText?: string) {
@@ -1222,8 +1348,7 @@ export function AgendaPage() {
       const effectiveRule = isCustom ? recurrenceUnit : recurrenceRule
       const effectiveInterval = isCustom ? Math.max(1, Number(recurrenceInterval) || 1) : 1
 
-      const defaultDiaADiaId =
-        folders.find((f) => f.name.trim().toLowerCase() === 'dia a dia')?.id || folders[0]?.id || null
+      const defaultDotId = folders.find((f) => f.name.trim() === '.')?.id || null
       const payload = {
       user_id: user.id,
       title: title.trim(),
@@ -1235,7 +1360,7 @@ export function AgendaPage() {
           ? new Date(endAt).toISOString()
           : new Date(new Date(effectiveStartAt).getTime() + 3600000).toISOString(),
       all_day: effectiveAllDay,
-      folder_id: folderId || defaultDiaADiaId,
+      folder_id: folderId || defaultDotId,
       family_member_id: selectedMemberId !== 'all' ? selectedMemberId : null,
       recurrence_rule: effectiveRule,
       recurrence_interval: effectiveRule !== 'none' ? effectiveInterval : null,
@@ -2037,36 +2162,37 @@ export function AgendaPage() {
 
             {/* ==================== CABEÇALHO DESKTOP (>= md — PRESERVADO) ==================== */}
             <div className="hidden md:block">
-            {/* PRIMEIRA LINHA: Identificação | Navegação Mês/Ano | Semana/Mês | Sync Google (ícone) | + Criar (Prata Cromada) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-              {/* A. Identificação da Agenda (Prata Cromada Intensa) */}
-              <div className="flex items-center gap-2.5 shrink-0">
+            {/* PRIMEIRA LINHA: Identificação | Navegação Mês/Ano | Semana/Mês | Sync Google | Imagem IA | Desfazer | + Criar (SEMPRE EM LINHA ÚNICA) */}
+            <div className="flex flex-nowrap items-center justify-between gap-2 min-w-0">
+              {/* A + B. AGENDA + Mês/Ano lado a lado na mesma linha */}
+              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <span
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border-[1.5px] border-[#E8E8E8]/65 bg-gradient-to-b from-[#24262B] to-[#0D0E11]"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border-[1.5px] border-[#E8E8E8]/65 bg-gradient-to-b from-[#24262B] to-[#0D0E11]"
                   style={{
                     boxShadow:
                       '0 0 14px rgba(245,246,247,0.26), inset 0 1px 1px rgba(255,255,255,0.45)',
                   }}
                 >
-                  <Calendar className="h-5 w-5 text-[#F5F6F7]" strokeWidth={1.9} />
+                  <Calendar className="h-4 w-4 text-[#F5F6F7]" strokeWidth={1.9} />
                 </span>
                 <div className="flex flex-col">
-                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-none bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
+                  <h2 className="text-lg lg:text-xl font-extrabold tracking-tight leading-none bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
                     Agenda
                   </h2>
                   <span
                     aria-hidden="true"
-                    className="mt-1 h-[2.5px] w-full rounded-full bg-gradient-to-r from-[#FFFFFF] via-[#C0C0C0] to-transparent shadow-[0_0_10px_rgba(245,246,247,0.7)]"
+                    className="mt-1 h-[2px] w-full rounded-full bg-gradient-to-r from-[#FFFFFF] via-[#C0C0C0] to-transparent shadow-[0_0_10px_rgba(245,246,247,0.7)]"
                   />
                 </div>
               </div>
 
               {/* B. Navegação de período com Mês e Ano em destaque */}
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => navigatePeriod(-1)}
-                  className="chrome-btn-secondary flex h-9 w-9 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                  className="chrome-btn-secondary flex h-8 w-8 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
                   aria-label="Período anterior"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -2079,14 +2205,14 @@ export function AgendaPage() {
                     setSelectedMobileDay(today)
                   }}
                   title="Ir para hoje"
-                  className="chrome-capsule h-9 sm:h-10 rounded-full px-4 sm:px-6 text-sm sm:text-base font-bold tracking-tight text-[#F4F4F4] capitalize whitespace-nowrap hover:brightness-110 transition-all cursor-pointer"
+                  className="chrome-capsule h-8 lg:h-9 rounded-full px-3 lg:px-4 text-xs lg:text-sm font-bold tracking-tight text-[#F4F4F4] capitalize whitespace-nowrap hover:brightness-110 transition-all cursor-pointer"
                 >
                   {monthLabel}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigatePeriod(1)}
-                  className="chrome-btn-secondary flex h-9 w-9 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                  className="chrome-btn-secondary flex h-8 w-8 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
                   aria-label="Próximo período"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -2099,11 +2225,12 @@ export function AgendaPage() {
                       setReferenceDate(today)
                       setSelectedMobileDay(today)
                     }}
-                    className="chrome-btn-secondary h-9 rounded-full px-3 text-xs font-bold uppercase tracking-wide text-[#F4F4F4] hover:brightness-110 transition-all cursor-pointer"
+                    className="chrome-btn-secondary h-8 lg:h-9 rounded-full px-2.5 text-[11px] font-bold uppercase tracking-wide text-[#F4F4F4] hover:brightness-110 transition-all cursor-pointer"
                   >
                     Hoje
                   </button>
                 )}
+              </div>
               </div>
 
               {/* C. Seletor Semana | Mês + D. Sync Google (ícone) + E. + Criar (Prata Cromada Intensa) */}
@@ -2158,6 +2285,21 @@ export function AgendaPage() {
                 >
                   <Undo2 className="h-3.5 w-3.5" strokeWidth={2.2} />
                   <span>{undoingGlobal ? 'Desfazendo...' : 'Desfazer'}</span>
+                </button>
+
+                {/* Botão Criar a partir de Imagem (Prata Cromada) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    openQuickCreateForDate(new Date())
+                    setTimeout(() => aiImageInputRef.current?.click(), 80)
+                  }}
+                  title="Criar compromisso a partir de imagem ou PDF com IA"
+                  aria-label="Criar a partir de imagem"
+                  className="chrome-btn-secondary inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold tracking-wide text-[#E8E8E8] cursor-pointer transition-all"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" strokeWidth={2.1} />
+                  <span className="hidden xl:inline">Imagem IA</span>
                 </button>
 
                 {/* E. Botão Criar (Prata Cromada Espelhada com texto escuro) */}
@@ -4215,15 +4357,83 @@ export function AgendaPage() {
                     )}
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleQuickAiFill()}
-                  disabled={quickAiLoading || !quickAiText.trim()}
-                  className="chrome-pill-active w-full h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>{quickAiLoading ? 'INTERPRETANDO...' : 'GERAR COM IA'}</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleQuickAiFill()}
+                    disabled={quickAiLoading || !quickAiText.trim()}
+                    className="chrome-pill-active flex-1 h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{quickAiLoading ? 'INTERPRETANDO...' : 'GERAR COM IA'}</span>
+                  </button>
+                  <input
+                    ref={aiImageInputRef}
+                    type="file"
+                    accept="image/*,application/pdf"
+                    onChange={handleAiImageSelect}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => aiImageInputRef.current?.click()}
+                    title="Criar a partir de imagem ou PDF"
+                    className="chrome-btn-secondary h-8 shrink-0 rounded-lg px-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#E8E8E8] cursor-pointer"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>Imagem / PDF</span>
+                  </button>
+                </div>
+
+                {aiImageFile && (
+                  <div className="rounded-lg border border-white/15 bg-[#0D0E11] p-2 space-y-2">
+                    <div className="flex items-center gap-2">
+                      {aiImageFile.mimeType.startsWith('image/') ? (
+                        <img
+                          src={aiImageFile.dataUrl}
+                          alt={aiImageFile.name}
+                          className="h-12 w-12 rounded-md object-cover border border-white/20 shrink-0"
+                        />
+                      ) : (
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/5 text-[10px] font-bold text-[#E8E8E8]">
+                          PDF
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-semibold text-[#F4F4F4] truncate">{aiImageFile.name}</p>
+                        <p className="text-[10px] text-[#858991]">
+                          Clique em extrair para preencher o formulário (nada é salvo automaticamente).
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAiImageFile(null)
+                          setAiImageWarning('')
+                        }}
+                        className="p-1 text-[#858991] hover:text-white cursor-pointer"
+                        aria-label="Remover arquivo"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={aiImageLoading}
+                      onClick={handleExtractFromImage}
+                      className="chrome-pill-active w-full h-7 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#08090B] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{aiImageLoading ? 'ANALISANDO ARQUIVO...' : 'EXTRAIR DADOS DA IMAGEM COM IA'}</span>
+                    </button>
+                  </div>
+                )}
+
+                {aiImageWarning && (
+                  <p className="rounded-md border border-[#FFE600]/45 bg-[#FFE600]/10 px-2 py-1 text-[10px] font-medium text-[#FFE600]">
+                    Atenção para revisar: {aiImageWarning}
+                  </p>
+                )}
                 {quickAiSuccess && (
                   <p className="rounded-md border border-[#E8E8E8]/35 bg-white/10 px-2 py-1 text-[10px] font-medium text-[#F5F6F7]">
                     {quickAiSuccess}
@@ -4343,10 +4553,8 @@ export function AgendaPage() {
                 ) : (
                   <div className="flex flex-wrap items-center gap-1.5">
                     {folders.map((f) => {
-                      const defaultDiaADiaId =
-                        folders.find((cat) => cat.name.trim().toLowerCase() === 'dia a dia')?.id ||
-                        folders[0]?.id
-                      const selected = (folderId || defaultDiaADiaId) === f.id
+                      const defaultDotId = folders.find((cat) => cat.name.trim() === '.')?.id
+                      const selected = (folderId || defaultDotId) === f.id
                       return (
                         <button
                           key={f.id}

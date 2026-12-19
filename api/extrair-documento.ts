@@ -1,5 +1,7 @@
 import { GoogleGenAI, Type } from '@google/genai'
 
+const GEMINI_MODEL = 'gemini-3.5-flash-lite'
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método não permitido' })
@@ -42,41 +44,32 @@ REGRAS RIGOROSAS:
 6. Coloque em observations TODAS as informações complementares úteis (instituição, professor/médico, links, prazos de inscrição, instruções, valores, requisitos) sem descartar nada.
 7. Se houver dúvida entre duas datas ou campos ausentes/ilegíveis, explique brevemente em uncertain_notes.`,
       })
-      let response: any
-      try {
-        response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
-          contents: [{ role: 'user', parts }],
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                start_date: { type: Type.STRING },
-                end_date: { type: Type.STRING },
-                start_time: { type: Type.STRING },
-                end_time: { type: Type.STRING },
-                all_day: { type: Type.BOOLEAN },
-                is_recurring: { type: Type.BOOLEAN },
-                recurrence_frequency: { type: Type.STRING },
-                recurrence_weekdays: { type: Type.ARRAY, items: { type: Type.INTEGER } },
-                location: { type: Type.STRING },
-                suggested_category: { type: Type.STRING },
-                observations: { type: Type.STRING },
-                uncertain_notes: { type: Type.STRING },
-              },
-              required: ['title', 'start_date', 'start_time', 'all_day', 'is_recurring', 'observations'],
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              start_date: { type: Type.STRING },
+              end_date: { type: Type.STRING },
+              start_time: { type: Type.STRING },
+              end_time: { type: Type.STRING },
+              all_day: { type: Type.BOOLEAN },
+              is_recurring: { type: Type.BOOLEAN },
+              recurrence_frequency: { type: Type.STRING },
+              recurrence_weekdays: { type: Type.ARRAY, items: { type: Type.INTEGER } },
+              location: { type: Type.STRING },
+              suggested_category: { type: Type.STRING },
+              observations: { type: Type.STRING },
+              uncertain_notes: { type: Type.STRING },
             },
+            required: ['title', 'start_date', 'start_time', 'all_day', 'is_recurring', 'observations'],
           },
-        })
-      } catch {
-        response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: [{ role: 'user', parts }],
-          config: { responseMimeType: 'application/json' },
-        })
-      }
+        },
+      })
       const jsonText = (response.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()
       return res.status(200).json({ data: JSON.parse(jsonText) })
     }
@@ -96,7 +89,7 @@ Regras rigorosas:
         }`,
       })
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: GEMINI_MODEL,
         contents: [{ role: 'user', parts }],
         config: {
           responseMimeType: 'application/json',
@@ -134,7 +127,7 @@ Regras rigorosas:
         }`,
       })
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: GEMINI_MODEL,
         contents: [{ role: 'user', parts }],
         config: {
           responseMimeType: 'application/json',
@@ -161,7 +154,7 @@ Regras rigorosas:
         }`,
       })
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: GEMINI_MODEL,
         contents: [{ role: 'user', parts }],
         config: {
           responseMimeType: 'application/json',
@@ -188,7 +181,7 @@ Regras rigorosas:
         }`,
       })
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: GEMINI_MODEL,
         contents: [{ role: 'user', parts }],
         config: {
           responseMimeType: 'application/json',
@@ -215,7 +208,7 @@ Regras rigorosas:
         }`,
       })
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: GEMINI_MODEL,
         contents: [{ role: 'user', parts }],
         config: {
           responseMimeType: 'application/json',
@@ -251,7 +244,7 @@ Regras rigorosas:
 Regra importante: considere o compromisso principal como "title". Se mencionar hora, preencha start_at e end_at (1h padrão). Se mencionar local/endereço, preencha "location". Se for apenas uma tarefa simples sem horário específico (ex: "ligar mae", "comprar pão"), defina all_day: true, is_todo: true e start_at para hoje:\n\n${texto}`,
     })
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents: [{ role: 'user', parts }],
       config: {
         responseMimeType: 'application/json',
@@ -272,8 +265,9 @@ Regra importante: considere o compromisso principal como "title". Se mencionar h
     })
     return res.status(200).json(JSON.parse(response.text || '{}'))
   } catch (err: any) {
-    console.error('Erro na extração com Gemini:', err)
-    const msg = err?.message ? String(err.message).slice(0, 180) : 'Falha ao processar documento com IA.'
-    return res.status(500).json({ error: `Falha ao processar documento com IA: ${msg}` })
+    console.error('Erro na extração com Gemini:', err?.status, err?.message || err)
+    return res.status(500).json({
+      error: 'Não foi possível analisar este arquivo. Tente novamente ou envie outra imagem.',
+    })
   }
 }

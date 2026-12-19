@@ -13,6 +13,71 @@ export async function handleDbRequest(body: any) {
   }
 
   try {
+    if (action === 'load_credit_cards') {
+      await sql`
+        CREATE TABLE IF NOT EXISTS public.credit_cards (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          bank TEXT,
+          limit_total NUMERIC NOT NULL DEFAULT 0,
+          closing_day INTEGER NOT NULL DEFAULT 5,
+          due_day INTEGER NOT NULL DEFAULT 16,
+          spent_closed NUMERIC NOT NULL DEFAULT 0,
+          spent_open NUMERIC NOT NULL DEFAULT 0,
+          paid_amount NUMERIC NOT NULL DEFAULT 0,
+          is_active BOOLEAN NOT NULL DEFAULT true,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+      const rows = await sql`
+        SELECT * FROM public.credit_cards
+        WHERE user_id = ${userId}
+        ORDER BY created_at ASC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_credit_card') {
+      const [row] = await sql`
+        INSERT INTO public.credit_cards (
+          user_id, name, bank, limit_total, closing_day, due_day, spent_closed, spent_open, paid_amount, is_active
+        ) VALUES (
+          ${userId},
+          ${payload.name},
+          ${payload.bank || null},
+          ${Number(payload.limit_total) || 0},
+          ${Math.max(1, Math.min(31, Number(payload.closing_day) || 5))},
+          ${Math.max(1, Math.min(31, Number(payload.due_day) || 16))},
+          ${Number(payload.spent_closed) || 0},
+          ${Number(payload.spent_open) || 0},
+          ${Number(payload.paid_amount) || 0},
+          true
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'update_credit_card') {
+      const [row] = await sql`
+        UPDATE public.credit_cards
+        SET
+          name = COALESCE(${payload.name ?? null}, name),
+          bank = ${payload.bank !== undefined ? payload.bank || null : null},
+          limit_total = COALESCE(${payload.limit_total !== undefined ? Number(payload.limit_total) : null}, limit_total),
+          closing_day = COALESCE(${payload.closing_day !== undefined ? Math.max(1, Math.min(31, Number(payload.closing_day))) : null}, closing_day),
+          due_day = COALESCE(${payload.due_day !== undefined ? Math.max(1, Math.min(31, Number(payload.due_day))) : null}, due_day),
+          spent_closed = COALESCE(${payload.spent_closed !== undefined ? Number(payload.spent_closed) : null}, spent_closed),
+          spent_open = COALESCE(${payload.spent_open !== undefined ? Number(payload.spent_open) : null}, spent_open),
+          paid_amount = COALESCE(${payload.paid_amount !== undefined ? Number(payload.paid_amount) : null}, paid_amount),
+          is_active = COALESCE(${payload.is_active !== undefined ? Boolean(payload.is_active) : null}, is_active)
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
     if (action === 'load_folders') {
       let rows = await sql`SELECT * FROM public.folders WHERE user_id = ${userId} ORDER BY created_at ASC`
       if (rows.length === 0) {

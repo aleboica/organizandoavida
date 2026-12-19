@@ -42,33 +42,42 @@ REGRAS RIGOROSAS:
 6. Coloque em observations TODAS as informações complementares úteis (instituição, professor/médico, links, prazos de inscrição, instruções, valores, requisitos) sem descartar nada.
 7. Se houver dúvida entre duas datas ou campos ausentes/ilegíveis, explique brevemente em uncertain_notes.`,
       })
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [{ role: 'user', parts }],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              start_date: { type: Type.STRING },
-              end_date: { type: Type.STRING },
-              start_time: { type: Type.STRING },
-              end_time: { type: Type.STRING },
-              all_day: { type: Type.BOOLEAN },
-              is_recurring: { type: Type.BOOLEAN },
-              recurrence_frequency: { type: Type.STRING },
-              recurrence_weekdays: { type: Type.ARRAY, items: { type: Type.INTEGER } },
-              location: { type: Type.STRING },
-              suggested_category: { type: Type.STRING },
-              observations: { type: Type.STRING },
-              uncertain_notes: { type: Type.STRING },
+      let response: any
+      try {
+        response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: [{ role: 'user', parts }],
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                start_date: { type: Type.STRING },
+                end_date: { type: Type.STRING },
+                start_time: { type: Type.STRING },
+                end_time: { type: Type.STRING },
+                all_day: { type: Type.BOOLEAN },
+                is_recurring: { type: Type.BOOLEAN },
+                recurrence_frequency: { type: Type.STRING },
+                recurrence_weekdays: { type: Type.ARRAY, items: { type: Type.INTEGER } },
+                location: { type: Type.STRING },
+                suggested_category: { type: Type.STRING },
+                observations: { type: Type.STRING },
+                uncertain_notes: { type: Type.STRING },
+              },
+              required: ['title', 'start_date', 'start_time', 'all_day', 'is_recurring', 'observations'],
             },
-            required: ['title', 'start_date', 'start_time', 'all_day', 'is_recurring', 'observations'],
           },
-        },
-      })
-      const jsonText = response.text || '{}'
+        })
+      } catch {
+        response = await ai.models.generateContent({
+          model: 'gemini-2.0-flash',
+          contents: [{ role: 'user', parts }],
+          config: { responseMimeType: 'application/json' },
+        })
+      }
+      const jsonText = (response.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()
       return res.status(200).json({ data: JSON.parse(jsonText) })
     }
 
@@ -262,8 +271,9 @@ Regra importante: considere o compromisso principal como "title". Se mencionar h
       },
     })
     return res.status(200).json(JSON.parse(response.text || '{}'))
-  } catch (err) {
+  } catch (err: any) {
     console.error('Erro na extração com Gemini:', err)
-    return res.status(500).json({ error: 'Falha ao processar documento com IA.' })
+    const msg = err?.message ? String(err.message).slice(0, 180) : 'Falha ao processar documento com IA.'
+    return res.status(500).json({ error: `Falha ao processar documento com IA: ${msg}` })
   }
 }

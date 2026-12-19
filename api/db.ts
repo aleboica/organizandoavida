@@ -145,6 +145,7 @@ export async function handleDbRequest(body: any) {
           end_at = COALESCE(${payload.end_at ?? null}, end_at),
           all_day = COALESCE(${payload.all_day ?? null}, all_day),
           folder_id = COALESCE(${payload.folder_id ?? null}, folder_id),
+          source_type = COALESCE(${payload.source_type ?? null}, source_type),
           is_completed = COALESCE(${payload.is_completed ?? null}, is_completed),
           completed_at = ${payload.completed_at ?? null}
         WHERE id = ${payload.id} AND user_id = ${userId}

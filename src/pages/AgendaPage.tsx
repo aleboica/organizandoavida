@@ -86,6 +86,8 @@ export function AgendaPage() {
   const [agendaSearch, setAgendaSearch] = useState('')
   const [selectedDayForModal, setSelectedDayForModal] = useState<Date | null>(null)
   const [showModal, setShowModal] = useState(false)
+  const [convertingListTaskId, setConvertingListTaskId] = useState<string | null>(null)
+  const [modalFormError, setModalFormError] = useState('')
   const [quickAiSuccess, setQuickAiSuccess] = useState('')
   const timeInputRef = useRef<HTMLInputElement>(null)
   const [locationConfirmed, setLocationConfirmed] = useState(false)
@@ -677,6 +679,8 @@ export function AgendaPage() {
   }, [routeLocation.state])
 
   function openEditModal(item: AgendaItem) {
+    setConvertingListTaskId(null)
+    setModalFormError('')
     setEditingItemId(item.id)
     setEditingSharedFrom(item.shared_from_label || null)
     setTitle(item.title)
@@ -695,6 +699,31 @@ export function AgendaPage() {
     setRecurrenceEndDate(item.recurrence_end_date || '')
     setRecurrenceCount(String(item.recurrence_count || 10))
     setAlarmEnabled(item.alarm_minutes_before !== null)
+    setShowModal(true)
+  }
+
+  function openConvertListToAgendaModal(item: AgendaItem) {
+    setConvertingListTaskId(item.id)
+    setEditingItemId(item.id)
+    setEditingSharedFrom(null)
+    setModalFormError('')
+    setQuickAiText('')
+    setQuickAiSuccess('')
+    setQuickAiError('')
+    setTitle(item.title)
+    setDescription(item.description || '')
+    setLocation(item.location || '')
+    setLocationConfirmed(Boolean(item.location?.trim()))
+    setStartAt('')
+    setEndAt('')
+    setAllDay(false)
+    setFolderId(item.folder_id || '')
+    setRecurrenceRule('none')
+    setRecurrenceInterval('1')
+    setRecurrenceEndType('never')
+    setRecurrenceEndDate('')
+    setRecurrenceCount('10')
+    setAlarmEnabled(false)
     setShowModal(true)
   }
 
@@ -921,12 +950,32 @@ export function AgendaPage() {
   async function handleCreateItem(e: FormEvent) {
     e.preventDefault()
     if (!user || !title.trim() || savingItem) return
+    setModalFormError('')
+
+    let effectiveStartAt = startAt
+    let effectiveAllDay = allDay
+
+    if (convertingListTaskId) {
+      const datePart = startAt.startsWith('T') ? '' : startAt.slice(0, 10)
+      const timePart = startAt.includes('T') ? startAt.split('T')[1]?.slice(0, 5) || '' : ''
+      if (!datePart) {
+        setModalFormError(
+          timePart
+            ? 'Selecione uma data para utilizar este horário.'
+            : 'Selecione uma data para colocar na Agenda.'
+        )
+        return
+      }
+      effectiveAllDay = allDay || !timePart
+      effectiveStartAt = `${datePart}T${effectiveAllDay ? '09:00' : timePart}`
+    }
+
     setSavingItem(true)
     try {
 
     let computedAlarmMinutes: number | null = null
     if (alarmEnabled && alarmTime) {
-      const eventDate = new Date(startAt)
+      const eventDate = new Date(effectiveStartAt)
       const [hh, mm] = alarmTime.split(':').map(Number)
       const alarmDate = new Date(eventDate)
       alarmDate.setHours(hh || 0, mm || 0, 0, 0)
@@ -941,9 +990,12 @@ export function AgendaPage() {
       title: title.trim(),
       description: description.trim() || null,
       location: location.trim() || null,
-      start_at: new Date(startAt).toISOString(),
-      end_at: endAt ? new Date(endAt).toISOString() : new Date(new Date(startAt).getTime() + 3600000).toISOString(),
-      all_day: allDay,
+      start_at: new Date(effectiveStartAt).toISOString(),
+      end_at:
+        !convertingListTaskId && endAt
+          ? new Date(endAt).toISOString()
+          : new Date(new Date(effectiveStartAt).getTime() + 3600000).toISOString(),
+      all_day: effectiveAllDay,
       folder_id: folderId || folders[0]?.id || null,
       family_member_id: selectedMemberId !== 'all' ? selectedMemberId : null,
       recurrence_rule: recurrenceRule,
@@ -958,7 +1010,7 @@ export function AgendaPage() {
           ? Number(recurrenceCount) || 1
           : null,
       alarm_minutes_before: computedAlarmMinutes,
-      source_type: 'manual',
+      source_type: 'manual' as const,
     }
 
     if (editingItemId) {
@@ -973,20 +1025,22 @@ export function AgendaPage() {
         recurrence_rule: payload.recurrence_rule,
         recurrence_interval: payload.recurrence_interval,
         alarm_minutes_before: payload.alarm_minutes_before,
+        ...(convertingListTaskId ? { source_type: 'manual' as const } : {}),
       }
       if (!editingItemId.startsWith('local-')) {
-        await neon.from('agenda_items').update(updatedFields).eq('id', editingItemId)
-        // Sincroniza alterações com cópias enviadas para familiares
-        await neon
-          .from('agenda_items')
-          .update({
-            title: payload.title,
-            description: payload.description,
-            start_at: payload.start_at,
-            end_at: payload.end_at,
-            all_day: payload.all_day,
-          })
-          .eq('origin_event_id', editingItemId)
+        const updateRes = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_agenda',
+            userId: user.id,
+            payload: { id: editingItemId, ...updatedFields },
+          }),
+        })
+        if (!updateRes.ok) {
+          setModalFormError('Não foi possível salvar no banco de dados. Tente novamente.')
+          return
+        }
       }
       setItems((prev) => {
         const next = prev
@@ -995,7 +1049,9 @@ export function AgendaPage() {
         localStorage.setItem('hub_local_agenda_items', JSON.stringify(next))
         return next
       })
+      setConvertingListTaskId(null)
       setEditingItemId(null)
+      setModalFormError('')
       setTitle('')
       setDescription('')
       setShowModal(false)
@@ -2264,22 +2320,7 @@ export function AgendaPage() {
                                         boxShadow: `0 0 12px ${accent}`,
                                       }}
                                     />
-                                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          handleToggleComplete(item)
-                                        }}
-                                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
-                                          item.is_completed
-                                            ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
-                                            : 'border-[#858991] hover:border-[#E8E8E8]'
-                                        }`}
-                                        aria-label="Marcar como concluído"
-                                      >
-                                        {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
-                                      </button>
+                                    <div className="flex items-start justify-between gap-2.5 min-w-0 flex-1">
                                       <div className="min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-2">
                                           {item.all_day ? (
@@ -2346,8 +2387,47 @@ export function AgendaPage() {
                                           </p>
                                         )}
                                       </div>
+                                      <div
+                                        className="flex flex-row items-center gap-1.5 shrink-0 self-start"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => handleToggleComplete(item)}
+                                          title={item.is_completed ? 'Reabrir' : 'Concluir'}
+                                          aria-label={item.is_completed ? 'Reabrir' : 'Concluir'}
+                                          className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all cursor-pointer ${
+                                            item.is_completed
+                                              ? 'border-[#00FF88] bg-[#00FF88]/20 text-[#00FF88] shadow-[0_0_8px_rgba(0,255,136,0.45)]'
+                                              : 'border-[#00FF88]/50 bg-[#0D0E11]/90 text-[#00FF88] hover:bg-[#00FF88]/15'
+                                          }`}
+                                        >
+                                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => openEditModal(item)}
+                                          title="Editar compromisso"
+                                          aria-label="Editar compromisso"
+                                          className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                                        >
+                                          <Pencil className="h-3.5 w-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (window.confirm(`Deseja excluir "${item.title}"?`)) {
+                                              handleDeleteItem(item.id)
+                                            }
+                                          }}
+                                          title="Excluir compromisso"
+                                          aria-label="Excluir compromisso"
+                                          className="flex h-7 w-7 items-center justify-center rounded-full border border-[#FF334F]/45 bg-[#FF334F]/15 text-[#FF334F] hover:bg-[#FF334F]/25 cursor-pointer"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
                                     </div>
-                                    <span className="text-base font-semibold text-[#B8BBC1] shrink-0">›</span>
                                   </div>
                                 )
                               })}
@@ -2539,17 +2619,16 @@ export function AgendaPage() {
                           </div>
                         </div>
 
-                        {/* Ação Principal: COLOCAR NA AGENDA (somente pendentes) */}
+                        {/* Ação Principal: COLOCAR NA AGENDA (abre formulário completo Novo Compromisso / Tarefa antes de transferir) */}
                         {!item.is_completed && (
                           <div className="pt-2 border-t border-white/10 flex justify-end">
                             <button
                               type="button"
-                              disabled={isTransferring}
-                              onClick={() => handleTransferListToAgenda(item)}
-                              className="chrome-pill-active inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-extrabold tracking-wide uppercase disabled:opacity-50 cursor-pointer"
+                              onClick={() => openConvertListToAgendaModal(item)}
+                              className="chrome-pill-active inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-extrabold tracking-wide uppercase cursor-pointer"
                             >
                               <CalendarPlus className="h-3.5 w-3.5" strokeWidth={2.25} />
-                              <span>{isTransferring ? 'Transferindo...' : 'Colocar na Agenda'}</span>
+                              <span>Colocar na Agenda</span>
                             </button>
                           </div>
                         )}
@@ -2865,91 +2944,95 @@ export function AgendaPage() {
                                 }}
                               />
                               <div className="flex items-start justify-between gap-2.5">
-                                <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      handleToggleComplete(item)
-                                    }}
-                                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 cursor-pointer ${
-                                      item.is_completed
-                                        ? 'border-[#00FF88] bg-[#00FF88] text-[#08090B]'
-                                        : 'border-[#858991]'
-                                    }`}
-                                    aria-label="Concluir"
-                                  >
-                                    {item.is_completed && <Check className="h-3 w-3" strokeWidth={3} />}
-                                  </button>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="text-xs font-bold tabular-nums text-[#E8E8E8]">
-                                        {item.all_day
-                                          ? 'Dia inteiro'
-                                          : new Date(item.start_at).toLocaleTimeString('pt-BR', {
-                                              hour: '2-digit',
-                                              minute: '2-digit',
-                                            })}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-xs font-bold tabular-nums text-[#E8E8E8]">
+                                      {item.all_day
+                                        ? 'Dia inteiro'
+                                        : new Date(item.start_at).toLocaleTimeString('pt-BR', {
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                          })}
+                                    </span>
+                                    {folder && (
+                                      <span
+                                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                        style={{
+                                          backgroundColor: '#0D0E11',
+                                          color: '#F4F4F4',
+                                          border: `1px solid ${accent}`,
+                                        }}
+                                      >
+                                        {folder.name}
                                       </span>
-                                      {folder && (
-                                        <span
-                                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                                          style={{
-                                            backgroundColor: '#0D0E11',
-                                            color: '#F4F4F4',
-                                            border: `1px solid ${accent}`,
-                                          }}
-                                        >
-                                          {folder.name}
-                                        </span>
-                                      )}
-                                      {hasRecurrence && (
-                                        <span className="inline-flex items-center gap-0.5 text-[10px] text-[#B8BBC1]">
-                                          <Repeat className="h-3 w-3" /> Recorrente
-                                        </span>
-                                      )}
-                                      {hasAlarm && (
-                                        <span className="inline-flex items-center gap-0.5 text-[10px] text-[#B8BBC1]">
-                                          <Bell className="h-3 w-3" /> Lembrete
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p
-                                      className={`mt-1 text-sm font-bold ${
-                                        item.is_completed ? 'line-through text-[#858991]' : 'text-[#F4F4F4]'
-                                      }`}
-                                    >
-                                      {item.title}
-                                    </p>
-                                    {item.location && (
-                                      <p className="mt-0.5 text-xs text-[#B8BBC1]">
-                                        Local: {item.location}
-                                      </p>
                                     )}
-                                    {item.description && (
-                                      <p className="mt-0.5 text-xs text-[#858991]">
-                                        {item.description}
-                                      </p>
+                                    {hasRecurrence && (
+                                      <span className="inline-flex items-center gap-0.5 text-[10px] text-[#B8BBC1]">
+                                        <Repeat className="h-3 w-3" /> Recorrente
+                                      </span>
+                                    )}
+                                    {hasAlarm && (
+                                      <span className="inline-flex items-center gap-0.5 text-[10px] text-[#B8BBC1]">
+                                        <Bell className="h-3 w-3" /> Lembrete
+                                      </span>
                                     )}
                                   </div>
+                                  <p
+                                    className={`mt-1 text-sm font-bold ${
+                                      item.is_completed ? 'line-through text-[#858991]' : 'text-[#F4F4F4]'
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </p>
+                                  {item.location && (
+                                    <p className="mt-0.5 text-xs text-[#B8BBC1]">
+                                      Local: {item.location}
+                                    </p>
+                                  )}
+                                  {item.description && (
+                                    <p className="mt-0.5 text-xs text-[#858991]">
+                                      {item.description}
+                                    </p>
+                                  )}
                                 </div>
                                 <div
-                                  className="flex flex-col gap-1 shrink-0"
+                                  className="flex flex-row items-center gap-1.5 shrink-0 self-start"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <button
                                     type="button"
-                                    onClick={() => openEditModal(item)}
-                                    className="chrome-btn-secondary rounded-full px-2.5 py-1 text-[10px] font-semibold cursor-pointer"
+                                    onClick={() => handleToggleComplete(item)}
+                                    title={item.is_completed ? 'Reabrir' : 'Concluir'}
+                                    aria-label={item.is_completed ? 'Reabrir' : 'Concluir'}
+                                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all cursor-pointer ${
+                                      item.is_completed
+                                        ? 'border-[#00FF88] bg-[#00FF88]/20 text-[#00FF88] shadow-[0_0_8px_rgba(0,255,136,0.45)]'
+                                        : 'border-[#00FF88]/50 bg-[#0D0E11]/90 text-[#00FF88] hover:bg-[#00FF88]/15'
+                                    }`}
                                   >
-                                    Editar
+                                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => handleDeleteItem(item.id)}
-                                    className="rounded-full border border-[#FF334F]/50 bg-[#FF334F]/15 px-2.5 py-1 text-[10px] font-semibold text-[#FF334F] cursor-pointer"
+                                    onClick={() => openEditModal(item)}
+                                    title="Editar compromisso"
+                                    aria-label="Editar compromisso"
+                                    className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
                                   >
-                                    Excluir
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (window.confirm(`Deseja excluir "${item.title}"?`)) {
+                                        handleDeleteItem(item.id)
+                                      }
+                                    }}
+                                    title="Excluir compromisso"
+                                    aria-label="Excluir compromisso"
+                                    className="flex h-7 w-7 items-center justify-center rounded-full border border-[#FF334F]/45 bg-[#FF334F]/15 text-[#FF334F] hover:bg-[#FF334F]/25 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
                                   </button>
                                 </div>
                               </div>
@@ -3412,7 +3495,11 @@ export function AgendaPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => {
+                  setShowModal(false)
+                  setConvertingListTaskId(null)
+                  setModalFormError('')
+                }}
                 className="chrome-btn-secondary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
                 aria-label="Fechar"
               >
@@ -3506,19 +3593,30 @@ export function AgendaPage() {
               </div>
 
               {/* 3. DATA, HORÁRIO E DIA INTEIRO (Sempre na mesma linha) */}
-              <div className="grid grid-cols-[1fr_0.8fr_auto] gap-1.5 sm:gap-2 items-end">
+              <div className="grid grid-cols-[1fr_0.95fr_auto] gap-1.5 sm:gap-2 items-end">
                 <div className="min-w-0">
                   <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                     Data
                   </label>
                   <input
                     type="date"
-                    required
-                    value={startAt.slice(0, 10)}
+                    required={!convertingListTaskId}
+                    value={startAt.startsWith('T') ? '' : startAt.slice(0, 10)}
                     onChange={(e) => {
-                      if (!e.target.value) return
-                      const timePart = startAt.slice(11, 16) || '09:00'
-                      handleStartAtChange(`${e.target.value}T${timePart}`)
+                      setModalFormError('')
+                      if (!e.target.value) {
+                        if (convertingListTaskId) {
+                          const existingTime = startAt.includes('T') ? startAt.split('T')[1] : ''
+                          setStartAt(existingTime ? `T${existingTime}` : '')
+                        }
+                        return
+                      }
+                      const existingTime = startAt.includes('T') ? startAt.split('T')[1]?.slice(0, 5) : ''
+                      if (convertingListTaskId && !existingTime) {
+                        setStartAt(e.target.value)
+                        return
+                      }
+                      handleStartAtChange(`${e.target.value}T${existingTime || '09:00'}`)
                     }}
                     className="chrome-input w-full h-8 sm:h-9 rounded-lg px-2 sm:px-2.5 text-xs tabular-nums"
                   />
@@ -3532,11 +3630,25 @@ export function AgendaPage() {
                       ref={timeInputRef}
                       type="time"
                       disabled={allDay}
-                      value={startAt.slice(11, 16) || '09:00'}
+                      value={
+                        startAt.includes('T')
+                          ? startAt.split('T')[1]?.slice(0, 5) || ''
+                          : convertingListTaskId
+                          ? ''
+                          : '09:00'
+                      }
                       onChange={(e) => {
-                        if (!e.target.value) return
-                        const datePart = startAt.slice(0, 10) || new Date().toISOString().slice(0, 10)
-                        handleStartAtChange(`${datePart}T${e.target.value}`)
+                        setModalFormError('')
+                        const datePart = startAt.startsWith('T') ? '' : startAt.slice(0, 10)
+                        if (!e.target.value) {
+                          if (convertingListTaskId) setStartAt(datePart)
+                          return
+                        }
+                        if (convertingListTaskId && !datePart) {
+                          setStartAt(`T${e.target.value}`)
+                          return
+                        }
+                        handleStartAtChange(`${datePart || new Date().toISOString().slice(0, 10)}T${e.target.value}`)
                       }}
                       className="chrome-input w-full h-8 sm:h-9 rounded-lg pl-2 sm:pl-2.5 pr-7 text-xs tabular-nums disabled:opacity-40 disabled:cursor-not-allowed"
                     />
@@ -3760,11 +3872,21 @@ export function AgendaPage() {
                 />
               </div>
 
+              {modalFormError && (
+                <p className="rounded-lg border border-[#FF334F]/50 bg-[#FF334F]/15 px-3 py-1.5 text-xs font-medium text-[#F4F4F4]">
+                  {modalFormError}
+                </p>
+              )}
+
               {/* 7. BOTÕES INFERIORES: CANCELAR + SALVAR (Sempre visíveis) */}
               <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    setShowModal(false)
+                    setConvertingListTaskId(null)
+                    setModalFormError('')
+                  }}
                   className="chrome-btn-secondary h-9 sm:h-10 rounded-full text-xs font-bold tracking-wide uppercase cursor-pointer"
                 >
                   Cancelar

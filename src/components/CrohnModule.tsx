@@ -189,7 +189,7 @@ export function CrohnModule() {
           <button
             type="button"
             onClick={() => setShowForm((v) => !v)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0F4C5C] px-3.5 text-xs font-medium text-white cursor-pointer"
+            className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-[#08090B] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Registrar Dia (Banheiro & Alimentação)</span>
@@ -197,9 +197,9 @@ export function CrohnModule() {
           <button
             type="button"
             onClick={handleActivateNightlyReminder}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+            className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-[#F4F4F4] cursor-pointer"
           >
-            <Bell className="h-3.5 w-3.5" />
+            <Bell className="h-3.5 w-3.5 text-[#00E5FF]" />
             <span>Lembrete 21h na Agenda</span>
           </button>
         </div>
@@ -208,9 +208,9 @@ export function CrohnModule() {
           type="button"
           onClick={handleAnalyzePatterns}
           disabled={analyzing || filteredLogs.length === 0}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-violet-200 bg-[#F5F3FF] px-3 text-xs font-semibold text-violet-900 disabled:opacity-50 cursor-pointer"
+          className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-[#F4F4F4] disabled:opacity-45 cursor-pointer"
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          <Sparkles className="h-3.5 w-3.5 text-[#9B5CFF]" />
           <span>{analyzing ? 'Analisando...' : 'Analisar Padrões'}</span>
         </button>
       </div>
@@ -218,38 +218,38 @@ export function CrohnModule() {
       {showForm && (
         <form
           onSubmit={handleSaveLog}
-          className="rounded-xl border border-zinc-200 bg-white p-4 space-y-3"
+          className="chrome-panel rounded-2xl p-4 space-y-3"
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">Data</label>
+              <label className="block text-xs font-medium text-[#B8BBC1] mb-1">Data</label>
               <input
                 type="date"
                 required
                 value={logDate}
                 onChange={(e) => setLogDate(e.target.value)}
-                className="w-full h-9 rounded-md border border-zinc-200 px-3 text-sm"
+                className="chrome-input w-full h-9 rounded-xl px-3 text-sm text-[#F4F4F4]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">
+              <label className="block text-xs font-medium text-[#B8BBC1] mb-1">
                 Idas ao banheiro
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setBathroomCount((c) => Math.max(0, c - 1))}
-                  className="h-9 w-9 rounded-md border border-zinc-200 bg-zinc-50 font-bold cursor-pointer"
+                  className="chrome-btn-secondary h-9 w-9 rounded-xl font-bold text-[#F4F4F4] cursor-pointer"
                 >
                   -
                 </button>
-                <span className="w-10 text-center text-base font-bold tabular-nums">
+                <span className="w-10 text-center text-base font-bold tabular-nums text-[#F4F4F4]">
                   {bathroomCount}
                 </span>
                 <button
                   type="button"
                   onClick={() => setBathroomCount((c) => c + 1)}
-                  className="h-9 w-9 rounded-md border border-zinc-200 bg-zinc-50 font-bold cursor-pointer"
+                  className="chrome-btn-secondary h-9 w-9 rounded-xl font-bold text-[#F4F4F4] cursor-pointer"
                 >
                   +
                 </button>
@@ -258,7 +258,7 @@ export function CrohnModule() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-600 mb-1">O que comeu</label>
+            <label className="block text-xs font-medium text-[#B8BBC1] mb-1">O que comeu</label>
             <div className="flex gap-2">
               <textarea
                 required
@@ -266,13 +266,15 @@ export function CrohnModule() {
                 value={mealsText}
                 onChange={(e) => setMealsText(e.target.value)}
                 placeholder="Ex: Café: pão e chá; Almoço: arroz, frango grelhado..."
-                className="flex-1 rounded-md border border-zinc-200 p-2.5 text-sm"
+                className="chrome-input flex-1 rounded-xl p-2.5 text-sm text-[#F4F4F4] placeholder:text-[#858991]"
               />
               <button
                 type="button"
                 onClick={handleVoiceMeals}
-                className={`h-10 w-10 shrink-0 rounded-md border flex items-center justify-center cursor-pointer ${
-                  listening ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-zinc-200 bg-white'
+                className={`h-10 w-10 shrink-0 rounded-xl flex items-center justify-center cursor-pointer ${
+                  listening
+                    ? 'border border-[#FF35B8] bg-[#FF35B8]/20 text-[#FF9CE0]'
+                    : 'chrome-btn-secondary text-[#F4F4F4]'
                 }`}
                 title="Falar refeições"
               >
@@ -286,20 +288,20 @@ export function CrohnModule() {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Observação opcional (ex: dor, estresse, dia tranquilo)"
-            className="w-full h-9 rounded-md border border-zinc-200 px-3 text-sm"
+            className="chrome-input w-full h-9 rounded-xl px-3 text-sm text-[#F4F4F4] placeholder:text-[#858991]"
           />
 
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="h-9 rounded-md border border-zinc-200 px-3 text-xs cursor-pointer"
+              className="chrome-btn-secondary h-9 rounded-xl px-3.5 text-xs font-medium text-[#B8BBC1] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="h-9 rounded-md bg-[#0F4C5C] px-4 text-xs font-medium text-white cursor-pointer"
+              className="chrome-pill-active h-9 rounded-xl px-4 text-xs font-bold text-[#08090B] cursor-pointer"
             >
               Salvar Registro
             </button>
@@ -309,30 +311,39 @@ export function CrohnModule() {
 
       {/* Indicadores */}
       <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-lg border border-zinc-200 bg-white p-3">
-          <p className="text-[11px] uppercase text-zinc-500">Registros</p>
-          <p className="text-lg font-bold tabular-nums">{stats.total}</p>
+        <div
+          className="chrome-card rounded-2xl p-3.5"
+          style={{ borderLeft: '3px solid #00E5FF' }}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">Registros</p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-[#F4F4F4]">{stats.total}</p>
         </div>
-        <div className="rounded-lg border border-zinc-200 bg-white p-3">
-          <p className="text-[11px] uppercase text-zinc-500">Média / dia</p>
-          <p className="text-lg font-bold tabular-nums">{stats.avg}x</p>
+        <div
+          className="chrome-card rounded-2xl p-3.5"
+          style={{ borderLeft: '3px solid #00FF88' }}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">Média / dia</p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-[#F4F4F4]">{stats.avg}x</p>
         </div>
-        <div className="rounded-lg border border-zinc-200 bg-white p-3">
-          <p className="text-[11px] uppercase text-zinc-500">Maior dia</p>
-          <p className="text-lg font-bold tabular-nums text-rose-700">{stats.max}x</p>
+        <div
+          className="chrome-card rounded-2xl p-3.5"
+          style={{ borderLeft: '3px solid #FF35B8' }}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">Maior dia</p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-[#FF9CE0]">{stats.max}x</p>
         </div>
       </div>
 
       {filteredLogs.length > 0 && (
-        <div className="hub-glass-card p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-3">
+        <div className="chrome-card rounded-2xl p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1] mb-3">
             Evolução de Idas ao Banheiro
           </p>
           <div className="h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={[...filteredLogs].reverse().map((l) => ({
-                  date: new Date(l.log_date + 'T12:00:00').toLocaleDateString('pt-BR', {
+                  date: new Date(String(l.log_date).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR', {
                     day: '2-digit',
                     month: '2-digit',
                   }),
@@ -342,18 +353,26 @@ export function CrohnModule() {
               >
                 <defs>
                   <linearGradient id="crohnGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0F4C5C" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#0F4C5C" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#00E5FF" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#00E5FF" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={24} />
-                <Tooltip />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#B8BBC1' }} stroke="#303238" />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#B8BBC1' }} stroke="#303238" width={24} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0D0E11',
+                    border: '1px solid rgba(232,232,232,0.28)',
+                    borderRadius: '12px',
+                    color: '#F4F4F4',
+                    fontSize: '12px',
+                  }}
+                />
                 <Area
                   type="monotone"
                   dataKey="idas"
-                  stroke="#0F4C5C"
-                  strokeWidth={2}
+                  stroke="#00E5FF"
+                  strokeWidth={2.2}
                   fill="url(#crohnGrad)"
                 />
               </AreaChart>
@@ -363,7 +382,10 @@ export function CrohnModule() {
       )}
 
       {aiAnalysis && (
-        <div className="rounded-xl border border-violet-200 bg-[#F5F3FF] p-4 text-xs text-zinc-800 whitespace-pre-wrap">
+        <div
+          className="chrome-card rounded-2xl p-4 text-xs text-[#F4F4F4] whitespace-pre-wrap"
+          style={{ borderLeft: '3px solid #9B5CFF' }}
+        >
           {aiAnalysis}
         </div>
       )}
@@ -375,17 +397,17 @@ export function CrohnModule() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar por alimento ou data..."
-          className="h-8 w-56 rounded-md border border-zinc-200 bg-white px-3 text-xs"
+          className="chrome-input h-8 w-56 rounded-xl px-3 text-xs text-[#F4F4F4] placeholder:text-[#858991]"
         />
         {(['7', '14', '30', 'all'] as const).map((p) => (
           <button
             key={p}
             type="button"
             onClick={() => setPeriodFilter(p)}
-            className={`h-8 rounded-full px-3 text-xs cursor-pointer ${
+            className={`h-8 rounded-full px-3.5 text-xs font-semibold cursor-pointer transition-all ${
               periodFilter === p
-                ? 'bg-[#0F4C5C] text-white'
-                : 'border border-zinc-200 bg-white text-zinc-600'
+                ? 'chrome-pill-active text-[#08090B]'
+                : 'chrome-btn-secondary text-[#B8BBC1]'
             }`}
           >
             {p === 'all' ? 'Tudo' : `${p} dias`}
@@ -394,29 +416,29 @@ export function CrohnModule() {
       </div>
 
       {filteredLogs.length === 0 ? (
-        <div className="rounded-lg border border-zinc-200 bg-white p-8 text-center text-xs text-zinc-500">
+        <div className="chrome-card rounded-2xl p-8 text-center text-xs text-[#B8BBC1]">
           Nenhum registro diário ainda.
         </div>
       ) : (
-        <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white">
+        <div className="chrome-card divide-y divide-white/10 rounded-2xl overflow-hidden">
           {filteredLogs.map((l) => (
             <div key={l.id} className="p-3.5 flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold tabular-nums text-zinc-900">
-                    {new Date(l.log_date + 'T12:00:00').toLocaleDateString('pt-BR')}
+                  <span className="text-xs font-semibold tabular-nums text-[#F4F4F4]">
+                    {new Date(String(l.log_date).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR')}
                   </span>
-                  <span className="rounded-full bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold text-rose-800 tabular-nums">
+                  <span className="rounded-full border border-[#FF35B8]/45 bg-[#FF35B8]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#FF9CE0] tabular-nums">
                     {l.bathroom_count}x banheiro
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-zinc-700">{l.meals_text}</p>
-                {l.notes && <p className="mt-0.5 text-[11px] text-zinc-500">{l.notes}</p>}
+                <p className="mt-1 text-xs text-[#B8BBC1]">{l.meals_text}</p>
+                {l.notes && <p className="mt-0.5 text-[11px] text-[#858991]">{l.notes}</p>}
               </div>
               <button
                 type="button"
                 onClick={() => handleDelete(l.id)}
-                className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer"
+                className="p-1 text-[#858991] hover:text-[#FF35B8] cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />
               </button>

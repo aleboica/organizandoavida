@@ -410,22 +410,29 @@ export function SaudePage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-zinc-900">Saúde</h2>
-          <p className="text-xs text-zinc-500">
-            Consultas, medicações e histórico clínico
-          </p>
+    <div className="chrome-stage p-2.5 sm:p-4 space-y-4">
+      <div className="chrome-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 sm:p-4">
+        <div className="flex items-center gap-3">
+          <span className="chrome-pill-active flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+            <Stethoscope className="h-5 w-5 text-[#08090B]" strokeWidth={2.2} />
+          </span>
+          <div>
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
+              Saúde
+            </h2>
+            <p className="text-xs text-[#B8BBC1]">
+              Consultas, medicações e histórico clínico
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => setShowSmartAIModal(true)}
-          className="chrome-panel group inline-flex items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-all duration-150 hover:brightness-110 active:scale-[0.99] cursor-pointer w-full sm:w-auto"
+          className="chrome-btn-secondary group inline-flex items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-all duration-150 hover:brightness-110 active:scale-[0.99] cursor-pointer w-full sm:w-auto"
         >
-          <span className="chrome-pill-active flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-            <Sparkles className="h-5 w-5 text-[#08090B]" strokeWidth={2.2} />
+          <span className="chrome-pill-active flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+            <Sparkles className="h-4 w-4 text-[#08090B]" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
             <span className="block text-xs sm:text-sm font-extrabold tracking-wide uppercase bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#9EA3AC] bg-clip-text text-transparent">
@@ -456,27 +463,36 @@ export function SaudePage() {
 
       {/* Dashboard de Saúde */}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-        <div className="rounded-xl border border-violet-200/80 bg-[#F5F3FF] p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-violet-800">
+        <div
+          className="chrome-card rounded-2xl p-3.5 relative overflow-hidden"
+          style={{ borderLeft: '3px solid #9B5CFF' }}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
             Próximas Consultas
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-900">
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F4F4]">
             {appointments.filter((a) => a.status === 'scheduled').length}
           </p>
         </div>
-        <div className="rounded-xl border border-emerald-200/80 bg-[#ECFDF5] p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-[#0F4C5C]">
+        <div
+          className="chrome-card rounded-2xl p-3.5 relative overflow-hidden"
+          style={{ borderLeft: '3px solid #00FF88' }}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
             Medicações Ativas
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-[#0F4C5C]">
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F4F4]">
             {medications.length}
           </p>
         </div>
-        <div className="rounded-xl border border-rose-200/80 bg-[#FFF1F2] p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-rose-800">
+        <div
+          className="chrome-card rounded-2xl p-3.5 relative overflow-hidden"
+          style={{ borderLeft: '3px solid #FF35B8' }}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
             Reembolsos Pendentes
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-800">
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F4F4]">
             {
               appointments.filter(
                 (a) => a.reimbursement_eligible && a.reimbursement_status !== 'reimbursed'
@@ -484,61 +500,64 @@ export function SaudePage() {
             }
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+        <div
+          className="chrome-card rounded-2xl p-3.5 relative overflow-hidden"
+          style={{ borderLeft: '3px solid #00E5FF' }}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8BBC1]">
             Prontuário
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-900">
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F4F4]">
             {records.length}
           </p>
         </div>
       </div>
 
       {/* Sub-abas */}
-      <div className="flex flex-wrap gap-1.5 border-b border-zinc-200/80 pb-2.5">
+      <div className="chrome-capsule grid grid-cols-2 sm:inline-flex items-center gap-1.5 rounded-2xl p-1.5 w-full sm:w-auto">
         <button
           type="button"
           onClick={() => setActiveTab('appointments')}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
             activeTab === 'appointments'
-              ? 'bg-zinc-900 text-white'
-              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
           }`}
         >
-          <Stethoscope className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <Stethoscope className="h-3.5 w-3.5" strokeWidth={1.9} />
           <span>Consultas e Exames</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('medications')}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
             activeTab === 'medications'
-              ? 'bg-zinc-900 text-white'
-              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
           }`}
         >
-          <Pill className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <Pill className="h-3.5 w-3.5" strokeWidth={1.9} />
           <span>Medicações</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('records')}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
             activeTab === 'records'
-              ? 'bg-zinc-900 text-white'
-              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
           }`}
         >
-          <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <FileText className="h-3.5 w-3.5" strokeWidth={1.9} />
           <span>Receitas e Prontuário</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('crohn')}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
             activeTab === 'crohn'
-              ? 'bg-[#0F4C5C] text-white'
-              : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
           }`}
         >
           <span>Controle Diário</span>
@@ -546,13 +565,13 @@ export function SaudePage() {
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+        <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
           Carregando dados de saúde...
         </div>
       ) : activeTab === 'appointments' ? (
         <div className="space-y-3">
           {filteredAppointments.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+            <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
               Nenhuma consulta ou exame cadastrado.
             </div>
           ) : (
@@ -561,25 +580,26 @@ export function SaudePage() {
               return (
                 <div
                   key={a.id}
-                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 ${
-                    a.status === 'completed' ? 'opacity-65 border-slate-200' : 'border-slate-200'
+                  className={`chrome-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 ${
+                    a.status === 'completed' ? 'opacity-65' : ''
                   }`}
+                  style={{ borderLeft: '3px solid #9B5CFF' }}
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900">{a.doctor_name}</span>
+                      <span className="font-semibold text-[#F4F4F4]">{a.doctor_name}</span>
                       {a.specialty && (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">
+                        <span className="rounded-full border border-[#FF35B8]/50 bg-[#FF35B8]/15 px-2.5 py-0.5 text-xs font-medium text-[#FF9CE0]">
                           {a.specialty}
                         </span>
                       )}
                       {member && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                        <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-[#B8BBC1]">
                           {member.name}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-[#B8BBC1]">
                       {new Date(a.appointment_at).toLocaleString('pt-BR', {
                         day: '2-digit',
                         month: '2-digit',
@@ -590,12 +610,12 @@ export function SaudePage() {
                       {a.location ? ` • ${a.location}` : ''}
                     </p>
                     {a.preparation_notes && (
-                      <p className="mt-1 text-xs font-medium text-amber-800 bg-amber-50 rounded px-2 py-1 inline-block">
+                      <p className="mt-1.5 text-xs font-medium text-[#FFE066] border border-[#FFE066]/35 bg-[#FFE066]/10 rounded-lg px-2.5 py-1 inline-block">
                         O que levar / Preparo: {a.preparation_notes}
                       </p>
                     )}
                     {a.reimbursement_eligible && (
-                      <p className="mt-1 text-xs text-emerald-800">
+                      <p className="mt-1 text-xs text-[#00FF88]">
                         Reembolso: {a.reimbursement_status === 'reimbursed' ? 'Reembolsado' : a.reimbursement_status === 'requested' ? 'Solicitado' : 'Pendente'}
                         {a.reimbursement_amount ? ` (R$ ${Number(a.reimbursement_amount).toFixed(2)})` : ''}
                       </p>
@@ -604,10 +624,10 @@ export function SaudePage() {
                   <button
                     type="button"
                     onClick={() => handleToggleAppt(a)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
                       a.status === 'completed'
-                        ? 'border border-slate-300 bg-white text-slate-700'
-                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        ? 'chrome-btn-secondary text-[#B8BBC1]'
+                        : 'chrome-pill-active text-[#08090B]'
                     }`}
                   >
                     <CalendarCheck className="h-3.5 w-3.5" />
@@ -624,14 +644,14 @@ export function SaudePage() {
             <button
               type="button"
               onClick={() => setShowMedModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+              className="chrome-pill-active inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-[#08090B] cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>Nova Medicação</span>
             </button>
           </div>
           {filteredMedications.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+            <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
               Nenhuma medicação cadastrada.
             </div>
           ) : (
@@ -640,38 +660,39 @@ export function SaudePage() {
               return (
                 <div
                   key={m.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3"
+                  className="chrome-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+                  style={{ borderLeft: '3px solid #00FF88' }}
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900">
+                      <span className="font-semibold text-[#F4F4F4]">
                         {m.name} — {m.dosage}
                       </span>
                       {member && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                        <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-[#B8BBC1]">
                           {member.name}
                         </span>
                       )}
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                      <span className="rounded-full border border-[#00FF88]/40 bg-[#00FF88]/10 px-2.5 py-0.5 text-xs font-medium text-[#7DFFBE]">
                         {m.is_continuous ? 'Uso Contínuo' : 'Período Determinado'}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-[#B8BBC1]">
                       Horários: {m.schedule_times.join(', ')}
                     </p>
                     {!m.is_continuous &&
                       m.end_date &&
                       (new Date(m.end_date + 'T12:00:00').getTime() - Date.now()) / 86400000 <= 7 && (
-                        <p className="mt-1 text-xs font-medium text-amber-800">
+                        <p className="mt-1 text-xs font-medium text-[#FFE066]">
                           Renovar / Repor em breve (término:{' '}
                           {new Date(m.end_date + 'T12:00:00').toLocaleDateString('pt-BR')})
                         </p>
                       )}
                     {m.tapering_notes && (
-                      <p className="mt-1 text-xs text-slate-500">{m.tapering_notes}</p>
+                      <p className="mt-1 text-xs text-[#858991]">{m.tapering_notes}</p>
                     )}
                     {doseLog[m.id] && (
-                      <p className="mt-1 text-xs font-medium text-[#1E3A2F]">{doseLog[m.id]}</p>
+                      <p className="mt-1 text-xs font-medium text-[#00FF88]">{doseLog[m.id]}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
@@ -686,7 +707,7 @@ export function SaudePage() {
                           })}`,
                         }))
                       }
-                      className="h-8 rounded-md bg-[#1E3A2F] px-3 text-xs font-medium text-white hover:bg-[#162B23] cursor-pointer"
+                      className="chrome-pill-active h-8 rounded-xl px-3.5 text-xs font-bold text-[#08090B] cursor-pointer"
                     >
                       Tomei
                     </button>
@@ -698,7 +719,7 @@ export function SaudePage() {
                           [m.id]: 'Dose adiada',
                         }))
                       }
-                      className="h-8 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                      className="chrome-btn-secondary h-8 rounded-xl px-3 text-xs font-medium text-[#F4F4F4] cursor-pointer"
                     >
                       Adiar
                     </button>
@@ -718,11 +739,11 @@ export function SaudePage() {
               value={quickSymptomNote}
               onChange={(e) => setQuickSymptomNote(e.target.value)}
               placeholder="Registrar observação rápida ou sintoma de hoje..."
-              className="flex-1 min-w-[220px] h-9 rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900"
+              className="chrome-input flex-1 min-w-[220px] h-9 rounded-xl px-3 text-xs text-[#F4F4F4] placeholder:text-[#858991]"
             />
             <button
               type="submit"
-              className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+              className="chrome-btn-secondary h-9 rounded-xl px-3.5 text-xs font-semibold text-[#F4F4F4] cursor-pointer"
             >
               Anotar
             </button>
@@ -733,19 +754,19 @@ export function SaudePage() {
               value={recordSearch}
               onChange={(e) => setRecordSearch(e.target.value)}
               placeholder="Buscar em receitas, exames e histórico..."
-              className="w-full sm:w-80 h-9 rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:border-zinc-400 focus:outline-none"
+              className="chrome-input w-full sm:w-80 h-9 rounded-xl px-3 text-xs text-[#F4F4F4] placeholder:text-[#858991]"
             />
             <button
               type="button"
               onClick={() => setShowRecordModal(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1E3A2F] px-3.5 text-xs font-medium text-white hover:bg-[#162B23] cursor-pointer"
+              className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-[#08090B] cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
               <span>Novo Registro</span>
             </button>
           </div>
           {filteredRecords.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+            <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
               Nenhum registro no prontuário ainda.
             </div>
           ) : (
@@ -754,7 +775,8 @@ export function SaudePage() {
               return (
                 <div
                   key={r.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 flex items-start justify-between gap-3"
+                  className="chrome-card rounded-2xl p-4 flex items-start justify-between gap-3"
+                  style={{ borderLeft: '3px solid #00E5FF' }}
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">

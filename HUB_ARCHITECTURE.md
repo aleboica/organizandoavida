@@ -51,3 +51,11 @@ Tabelas existentes no schema `public` (todas com RLS habilitado):
 - **Variáveis públicas (`VITE_*`):** `VITE_NEON_AUTH_URL`, `VITE_NEON_DATA_API_URL`.
 - **Variáveis privadas (somente backend):** `DATABASE_URL`, `GEMINI_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`.
 - `.env` está listado no `.gitignore` e não é versionado.
+
+---
+
+## 5. Feed do Widget Android (`GET /api/widget-feed`)
+- Rota serverless somente-leitura (`api/widget-feed.ts`) que espelha a grade mensal da Agenda: itens de `agenda_items` não concluídos (sem `source_type = 'list'`, que não tem data real), recorrências expandidas na janela, cor/nome da categoria de `folders` (fallback `#00E5FF`). Itens da categoria `TO DO` vão como `"type": "tarefa"`; os demais, `"evento"`.
+- Janela: mês anterior + mês pedido + seguinte (`?month=YYYY-MM` opcional; padrão = mês atual em `America/Sao_Paulo`). Resposta: `{ month, from, to, events: [{ id, date, title, color, category, type, allDay, time }] }`.
+- Autenticação: header `Authorization: Bearer <token>` ou `X-Widget-Token`, comparado em tempo constante com `WIDGET_FEED_TOKEN` (somente servidor/Vercel; sem a variável a rota responde 503). O usuário servido vem de `WIDGET_FEED_USER_ID` (fallback: `GOOGLE_SYNC_USER_ID`), nunca da requisição. Nenhum segredo vai para o cliente/APK além do token do feed, que o app do widget guarda e pode ser rotacionado trocando a variável na Vercel.
+- Teste local: `npm run dev` com `DATABASE_URL`, `WIDGET_FEED_TOKEN` e `WIDGET_FEED_USER_ID` no `.env`, depois `curl -H "Authorization: Bearer <token>" "http://localhost:5173/api/widget-feed?month=2026-12"`.

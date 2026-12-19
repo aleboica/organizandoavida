@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { parseIcsText } from './api/importar-google-agenda'
 import { processAuthAcesso } from './api/auth-acesso'
 import { handleDbRequest } from './api/db'
+import { handleWidgetFeed } from './api/widget-feed'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -12,6 +13,9 @@ export default defineConfig(({ mode }) => {
   }
   if (env.ADMIN_BOOTSTRAP_PASSWORD && !process.env.ADMIN_BOOTSTRAP_PASSWORD) {
     process.env.ADMIN_BOOTSTRAP_PASSWORD = env.ADMIN_BOOTSTRAP_PASSWORD
+  }
+  for (const key of ['WIDGET_FEED_TOKEN', 'WIDGET_FEED_USER_ID', 'GOOGLE_SYNC_USER_ID'] as const) {
+    if (env[key] && !process.env[key]) process.env[key] = env[key]
   }
   if (env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY) {
     process.env.GEMINI_API_KEY = env.GEMINI_API_KEY
@@ -72,6 +76,24 @@ export default defineConfig(({ mode }) => {
               res.end(JSON.stringify({ error: 'Erro interno na autenticação.' }))
             }
           })
+        })
+        server.middlewares.use('/api/widget-feed', async (req, res, next) => {
+          if (req.method !== 'GET') return next()
+          try {
+            const url = new URL(req.url || '/', 'http://localhost')
+            const result = await handleWidgetFeed({
+              method: req.method,
+              headers: req.headers,
+              query: Object.fromEntries(url.searchParams),
+            })
+            res.statusCode = result.status
+            res.setHeader('Content-Type', 'application/json')
+            res.setHeader('Cache-Control', 'private, no-store')
+            res.end(JSON.stringify(result.data))
+          } catch {
+            res.statusCode = 500
+            res.end(JSON.stringify({ error: 'Erro interno ao gerar o feed.' }))
+          }
         })
         server.middlewares.use('/api/db', (req, res, next) => {
           if (req.method !== 'POST') return next()

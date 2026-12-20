@@ -33,31 +33,32 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6">
+    <div className="chrome-stage min-h-screen flex flex-col justify-between p-4 sm:p-6 text-[#F4F4F4]">
       <div className="flex justify-end">
         <AccessibilityBar />
       </div>
 
-      <div className="mx-auto w-full max-w-md hub-glass-card p-7 sm:p-9">
-        <div className="flex flex-col items-center text-center mb-7">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2979FF] to-[#00E5FF] text-white shadow-[0_8px_24px_-4px_rgba(41,121,255,0.55)] mb-3.5">
-            <CalendarHeart className="h-6 w-6" strokeWidth={1.75} />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F4F7FF]">Hub Familiar</h1>
-          <p className="text-xs text-[#A5AEC3] mt-1">
-            Acesso privado · Agenda, Financeiro e Saúde
-          </p>
+      <div className="chrome-panel mx-auto w-full max-w-md rounded-3xl p-6 sm:p-8">
+        <div className="flex flex-col items-center text-center mb-6">
+          <span className="chrome-pill-active flex h-12 w-12 items-center justify-center rounded-2xl mb-3">
+            <CalendarHeart className="h-6 w-6 text-[#08090B]" strokeWidth={2} />
+          </span>
+          <h1 className="text-2xl font-black tracking-[0.14em] bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#8F949D] bg-clip-text text-transparent">
+            HUB
+          </h1>
+          <span className="text-[10px] font-semibold tracking-[0.3em] text-[#B8BBC1]">FAMILIAR</span>
+          <p className="text-xs text-[#858991] mt-2">Acesso privado · Agenda, Financeiro e Saúde</p>
         </div>
 
         {error && (
-          <div className="mb-4 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <div className="mb-4 rounded-xl border border-[#FF334F]/50 bg-[#FF334F]/15 p-3 text-xs text-[#FF8599]">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label htmlFor="name" className="block text-xs font-medium text-stone-700 mb-1">
+            <label htmlFor="name" className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
               Seu nome (opcional)
             </label>
             <input
@@ -66,12 +67,12 @@ export function LoginPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex: Alessandra ou Mãe"
-              className="w-full h-10 rounded-md border border-zinc-200 px-3 text-sm text-[#1C1917] focus:border-zinc-400 focus:outline-none"
+              className="chrome-input w-full h-10 rounded-lg px-3 text-sm placeholder:text-[#858991]"
             />
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-stone-700 mb-1">
+            <label htmlFor="email" className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
               E-mail
             </label>
             <input
@@ -81,12 +82,12 @@ export function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="seuemail@exemplo.com"
-              className="w-full h-10 rounded-md border border-zinc-200 px-3 text-sm text-[#1C1917] focus:border-zinc-400 focus:outline-none"
+              className="chrome-input w-full h-10 rounded-lg px-3 text-sm placeholder:text-[#858991]"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-medium text-stone-700 mb-1">
+            <label htmlFor="password" className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
               Senha de ativação (administradora)
             </label>
             <div className="relative">
@@ -96,22 +97,18 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Digite a senha mestra (se administradora)"
-                className="w-full h-10 rounded-md border border-zinc-200 px-3 pr-10 text-sm text-[#1C1917] focus:border-zinc-400 focus:outline-none"
+                className="chrome-input w-full h-10 rounded-lg px-3 pr-10 text-sm placeholder:text-[#858991]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B8BBC1] hover:text-white cursor-pointer"
                 aria-label="Mostrar ou ocultar senha"
               >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" strokeWidth={1.75} />
-                ) : (
-                  <Eye className="h-4 w-4" strokeWidth={1.75} />
-                )}
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] text-stone-500">
+            <p className="mt-1.5 text-[11px] text-[#858991]">
               Familiar convidado pode entrar apenas com o e-mail autorizado pela administradora.
             </p>
           </div>
@@ -119,14 +116,14 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-11 rounded-xl bg-gradient-to-r from-[#2979FF] to-[#00E5FF] px-4 text-sm font-semibold text-[#080A12] shadow-[0_8px_24px_-4px_rgba(41,121,255,0.5)] hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
+            className="chrome-pill-active w-full h-11 rounded-full px-4 text-sm font-extrabold uppercase tracking-wide text-[#08090B] disabled:opacity-60 transition-all cursor-pointer"
           >
             {submitting ? 'Verificando...' : 'Entrar / Ativar Acesso'}
           </button>
         </form>
       </div>
 
-      <div className="text-center text-xs text-stone-400">Hub Familiar</div>
+      <div className="text-center text-[11px] tracking-[0.2em] text-[#777B82]">HUB FAMILIAR</div>
     </div>
   )
 }

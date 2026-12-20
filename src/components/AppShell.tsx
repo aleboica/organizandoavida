@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Moon, Plus, Sparkles, Sun, User, Users, Wallet } from 'lucide-react'
+import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Moon, Plus, Sparkles, Sun, User, Users, Wallet, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 
@@ -152,23 +152,44 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</main>
 
       {showFamilyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/30 backdrop-blur-[1px] p-4">
-          <div className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
-            <h3 className="text-base font-semibold tracking-tight text-zinc-900 mb-1">
-              Conexões Familiares
-            </h3>
-            <p className="text-xs text-zinc-500 mb-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4"
+          onClick={() => setShowFamilyModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-md rounded-2xl sm:rounded-3xl p-4 sm:p-5 text-[#F4F4F4] max-h-[92dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <span className="chrome-pill-active flex h-8 w-8 items-center justify-center rounded-xl">
+                  <Users className="h-4 w-4 text-[#08090B]" strokeWidth={2.2} />
+                </span>
+                <h3 className="text-base font-extrabold tracking-tight text-[#F4F4F4]">
+                  Conexões Familiares
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFamilyModal(false)}
+                className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <p className="mt-3 text-xs text-[#B8BBC1]">
               Adicione familiares pelo e-mail para enviar eventos diretamente para a agenda deles.
             </p>
 
-            <form onSubmit={handleAddConnection} className="space-y-2.5 mb-4">
+            <form onSubmit={handleAddConnection} className="mt-3 space-y-2.5">
               <input
                 type="email"
                 required
                 placeholder="E-mail do familiar"
                 value={connEmail}
                 onChange={(e) => setConnEmail(e.target.value)}
-                className="w-full h-10 rounded-md border border-zinc-200 px-3 text-sm text-zinc-900 focus:border-zinc-400 focus:outline-none"
+                className="chrome-input w-full h-10 rounded-lg px-3 text-sm placeholder:text-[#858991]"
               />
               <div className="flex gap-2">
                 <input
@@ -177,42 +198,45 @@ export function AppShell({ children }: { children: ReactNode }) {
                   placeholder="Apelido (ex: Mãe, Filha)"
                   value={connNickname}
                   onChange={(e) => setConnNickname(e.target.value)}
-                  className="flex-1 h-10 rounded-md border border-zinc-200 px-3 text-sm text-zinc-900 focus:border-zinc-400 focus:outline-none"
+                  className="chrome-input flex-1 min-w-0 h-10 rounded-lg px-3 text-sm placeholder:text-[#858991]"
                 />
                 <button
                   type="submit"
-                  className="h-10 rounded-md bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className="chrome-pill-active h-10 shrink-0 rounded-full px-4 text-xs font-extrabold uppercase tracking-wide text-[#08090B] cursor-pointer"
                 >
                   Convidar
                 </button>
               </div>
             </form>
 
-            <div className="divide-y divide-zinc-100 max-h-48 overflow-y-auto">
+            <div className="mt-4 chrome-card rounded-xl divide-y divide-white/10 max-h-52 overflow-y-auto">
               {connections.length === 0 ? (
-                <p className="text-xs text-zinc-500 text-center py-4">
+                <p className="text-xs text-[#858991] text-center py-5">
                   Nenhum familiar conectado ainda.
                 </p>
               ) : (
                 connections.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between py-2.5 text-sm"
-                  >
-                    <div>
-                      <span className="font-medium text-zinc-900">{c.nickname}</span>
-                      <span className="ml-2 text-xs text-zinc-500">{c.connected_email}</span>
+                  <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#F4F4F4] truncate">{c.nickname}</p>
+                      <p className="text-[11px] text-[#858991] truncate">{c.connected_email}</p>
                     </div>
                     {c.status === 'pending' && c.user_id !== user?.id ? (
                       <button
                         type="button"
                         onClick={() => acceptConnection(c.id)}
-                        className="inline-flex items-center gap-1 rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white cursor-pointer"
+                        className="chrome-pill-active inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold text-[#08090B] cursor-pointer"
                       >
-                        <Check className="h-3 w-3" strokeWidth={1.75} /> Aceitar
+                        <Check className="h-3 w-3" strokeWidth={2.2} /> Aceitar
                       </button>
                     ) : (
-                      <span className="text-xs text-zinc-500">
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          c.status === 'accepted'
+                            ? 'border border-[#00FF88]/50 bg-[#00FF88]/15 text-[#7DFFBE]'
+                            : 'border border-[#FFE600]/45 bg-[#FFE600]/12 text-[#FFE600]'
+                        }`}
+                      >
                         {c.status === 'accepted' ? 'Conectado' : 'Pendente'}
                       </span>
                     )}
@@ -221,11 +245,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-4 flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowFamilyModal(false)}
-                className="h-9 rounded-md border border-zinc-200 px-3.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                className="chrome-btn-secondary h-9 rounded-full px-5 text-xs font-bold uppercase tracking-wide cursor-pointer"
               >
                 Fechar
               </button>

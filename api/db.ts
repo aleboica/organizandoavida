@@ -1,4 +1,20 @@
+import crypto from 'node:crypto'
 import { neon } from '@neondatabase/serverless'
+
+function deterministicUuid(email: string): string {
+  const hash = crypto.createHash('sha256').update(email.toLowerCase().trim()).digest('hex')
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(
+    17,
+    20
+  )}-${hash.slice(20, 32)}`
+}
+
+const SUPPORTED_SHARE_DESTINATIONS: Record<string, string[]> = {
+  agenda: ['event'],
+  listas: ['task'],
+  saude: ['appointment', 'exam', 'medication', 'record'],
+  financeiro: ['financial_entry'],
+}
 
 export async function handleDbRequest(body: any) {
   const dbUrl = process.env.DATABASE_URL
@@ -313,9 +329,11 @@ export async function handleDbRequest(body: any) {
     }
 
     if (action === 'add_connection') {
+      const normalizedEmail = String(payload.connected_email || '').trim().toLowerCase()
+      const connectedUserId = normalizedEmail ? deterministicUuid(normalizedEmail) : null
       const [row] = await sql`
-        INSERT INTO public.family_connections (user_id, connected_email, nickname, status)
-        VALUES (${userId}, ${payload.connected_email}, ${payload.nickname}, 'accepted')
+        INSERT INTO public.family_connections (user_id, connected_user_id, connected_email, nickname, status)
+        VALUES (${userId}, ${connectedUserId}, ${normalizedEmail}, ${payload.nickname}, 'accepted')
         RETURNING *
       `
       return { status: 200, data: { row } }
@@ -690,6 +708,347 @@ export async function handleDbRequest(body: any) {
     if (action === 'delete_crohn') {
       await sql`DELETE FROM public.crohn_daily_logs WHERE id = ${payload.id} AND user_id = ${userId}`
       return { status: 200, data: { ok: true } }
+    }
+
+    if (action === 'create_family_shares') {
+      const sourceModule = String(payload?.source_module || '')
+      const recordType = String(payload?.record_type || '')
+      const allowedTypes = SUPPORTED_SHARE_DESTINATIONS[sourceModule]
+      if (!allowedTypes || !allowedTypes.includes(recordType)) {
+        return {
+          status: 400,
+          data: { error: 'Tipo de registro ou módulo de destino não suportado para compartilhamento.' },
+        }
+      }
+
+      const sourceRecordId = String(payload?.source_record_id || '').trim()
+      const title = String(payload?.title || '').trim()
+      const recipients: Array<{ connectionId?: string; email?: string; nickname?: string }> = Array.isArray(payload?.recipients)
+        ? payload.recipients
+        : []
+
+      if (!sourceRecordId || !title || recipients.length === 0) {
+        return {
+          status: 400,
+          data: { error: 'Informe o registro e pelo menos um familiar conectado.' },
+        }
+      }
+
+      // Validar conexões familiares ativas no servidor
+      const activeConnections = await sql`
+        SELECT id, user_id, connected_user_id, connected_email, nickname, status
+        FROM public.family_connections
+        WHERE (user_id = ${userId} OR connected_user_id = ${userId})
+          AND status = 'accepted'
+      `
+
+      const senderName = String(payload?.sender_name || 'Familiar').trim()
+      const senderEmail = payload?.sender_email ? String(payload.sender_email).trim().toLowerCase() : null
+      const summary = payload?.summary ? String(payload.summary) : null
+      const eventDate = payload?.event_date ? String(payload.event_date) : null
+      const recordPayload = payload?.record_payload && typeof payload.record_payload === 'object'
+        ? payload.record_payload
+        : {}
+
+      const created: any[] = []
+      const skippedDuplicates: string[] = []
+      const unauthorized: string[] = []
+
+      for (const rec of recipients) {
+        const recEmail = String(rec.email || '').trim().toLowerCase()
+        const matchedConn = activeConnections.find((c: any) => {
+          if (rec.connectionId && c.id === rec.connectionId) return true
+          if (recEmail && String(c.connected_email || '').toLowerCase() === recEmail) return true
+          return false
+        })
+
+        if (!matchedConn) {
+          unauthorized.push(rec.nickname || recEmail || 'desconhecido')
+          continue
+        }
+
+        const resolvedEmail = String(matchedConn.connected_email || recEmail).trim().toLowerCase()
+        let recipientUserId: string
+        if (matchedConn.user_id === userId) {
+          recipientUserId = matchedConn.connected_user_id || deterministicUuid(resolvedEmail)
+        } else {
+          recipientUserId = matchedConn.user_id
+        }
+
+        if (!recipientUserId || recipientUserId === userId) {
+          continue
+        }
+
+        const recipientName = String(rec.nickname || matchedConn.nickname || resolvedEmail.split('@')[0]).trim()
+
+        // Evitar convite pendente duplicado
+        const existingPending = await sql`
+          SELECT id FROM public.family_shares
+          WHERE sender_user_id = ${userId}
+            AND recipient_user_id = ${recipientUserId}
+            AND source_module = ${sourceModule}
+            AND record_type = ${recordType}
+            AND source_record_id = ${sourceRecordId}
+            AND status = 'pending'
+          LIMIT 1
+        `
+        if (existingPending.length > 0) {
+          skippedDuplicates.push(recipientName)
+          continue
+        }
+
+        const [inserted] = await sql`
+          INSERT INTO public.family_shares (
+            sender_user_id, sender_name, sender_email,
+            recipient_user_id, recipient_email, recipient_name,
+            source_module, record_type, source_record_id,
+            title, summary, event_date, payload, status
+          ) VALUES (
+            ${userId}, ${senderName}, ${senderEmail},
+            ${recipientUserId}, ${resolvedEmail}, ${recipientName},
+            ${sourceModule}, ${recordType}, ${sourceRecordId},
+            ${title}, ${summary}, ${eventDate}, ${JSON.stringify(recordPayload)}::jsonb, 'pending'
+          )
+          RETURNING *
+        `
+        if (inserted) created.push(inserted)
+      }
+
+      if (created.length === 0 && unauthorized.length > 0 && skippedDuplicates.length === 0) {
+        return {
+          status: 403,
+          data: { error: 'Compartilhamento permitido apenas entre contas familiares conectadas.' },
+        }
+      }
+
+      return { status: 200, data: { created, skippedDuplicates } }
+    }
+
+    if (action === 'load_received_family_shares') {
+      const rows = await sql`
+        SELECT * FROM public.family_shares
+        WHERE recipient_user_id = ${userId} AND status = 'pending'
+        ORDER BY created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'load_sent_family_shares') {
+      const sourceModule = payload?.source_module ? String(payload.source_module) : null
+      const sourceRecordId = payload?.source_record_id ? String(payload.source_record_id) : null
+      const rows = sourceModule && sourceRecordId
+        ? await sql`
+            SELECT * FROM public.family_shares
+            WHERE sender_user_id = ${userId}
+              AND source_module = ${sourceModule}
+              AND source_record_id = ${sourceRecordId}
+            ORDER BY created_at DESC
+          `
+        : await sql`
+            SELECT * FROM public.family_shares
+            WHERE sender_user_id = ${userId}
+            ORDER BY created_at DESC
+            LIMIT 200
+          `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'cancel_family_share') {
+      const [row] = await sql`
+        UPDATE public.family_shares
+        SET status = 'cancelled', responded_at = NOW()
+        WHERE id = ${payload?.id} AND sender_user_id = ${userId} AND status = 'pending'
+        RETURNING *
+      `
+      if (!row) {
+        return {
+          status: 409,
+          data: { error: 'Não foi possível cancelar: convite já respondido ou não encontrado.' },
+        }
+      }
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'respond_family_share') {
+      const shareId = payload?.id
+      const decision = payload?.decision
+      if (!shareId || (decision !== 'accepted' && decision !== 'rejected')) {
+        return { status: 400, data: { error: 'Decisão inválida.' } }
+      }
+
+      const [share] = await sql`
+        SELECT * FROM public.family_shares
+        WHERE id = ${shareId} AND recipient_user_id = ${userId}
+        LIMIT 1
+      `
+      if (!share) {
+        return { status: 404, data: { error: 'Convite de compartilhamento não encontrado.' } }
+      }
+
+      // Idempotência: se já foi aceito antes e já criou cópia, retornar sem duplicar
+      if (decision === 'accepted' && share.status === 'accepted' && share.created_record_id) {
+        return { status: 200, data: { row: share, alreadyAccepted: true } }
+      }
+
+      if (share.status !== 'pending') {
+        return {
+          status: 409,
+          data: {
+            error:
+              share.status === 'cancelled'
+                ? 'Este convite foi cancelado pelo remetente.'
+                : 'Este convite já foi respondido anteriormente.',
+          },
+        }
+      }
+
+      if (decision === 'rejected') {
+        const [updated] = await sql`
+          UPDATE public.family_shares
+          SET status = 'rejected', responded_at = NOW()
+          WHERE id = ${shareId} AND recipient_user_id = ${userId} AND status = 'pending'
+          RETURNING *
+        `
+        return { status: 200, data: { row: updated } }
+      }
+
+      // Decisão === 'accepted': criar cópia independente no módulo correto do destinatário
+      const p = (share.payload && typeof share.payload === 'object' ? share.payload : {}) as Record<string, any>
+      let createdRecordId: string | null = null
+
+      if (share.source_module === 'agenda' && share.record_type === 'event') {
+        const defaultFolders = await sql`
+          SELECT id FROM public.folders WHERE user_id = ${userId} AND TRIM(name) = '.' LIMIT 1
+        `
+        const defaultFolderId = defaultFolders[0]?.id || null
+        const startAt = p.start_at || share.event_date || new Date().toISOString()
+        const [inserted] = await sql`
+          INSERT INTO public.agenda_items (
+            user_id, folder_id, title, description, start_at, end_at, all_day,
+            location, status, is_unscheduled, source_type,
+            shared_from_user_id, shared_from_label, origin_event_id
+          ) VALUES (
+            ${userId}, ${defaultFolderId}, ${p.title || share.title}, ${p.description || null},
+            ${startAt}, ${p.end_at || null}, ${Boolean(p.all_day)},
+            ${p.location || null}, 'pending', false, 'manual',
+            ${share.sender_user_id}, ${share.sender_name}, ${share.source_record_id}
+          )
+          RETURNING id
+        `
+        createdRecordId = inserted?.id || null
+      } else if (share.source_module === 'listas' && share.record_type === 'task') {
+        const defaultFolders = await sql`
+          SELECT id FROM public.folders WHERE user_id = ${userId} AND TRIM(name) = '.' LIMIT 1
+        `
+        const defaultFolderId = defaultFolders[0]?.id || null
+        const [inserted] = await sql`
+          INSERT INTO public.agenda_items (
+            user_id, folder_id, title, description, start_at, end_at, all_day,
+            status, is_unscheduled, source_type,
+            shared_from_user_id, shared_from_label, origin_event_id
+          ) VALUES (
+            ${userId}, ${defaultFolderId}, ${p.title || share.title}, ${p.description || null},
+            ${p.start_at || new Date().toISOString()}, NULL, true,
+            'pending', true, 'manual',
+            ${share.sender_user_id}, ${share.sender_name}, ${share.source_record_id}
+          )
+          RETURNING id
+        `
+        createdRecordId = inserted?.id || null
+      } else if (
+        share.source_module === 'saude' &&
+        (share.record_type === 'appointment' || share.record_type === 'exam')
+      ) {
+        const appointmentAt = p.appointment_at || share.event_date || new Date().toISOString()
+        const [inserted] = await sql`
+          INSERT INTO public.health_appointments (
+            user_id, doctor_name, specialty, location, appointment_at,
+            preparation_notes, status, reimbursement_eligible
+          ) VALUES (
+            ${userId},
+            ${p.doctor_name || share.title},
+            ${p.specialty || (share.record_type === 'exam' ? 'Exame' : null)},
+            ${p.location || null},
+            ${appointmentAt},
+            ${p.preparation_notes || null},
+            'scheduled',
+            ${Boolean(p.reimbursement_eligible)}
+          )
+          RETURNING id
+        `
+        createdRecordId = inserted?.id || null
+      } else if (share.source_module === 'saude' && share.record_type === 'medication') {
+        const scheduleTimes = Array.isArray(p.schedule_times) && p.schedule_times.length > 0
+          ? p.schedule_times
+          : ['Manhã']
+        const startDate = p.start_date || new Date().toISOString().slice(0, 10)
+        const [inserted] = await sql`
+          INSERT INTO public.health_medications (
+            user_id, name, dosage, schedule_times, is_continuous,
+            start_date, end_date, tapering_notes, active
+          ) VALUES (
+            ${userId},
+            ${p.name || share.title},
+            ${p.dosage || '-'},
+            ${scheduleTimes},
+            ${Boolean(p.is_continuous)},
+            ${startDate},
+            ${p.end_date || null},
+            ${p.tapering_notes || null},
+            true
+          )
+          RETURNING id
+        `
+        createdRecordId = inserted?.id || null
+      } else if (share.source_module === 'saude' && share.record_type === 'record') {
+        const recordDate = p.record_date || new Date().toISOString().slice(0, 10)
+        const [inserted] = await sql`
+          INSERT INTO public.health_records (
+            user_id, record_type, title, description, file_url, record_date
+          ) VALUES (
+            ${userId},
+            ${p.record_type || 'receita'},
+            ${p.title || share.title},
+            ${p.description || null},
+            ${p.file_url || null},
+            ${recordDate}
+          )
+          RETURNING id
+        `
+        createdRecordId = inserted?.id || null
+      } else if (share.source_module === 'financeiro' && share.record_type === 'financial_entry') {
+        const dueDate = p.due_date || new Date().toISOString().slice(0, 10)
+        const [inserted] = await sql`
+          INSERT INTO public.financial_entries (
+            user_id, type, title, beneficiary, amount, due_date, status, payment_method, recurrence_monthly
+          ) VALUES (
+            ${userId},
+            ${p.type === 'receivable' ? 'receivable' : 'payable'},
+            ${p.title || share.title},
+            ${p.beneficiary || null},
+            ${Number(p.amount) || 0},
+            ${dueDate},
+            'pending',
+            ${p.payment_method || 'Boleto'},
+            false
+          )
+          RETURNING id
+        `
+        createdRecordId = inserted?.id || null
+      } else {
+        return {
+          status: 400,
+          data: { error: 'Destino de compartilhamento não suportado.' },
+        }
+      }
+
+      const [updated] = await sql`
+        UPDATE public.family_shares
+        SET status = 'accepted', created_record_id = ${createdRecordId}, responded_at = NOW()
+        WHERE id = ${shareId} AND recipient_user_id = ${userId} AND status = 'pending'
+        RETURNING *
+      `
+      return { status: 200, data: { row: updated, createdRecordId } }
     }
 
     return { status: 400, data: { error: 'Ação desconhecida.' } }

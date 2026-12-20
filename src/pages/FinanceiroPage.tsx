@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2, Wallet, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
+import { ShareWithFamilyButton } from '../components/FamilyShareModals'
 import { motion } from 'framer-motion'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { BudgetModule } from '../components/BudgetModule'
@@ -657,6 +658,24 @@ export function FinanceiroPage() {
                   >
                     <Copy className="h-3.5 w-3.5" />
                   </button>
+                  <ShareWithFamilyButton
+                    item={{
+                      sourceModule: 'financeiro',
+                      recordType: 'financial_entry',
+                      sourceRecordId: entry.id,
+                      title: entry.title,
+                      summary: `${entry.type === 'receivable' ? 'A Receber' : 'A Pagar'}${entry.beneficiary ? ` • ${entry.beneficiary}` : ''} • R$ ${Number(entry.amount).toFixed(2)}`,
+                      eventDate: entry.due_date,
+                      recordPayload: {
+                        type: entry.type,
+                        title: entry.title,
+                        beneficiary: entry.beneficiary,
+                        amount: entry.amount,
+                        due_date: entry.due_date,
+                        payment_method: entry.payment_method,
+                      },
+                    }}
+                  />
                   <button
                     type="button"
                     onClick={() => handleToggleSettle(entry)}

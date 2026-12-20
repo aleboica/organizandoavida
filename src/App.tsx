@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AccessibilityProvider } from './contexts/AccessibilityContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { FamilyProvider } from './contexts/FamilyContext'
+import { FamilyShareProvider } from './contexts/FamilyShareContext'
 import { AppShell } from './components/AppShell'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -28,7 +29,9 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
   return (
     <FamilyProvider>
-      <AppShell>{children}</AppShell>
+      <FamilyShareProvider>
+        <AppShell>{children}</AppShell>
+      </FamilyShareProvider>
     </FamilyProvider>
   )
 }

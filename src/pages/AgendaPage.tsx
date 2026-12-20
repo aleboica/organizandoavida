@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useLocation, useNavigate } from 'react-router-dom'
 import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
+import { ShareWithFamilyButton } from '../components/FamilyShareModals'
 import { getLocalDateString } from '../lib/localDate'
 import {
   buildWhatsAppUrl,
@@ -3222,6 +3223,24 @@ export function AgendaPage() {
                                         >
                                           {item.is_completed && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
                                         </button>
+                                        <ShareWithFamilyButton
+                                          item={{
+                                            sourceModule: 'agenda',
+                                            recordType: 'event',
+                                            sourceRecordId: item.id,
+                                            title: item.title,
+                                            summary: item.description || item.location || undefined,
+                                            eventDate: item.start_at,
+                                            recordPayload: {
+                                              title: item.title,
+                                              description: item.description,
+                                              start_at: item.start_at,
+                                              end_at: item.end_at,
+                                              all_day: item.all_day,
+                                              location: item.location,
+                                            },
+                                          }}
+                                        />
                                         <button
                                           type="button"
                                           onClick={() => openEditModal(item)}
@@ -3418,6 +3437,19 @@ export function AgendaPage() {
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
+                            <ShareWithFamilyButton
+                              item={{
+                                sourceModule: 'listas',
+                                recordType: 'task',
+                                sourceRecordId: item.id,
+                                title: item.title,
+                                summary: item.description || undefined,
+                                recordPayload: {
+                                  title: item.title,
+                                  description: item.description,
+                                },
+                              }}
+                            />
                             <button
                               type="button"
                               onClick={() => openEditListModal(item)}
@@ -3839,6 +3871,24 @@ export function AgendaPage() {
                                   >
                                     {item.is_completed && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
                                   </button>
+                                  <ShareWithFamilyButton
+                                    item={{
+                                      sourceModule: 'agenda',
+                                      recordType: 'event',
+                                      sourceRecordId: item.id,
+                                      title: item.title,
+                                      summary: item.description || item.location || undefined,
+                                      eventDate: item.start_at,
+                                      recordPayload: {
+                                        title: item.title,
+                                        description: item.description,
+                                        start_at: item.start_at,
+                                        end_at: item.end_at,
+                                        all_day: item.all_day,
+                                        location: item.location,
+                                      },
+                                    }}
+                                  />
                                   <button
                                     type="button"
                                     onClick={() => openEditModal(item)}

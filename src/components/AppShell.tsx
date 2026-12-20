@@ -1,12 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Moon, Plus, Sparkles, Sun, User, Users, Wallet, X } from 'lucide-react'
+import { Bell, Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Moon, Plus, Sparkles, Sun, User, Users, Wallet, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
+import { useFamilyShare } from '../contexts/FamilyShareContext'
+import { ReceivedFamilySharesModal, SendFamilyShareModal } from './FamilyShareModals'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth()
   const { connections, addConnection, acceptConnection } = useFamily()
+  const { receivedPending, setShowReceivedModal } = useFamilyShare()
+  const pendingShareCount = receivedPending.length
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -130,11 +134,45 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
             <button
               type="button"
+              onClick={() => setShowReceivedModal(true)}
+              title={
+                pendingShareCount > 0
+                  ? `${pendingShareCount} compartilhamento(s) aguardando resposta`
+                  : 'Notificações de compartilhamento'
+              }
+              aria-label="Notificações de compartilhamento"
+              className={`chrome-btn-secondary relative inline-flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 cursor-pointer ${
+                pendingShareCount > 0
+                  ? 'border-[#00FF88]/70 shadow-[0_0_14px_rgba(0,255,136,0.35)]'
+                  : ''
+              }`}
+            >
+              <Bell
+                className={`h-3.5 w-3.5 ${
+                  pendingShareCount > 0 ? 'text-[#00FF88]' : 'text-[#E8E8E8]'
+                }`}
+                strokeWidth={2}
+              />
+              {pendingShareCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#00FF88] px-1 text-[9px] font-black text-[#06120B] shadow-[0_0_10px_rgba(0,255,136,0.8)]">
+                  {pendingShareCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setShowFamilyModal(true)}
-              className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all duration-150 cursor-pointer"
+              className={`chrome-btn-secondary relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                pendingShareCount > 0
+                  ? 'border-[#00FF88]/60 shadow-[0_0_12px_rgba(0,255,136,0.22)]'
+                  : ''
+              }`}
             >
               <Users className="h-3.5 w-3.5 text-[#E8E8E8]" strokeWidth={1.85} />
               <span>Família</span>
+              {pendingShareCount > 0 && (
+                <span className="h-2 w-2 rounded-full bg-[#00FF88] shadow-[0_0_8px_#00FF88]" />
+              )}
             </button>
             <button
               type="button"
@@ -434,7 +472,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setShowAccountMenu((v) => !v)}
               aria-expanded={showAccountMenu}
               aria-haspopup="menu"
-              className={`group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 cursor-pointer motion-reduce:transition-none ${
+              className={`relative group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 cursor-pointer motion-reduce:transition-none ${
                 showAccountMenu
                   ? 'bg-white/[0.14] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.38),0_0_14px_-4px_rgba(245,246,247,0.4)]'
                   : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
@@ -446,6 +484,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }`}
                 strokeWidth={showAccountMenu ? 2.1 : 1.8}
               />
+              {pendingShareCount > 0 && (
+                <span className="absolute top-1 right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#00FF88] px-1 text-[9px] font-black text-[#06120B] shadow-[0_0_10px_rgba(0,255,136,0.85)]">
+                  {pendingShareCount}
+                </span>
+              )}
               <span className="text-[10px] font-semibold leading-none tracking-tight">
                 Conta
               </span>
@@ -453,6 +496,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
       </div>
+
+      {/* Sino flutuante mobile quando há convites pendentes */}
+      {pendingShareCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowReceivedModal(true)}
+          aria-label="Abrir compartilhamentos pendentes"
+          className="lg:hidden fixed top-3 right-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-[#0D0E11]/95 border border-[#00FF88]/70 px-3 py-1.5 text-xs font-extrabold text-[#00FF88] shadow-[0_0_18px_rgba(0,255,136,0.4)] backdrop-blur-md cursor-pointer"
+        >
+          <Bell className="h-3.5 w-3.5" />
+          <span>{pendingShareCount}</span>
+        </button>
+      )}
+
+      <SendFamilyShareModal />
+      <ReceivedFamilySharesModal />
     </div>
   )
 }

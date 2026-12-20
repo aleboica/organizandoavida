@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { CalendarCheck, Camera, FileText, Mail, Pencil, Pill, Plus, Sparkles, Stethoscope, Trash2, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
+import { ShareWithFamilyButton } from '../components/FamilyShareModals'
 import { getLocalDateString, getLocalDateTimeString } from '../lib/localDate'
 import { CrohnModule } from '../components/CrohnModule'
 import { HealthSmartIntakeModal } from '../components/HealthSmartIntakeModal'
@@ -827,15 +828,33 @@ export function SaudePage() {
                         </p>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openEditConsultModal(item)}
-                      title="Editar consulta/exame"
-                      className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Editar</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <ShareWithFamilyButton
+                        item={{
+                          sourceModule: 'saude',
+                          recordType: 'appointment',
+                          sourceRecordId: item.id,
+                          title: item.title,
+                          summary: item.description || item.location || undefined,
+                          eventDate: item.start_at,
+                          recordPayload: {
+                            doctor_name: item.title,
+                            location: item.location,
+                            appointment_at: item.start_at,
+                            preparation_notes: item.description,
+                          },
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => openEditConsultModal(item)}
+                        title="Editar consulta/exame"
+                        className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Editar</span>
+                      </button>
+                    </div>
                   </div>
                 )
               })}
@@ -885,18 +904,38 @@ export function SaudePage() {
                       </p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleAppt(a)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                      a.status === 'completed'
-                        ? 'chrome-btn-secondary text-[#B8BBC1]'
-                        : 'chrome-pill-active text-[#08090B]'
-                    }`}
-                  >
-                    <CalendarCheck className="h-3.5 w-3.5" />
-                    <span>{a.status === 'completed' ? 'Realizada' : 'Concluir'}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <ShareWithFamilyButton
+                      item={{
+                        sourceModule: 'saude',
+                        recordType: 'appointment',
+                        sourceRecordId: a.id,
+                        title: a.doctor_name,
+                        summary: [a.specialty, a.location, a.preparation_notes].filter(Boolean).join(' • ') || undefined,
+                        eventDate: a.appointment_at,
+                        recordPayload: {
+                          doctor_name: a.doctor_name,
+                          specialty: a.specialty,
+                          location: a.location,
+                          appointment_at: a.appointment_at,
+                          preparation_notes: a.preparation_notes,
+                          reimbursement_eligible: a.reimbursement_eligible,
+                        },
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleToggleAppt(a)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                        a.status === 'completed'
+                          ? 'chrome-btn-secondary text-[#B8BBC1]'
+                          : 'chrome-pill-active text-[#08090B]'
+                      }`}
+                    >
+                      <CalendarCheck className="h-3.5 w-3.5" />
+                      <span>{a.status === 'completed' ? 'Realizada' : 'Concluir'}</span>
+                    </button>
+                  </div>
                 </div>
               )
             })}
@@ -964,6 +1003,25 @@ export function SaudePage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
+                    <ShareWithFamilyButton
+                      item={{
+                        sourceModule: 'saude',
+                        recordType: 'medication',
+                        sourceRecordId: m.id,
+                        title: m.name,
+                        summary: [m.dosage, (m.schedule_times || []).join(', '), m.tapering_notes].filter(Boolean).join(' • ') || undefined,
+                        eventDate: m.start_date,
+                        recordPayload: {
+                          name: m.name,
+                          dosage: m.dosage,
+                          schedule_times: m.schedule_times,
+                          is_continuous: m.is_continuous,
+                          start_date: m.start_date,
+                          end_date: m.end_date,
+                          tapering_notes: m.tapering_notes,
+                        },
+                      }}
+                    />
                     <button
                       type="button"
                       onClick={() =>
@@ -1077,13 +1135,32 @@ export function SaudePage() {
                       </a>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteRecord(r.id)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <ShareWithFamilyButton
+                      item={{
+                        sourceModule: 'saude',
+                        recordType: 'record',
+                        sourceRecordId: r.id,
+                        title: r.title,
+                        summary: r.description || undefined,
+                        eventDate: r.record_date,
+                        recordPayload: {
+                          record_type: r.record_type,
+                          title: r.title,
+                          description: r.description,
+                          file_url: r.file_url,
+                          record_date: r.record_date,
+                        },
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRecord(r.id)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               )
             })

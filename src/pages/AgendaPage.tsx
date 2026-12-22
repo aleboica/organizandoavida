@@ -4,6 +4,7 @@ import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
 import { ShareWithFamilyButton } from '../components/FamilyShareModals'
 import { PhysicalActivitySummary } from '../components/PhysicalActivitySummary'
+import { TitleAutocompleteInput } from '../components/TitleAutocompleteInput'
 import { getLocalDateString } from '../lib/localDate'
 import {
   buildWhatsAppUrl,
@@ -4640,13 +4641,22 @@ export function AgendaPage() {
                 <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#B8BBC1] mb-1">
                   Título
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nome do compromisso ou tarefa"
+                <TitleAutocompleteInput
                   value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value)
+                  items={items}
+                  folders={folders}
+                  placeholder="Nome do compromisso ou tarefa"
+                  onChange={(nextValue) => {
+                    setTitle(nextValue)
+                    setMemoryDismissed(false)
+                    setMemoryIndex(0)
+                    setShowMemoryPicker(false)
+                  }}
+                  onSelectSuggestion={(suggestion) => {
+                    setTitle(suggestion.title)
+                    if (suggestion.folderId) {
+                      setFolderId(suggestion.folderId)
+                    }
                     setMemoryDismissed(false)
                     setMemoryIndex(0)
                     setShowMemoryPicker(false)

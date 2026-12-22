@@ -12,7 +12,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { neon } from '../lib/neon'
+import { getLocalDateString } from '../lib/localDate'
 import type { HealthRecordType } from '../types/database'
 
 export type HealthDocCategory =
@@ -195,11 +195,13 @@ export function HealthSmartIntakeModal({
           ? new Date(`${date}T${time || '09:00'}:00`).toISOString()
           : new Date().toISOString()
 
-        const { data: createdAppt, error } = await neon
-          .from('health_appointments')
-          .insert([
-            {
-              user_id: userId,
+        const apptRes = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_appointment',
+            userId,
+            payload: {
               family_member_id: defaultMemberId || null,
               folder_id: healthFolderId,
               doctor_name: doctorName.trim() || title.trim() || 'Consulta',
@@ -207,13 +209,13 @@ export function HealthSmartIntakeModal({
               location: location.trim() || null,
               appointment_at: apptIso,
               preparation_notes: [prepNotes.trim(), summary.trim()].filter(Boolean).join('\n') || null,
-              status: 'scheduled',
             },
-          ])
-          .select()
-          .single()
-
-        if (error) throw new Error('Erro ao salvar consulta/exame.')
+          }),
+        })
+        const apptData = await apptRes.json()
+        if (!apptRes.ok || !apptData.row) {
+          throw new Error(apptData.error || 'Erro ao salvar consulta/exame.')
+        }
 
         if (syncToAgenda && date) {
           const startD = new Date(`${date}T${time || '09:00'}:00`)
@@ -242,36 +244,52 @@ export function HealthSmartIntakeModal({
         }
 
         // Se havia arquivo original, preserva também no histórico de documentos
-        if (fileDataUrl && createdAppt) {
-          await neon.from('health_records').insert([
-            {
-              user_id: userId,
-              family_member_id: defaultMemberId || null,
-              record_type: 'exam_result' as HealthRecordType,
-              title: title.trim() || fileName || 'Documento de Consulta/Exame',
-              description: summary.trim() || prepNotes.trim() || null,
-              record_date: date || new Date().toISOString().slice(0, 10),
-              file_url: fileDataUrl,
-            },
-          ])
+        if (fileDataUrl) {
+          await fetch('/api/db', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'create_record',
+              userId,
+              payload: {
+                family_member_id: defaultMemberId || null,
+                record_type: 'exam_result' as HealthRecordType,
+                title: title.trim() || fileName || 'Documento de Consulta/Exame',
+                description: summary.trim() || prepNotes.trim() || null,
+                record_date: date || getLocalDateString(),
+                file_url: fileDataUrl,
+              },
+            }),
+          })
         }
       } else if (isMed) {
-        const { error } = await neon.from('health_medications').insert([
-          {
-            user_id: userId,
-            family_member_id: defaultMemberId || null,
-            name: medicationName.trim() || title.trim() || 'Medicamento',
-            dosage: dosage.trim() || null,
-            schedule_times: frequency
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean),
-            continuous_use: continuousUse,
-            start_date: date || null,
-            notes: [summary.trim(), prepNotes.trim()].filter(Boolean).join('\n') || null,
-          },
-        ])
-        if (error) throw new Error('Erro ao salvar medicamento.')
+        const scheduleTimes = frequency
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+        const medRes = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_medication',
+            userId,
+            payload: {
+              family_member_id: defaultMemberId || null,
+              folder_id: healthFolderId,
+              name: medicationName.trim() || title.trim() || 'Medicamento',
+              dosage: dosage.trim() || '-',
+              schedule_times: scheduleTimes.length > 0 ? scheduleTimes : ['Manhã'],
+              is_continuous: continuousUse,
+              start_date: date || getLocalDateString(),
+              end_date: null,
+              tapering_notes: [summary.trim(), prepNotes.trim()].filter(Boolean).join('\n') || null,
+            },
+          }),
+        })
+        const medData = await medRes.json()
+        if (!medRes.ok || !medData.row) {
+          throw new Error(medData.error || 'Erro ao salvar medicamento.')
+        }
       } else {
         const recordTypeMap: Record<HealthDocCategory, HealthRecordType> = {
           RECEITA_MEDICA: 'prescription',
@@ -285,27 +303,35 @@ export function HealthSmartIntakeModal({
           EXAME: 'exam_result',
           MEDICAMENTO: 'prescription',
         }
-        const { error } = await neon.from('health_records').insert([
-          {
-            user_id: userId,
-            family_member_id: defaultMemberId || null,
-            record_type: recordTypeMap[classification] || 'clinical_note',
-            title: title.trim() || CATEGORY_LABELS[classification],
-            description:
-              [
-                doctorName ? `Profissional: ${doctorName}` : '',
-                specialty ? `Especialidade: ${specialty}` : '',
-                location ? `Local: ${location}` : '',
-                summary,
-                prepNotes,
-              ]
-                .filter(Boolean)
-                .join('\n') || null,
-            record_date: date || new Date().toISOString().slice(0, 10),
-            file_url: fileDataUrl || null,
-          },
-        ])
-        if (error) throw new Error('Erro ao salvar documento no prontuário.')
+        const recRes = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_record',
+            userId,
+            payload: {
+              family_member_id: defaultMemberId || null,
+              record_type: recordTypeMap[classification] || 'clinical_note',
+              title: title.trim() || CATEGORY_LABELS[classification],
+              description:
+                [
+                  doctorName ? `Profissional: ${doctorName}` : '',
+                  specialty ? `Especialidade: ${specialty}` : '',
+                  location ? `Local: ${location}` : '',
+                  summary,
+                  prepNotes,
+                ]
+                  .filter(Boolean)
+                  .join('\n') || null,
+              record_date: date || getLocalDateString(),
+              file_url: fileDataUrl || null,
+            },
+          }),
+        })
+        const recData = await recRes.json()
+        if (!recRes.ok || !recData.row) {
+          throw new Error(recData.error || 'Erro ao salvar documento no prontuário.')
+        }
       }
 
       await onSaved()

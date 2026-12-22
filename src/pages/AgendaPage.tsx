@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
 import { ShareWithFamilyButton } from '../components/FamilyShareModals'
+import { PhysicalActivitySummary } from '../components/PhysicalActivitySummary'
 import { getLocalDateString } from '../lib/localDate'
 import {
   buildWhatsAppUrl,
@@ -131,6 +132,7 @@ export function AgendaPage() {
 
   // Aba Listas (tarefas sem data/horário)
   const [listStatusFilter, setListStatusFilter] = useState<'all' | 'pending' | 'completed'>('all')
+  const [listsSubTab, setListsSubTab] = useState<'tasks' | 'fitness'>('tasks')
   const [showListModal, setShowListModal] = useState(false)
   const [editingListItemId, setEditingListItemId] = useState<string | null>(null)
   const [listTitle, setListTitle] = useState('')
@@ -3323,6 +3325,38 @@ export function AgendaPage() {
                 </button>
               </div>
 
+              {/* Sub-abas da seção Listas: Minhas Tarefas vs Compilado de Atividade Física */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setListsSubTab('tasks')}
+                  className={`inline-flex items-center gap-2 h-9 rounded-full px-4 text-xs font-bold tracking-wide transition-all cursor-pointer ${
+                    listsSubTab === 'tasks'
+                      ? 'chrome-pill-active text-[#08090B]'
+                      : 'chrome-btn-secondary text-[#B8BBC1]'
+                  }`}
+                >
+                  <span>Minhas Tarefas</span>
+                  <span className="tabular-nums opacity-85">{allListTasks.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setListsSubTab('fitness')}
+                  className={`inline-flex items-center gap-2 h-9 rounded-full px-4 text-xs font-bold tracking-wide transition-all cursor-pointer ${
+                    listsSubTab === 'fitness'
+                      ? 'chrome-pill-active text-[#08090B]'
+                      : 'chrome-btn-secondary text-[#B8BBC1]'
+                  }`}
+                >
+                  <Dumbbell className="h-3.5 w-3.5" />
+                  <span>Compilado de Atividade Física</span>
+                </button>
+              </div>
+
+              {listsSubTab === 'fitness' ? (
+                <PhysicalActivitySummary items={items} folders={folders} />
+              ) : (
+                <>
               {/* Filtros de Status com Contadores Reais */}
               <div className="flex flex-wrap items-center gap-2">
                 {(
@@ -3488,6 +3522,8 @@ export function AgendaPage() {
                     )
                   })}
                 </div>
+              )}
+                </>
               )}
             </div>
           )

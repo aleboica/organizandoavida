@@ -13,7 +13,13 @@ import {
   X,
 } from 'lucide-react'
 import { getLocalDateString } from '../lib/localDate'
-import type { HealthRecordType } from '../types/database'
+import type { HealthDoctor, HealthRecordType } from '../types/database'
+import {
+  doctorConditions,
+  doctorLocationText,
+  doctorPhone,
+  findDoctorByName,
+} from '../lib/healthDoctors'
 
 export type HealthDocCategory =
   | 'CONSULTA'
@@ -47,6 +53,7 @@ interface HealthSmartIntakeModalProps {
   defaultMemberId: string
   healthFolderId: string | null
   existingTitles: string[]
+  doctors?: HealthDoctor[]
   onSaved: () => Promise<void> | void
   onOpenManualAppointment: () => void
 }
@@ -58,6 +65,7 @@ export function HealthSmartIntakeModal({
   defaultMemberId,
   healthFolderId,
   existingTitles,
+  doctors = [],
   onSaved,
   onOpenManualAppointment,
 }: HealthSmartIntakeModalProps) {
@@ -75,6 +83,7 @@ export function HealthSmartIntakeModal({
   const [classification, setClassification] = useState<HealthDocCategory>('CONSULTA')
   const [title, setTitle] = useState('')
   const [doctorName, setDoctorName] = useState('')
+  const [selectedDoctorId, setSelectedDoctorId] = useState('')
   const [specialty, setSpecialty] = useState('')
   const [location, setLocation] = useState('')
   const [date, setDate] = useState('')
@@ -99,11 +108,36 @@ export function HealthSmartIntakeModal({
     setErrorMsg('')
     setDuplicateWarning(false)
     setUncertainFields([])
+    setSelectedDoctorId('')
   }
 
   function handleClose() {
     resetAll()
     onClose()
+  }
+
+  // Médico cadastrado vinculado: pelo seletor ou pelo nome (extraído pela
+  // IA ou digitado) que bate exatamente com um cadastro.
+  const linkedDoctor =
+    doctors.find((d) => d.id === selectedDoctorId) || findDoctorByName(doctors, doctorName)
+
+  function handleDoctorNameChange(value: string) {
+    setDoctorName(value)
+    const match = findDoctorByName(doctors, value)
+    setSelectedDoctorId(match?.id || '')
+    if (match) {
+      if (!specialty.trim() && match.specialty) setSpecialty(match.specialty)
+      if (!location.trim() && doctorLocationText(match)) setLocation(doctorLocationText(match))
+    }
+  }
+
+  function handleSelectDoctor(doctorId: string) {
+    setSelectedDoctorId(doctorId)
+    const doc = doctors.find((d) => d.id === doctorId)
+    if (!doc) return
+    setDoctorName(doc.name)
+    if (doc.specialty) setSpecialty(doc.specialty)
+    if (doctorLocationText(doc)) setLocation(doctorLocationText(doc))
   }
 
   async function processFile(file: File) {
@@ -160,9 +194,11 @@ export function HealthSmartIntakeModal({
       const cls = (data.classification || 'OUTROS').toUpperCase() as HealthDocCategory
       setClassification(CATEGORY_LABELS[cls] ? cls : 'OUTROS')
       setTitle(data.title || fileName.replace(/\.[^.]+$/, '') || '')
+      const matchedDoctor = findDoctorByName(doctors, data.doctor_name || '')
       setDoctorName(data.doctor_name || '')
-      setSpecialty(data.specialty || '')
-      setLocation(data.location || '')
+      setSelectedDoctorId(matchedDoctor?.id || '')
+      setSpecialty(data.specialty || matchedDoctor?.specialty || '')
+      setLocation(data.location || (matchedDoctor ? doctorLocationText(matchedDoctor) : ''))
       setDate(data.date || '')
       setTime(data.time || '')
       setMedicationName(data.medication_name || '')
@@ -189,6 +225,22 @@ export function HealthSmartIntakeModal({
     try {
       const isApptOrExam = classification === 'CONSULTA' || classification === 'EXAME'
       const isMed = classification === 'MEDICAMENTO'
+      const linked = linkedDoctor
+      const effectiveDoctorName = doctorName.trim() || linked?.name || ''
+      const effectiveSpecialty = specialty.trim() || linked?.specialty?.trim() || ''
+      const effectiveLocation =
+        location.trim() || (linked ? doctorLocationText(linked) : '')
+      const doctorDescLines = [
+        effectiveDoctorName
+          ? effectiveSpecialty
+            ? `Médico: ${effectiveDoctorName} (${effectiveSpecialty})`
+            : `Médico: ${effectiveDoctorName}`
+          : '',
+        linked && doctorConditions(linked)
+          ? `Condições acompanhadas: ${doctorConditions(linked)}`
+          : '',
+        linked && doctorPhone(linked) ? `Telefone: ${doctorPhone(linked)}` : '',
+      ].filter(Boolean)
 
       if (isApptOrExam) {
         const apptIso = date
@@ -204,11 +256,14 @@ export function HealthSmartIntakeModal({
             payload: {
               family_member_id: defaultMemberId || null,
               folder_id: healthFolderId,
-              doctor_name: doctorName.trim() || title.trim() || 'Consulta',
-              specialty: specialty.trim() || null,
-              location: location.trim() || null,
+              doctor_name: effectiveDoctorName || title.trim() || 'Consulta',
+              specialty: effectiveSpecialty || null,
+              location: effectiveLocation || null,
               appointment_at: apptIso,
-              preparation_notes: [prepNotes.trim(), summary.trim()].filter(Boolean).join('\n') || null,
+              preparation_notes:
+                [...doctorDescLines.slice(1), prepNotes.trim(), summary.trim()]
+                  .filter(Boolean)
+                  .join('\n') || null,
             },
           }),
         })
@@ -228,10 +283,13 @@ export function HealthSmartIntakeModal({
               userId,
               payload: {
                 title: `${classification === 'EXAME' ? 'Exame' : 'Consulta'}: ${
-                  doctorName.trim() || title.trim()
+                  effectiveDoctorName || title.trim()
                 }`,
-                description: [specialty, prepNotes, summary].filter(Boolean).join(' • ') || null,
-                location: location.trim() || null,
+                description:
+                  [...doctorDescLines, prepNotes.trim(), summary.trim()]
+                    .filter(Boolean)
+                    .join('\n') || null,
+                location: effectiveLocation || null,
                 folder_id: healthFolderId,
                 start_at: startD.toISOString(),
                 end_at: endD.toISOString(),
@@ -255,7 +313,10 @@ export function HealthSmartIntakeModal({
                 family_member_id: defaultMemberId || null,
                 record_type: 'exam_result' as HealthRecordType,
                 title: title.trim() || fileName || 'Documento de Consulta/Exame',
-                description: summary.trim() || prepNotes.trim() || null,
+                description:
+                  [...doctorDescLines, summary.trim(), prepNotes.trim()]
+                    .filter(Boolean)
+                    .join('\n') || null,
                 record_date: date || getLocalDateString(),
                 file_url: fileDataUrl,
               },
@@ -282,7 +343,10 @@ export function HealthSmartIntakeModal({
               is_continuous: continuousUse,
               start_date: date || getLocalDateString(),
               end_date: null,
-              tapering_notes: [summary.trim(), prepNotes.trim()].filter(Boolean).join('\n') || null,
+              tapering_notes:
+                [...doctorDescLines, summary.trim(), prepNotes.trim()]
+                  .filter(Boolean)
+                  .join('\n') || null,
             },
           }),
         })
@@ -315,9 +379,8 @@ export function HealthSmartIntakeModal({
               title: title.trim() || CATEGORY_LABELS[classification],
               description:
                 [
-                  doctorName ? `Profissional: ${doctorName}` : '',
-                  specialty ? `Especialidade: ${specialty}` : '',
-                  location ? `Local: ${location}` : '',
+                  ...doctorDescLines,
+                  effectiveLocation ? `Local: ${effectiveLocation}` : '',
                   summary,
                   prepNotes,
                 ]
@@ -615,6 +678,36 @@ export function HealthSmartIntakeModal({
               </div>
             ) : (
               <>
+                {doctors.length > 0 && (
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                      Médico cadastrado (opcional)
+                    </label>
+                    <select
+                      value={selectedDoctorId}
+                      onChange={(e) => handleSelectDoctor(e.target.value)}
+                      className="chrome-input w-full h-9 rounded-xl px-3 text-xs bg-[#0D0E11]"
+                    >
+                      <option value="" className="bg-[#0D0E11] text-[#F4F4F4]">
+                        Selecionar da lista de médicos
+                      </option>
+                      {doctors.map((d) => (
+                        <option key={d.id} value={d.id} className="bg-[#0D0E11] text-[#F4F4F4]">
+                          {d.name}
+                          {d.specialty ? ` (${d.specialty})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {linkedDoctor && (
+                  <p className="rounded-xl border border-[#00FF88]/40 bg-[#00FF88]/10 px-3 py-2 text-xs text-[#F4F4F4]">
+                    Vinculado ao cadastro de <strong>{linkedDoctor.name}</strong>
+                    {doctorConditions(linkedDoctor)
+                      ? ` — Condições acompanhadas: ${doctorConditions(linkedDoctor)}`
+                      : ''}
+                  </p>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
@@ -623,9 +716,15 @@ export function HealthSmartIntakeModal({
                     <input
                       type="text"
                       value={doctorName}
-                      onChange={(e) => setDoctorName(e.target.value)}
+                      onChange={(e) => handleDoctorNameChange(e.target.value)}
+                      list="smart-doctors-list"
                       className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
                     />
+                    <datalist id="smart-doctors-list">
+                      {doctors.map((d) => (
+                        <option key={d.id} value={d.name} label={d.specialty || undefined} />
+                      ))}
+                    </datalist>
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">

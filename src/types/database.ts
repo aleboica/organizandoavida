@@ -134,6 +134,10 @@ export interface HealthDoctor {
   phone_or_location: string | null
   insurance_info: string | null
   notes: string | null
+  conditions?: string | null
+  clinic?: string | null
+  address?: string | null
+  phone?: string | null
   created_at: string
 }
 

@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CalendarCheck, Camera, FileText, Mail, Pencil, Pill, Plus, Sparkles, Stethoscope, Trash2, X } from 'lucide-react'
+import { Building2, CalendarCheck, Camera, FileText, Mail, MapPin, Pencil, Phone, Pill, Plus, Search, Sparkles, Stethoscope, Trash2, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
 import { MoneyInput } from '../components/ui/MoneyInput'
 import { formatBRL, parseMoneyInput } from '../lib/money'
 import { ShareWithFamilyButton } from '../components/FamilyShareModals'
 import { getLocalDateString, getLocalDateTimeString } from '../lib/localDate'
+import {
+  doctorAddress,
+  doctorClinic,
+  doctorConditions,
+  doctorLocationText,
+  doctorPhone,
+  findDoctorByName,
+  normalizeDoctorName,
+  parseConsultDescription,
+} from '../lib/healthDoctors'
 import { CrohnModule } from '../components/CrohnModule'
 import { HealthSmartIntakeModal } from '../components/HealthSmartIntakeModal'
 import { neon } from '../lib/neon'
@@ -20,7 +30,7 @@ import type {
   HealthRecordType,
 } from '../types/database'
 
-type SaudeTab = 'appointments' | 'medications' | 'records' | 'crohn'
+type SaudeTab = 'appointments' | 'doctors' | 'medications' | 'records' | 'crohn'
 
 export function SaudePage() {
   const { user } = useAuth()
@@ -41,6 +51,7 @@ export function SaudePage() {
   const [editingConsultId, setEditingConsultId] = useState<string | null>(null)
   const [consultTitle, setConsultTitle] = useState('')
   const [consultDoctor, setConsultDoctor] = useState('')
+  const [consultDoctorId, setConsultDoctorId] = useState('')
   const [consultSpecialty, setConsultSpecialty] = useState('')
   const [consultClinic, setConsultClinic] = useState('')
   const [consultDate, setConsultDate] = useState('')
@@ -55,6 +66,23 @@ export function SaudePage() {
   const [showEmailModal, setShowEmailModal] = useState(false)
   const [showMedModal, setShowMedModal] = useState(false)
   const [showRecordModal, setShowRecordModal] = useState(false)
+
+  // Médicos cadastrados
+  const [doctorSearch, setDoctorSearch] = useState('')
+  const [showDoctorModal, setShowDoctorModal] = useState(false)
+  const [editingDoctorId, setEditingDoctorId] = useState<string | null>(null)
+  const [docFormName, setDocFormName] = useState('')
+  const [docFormSpecialty, setDocFormSpecialty] = useState('')
+  const [docFormConditions, setDocFormConditions] = useState('')
+  const [docFormClinic, setDocFormClinic] = useState('')
+  const [docFormAddress, setDocFormAddress] = useState('')
+  const [docFormPhone, setDocFormPhone] = useState('')
+  const [docFormInsurance, setDocFormInsurance] = useState('')
+  const [docFormNotes, setDocFormNotes] = useState('')
+  const [doctorFormError, setDoctorFormError] = useState('')
+  const [doctorListError, setDoctorListError] = useState('')
+  const [savingDoctor, setSavingDoctor] = useState(false)
+  const [deletingDoctorId, setDeletingDoctorId] = useState<string | null>(null)
 
   useEffect(() => {
     const onOpenCreate = () => {
@@ -73,6 +101,8 @@ export function SaudePage() {
   // Appointment form
   const [apptMemberId, setApptMemberId] = useState('')
   const [doctorName, setDoctorName] = useState('')
+  const [apptDoctorId, setApptDoctorId] = useState('')
+  const [apptError, setApptError] = useState('')
   const [specialty, setSpecialty] = useState('')
   const [location, setLocation] = useState('')
   const [appointmentAt, setAppointmentAt] = useState(() =>
@@ -104,6 +134,9 @@ export function SaudePage() {
   const [recFileUrl, setRecFileUrl] = useState('')
   const [recDate, setRecDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [recordSearch, setRecordSearch] = useState('')
+  const [recDoctorName, setRecDoctorName] = useState('')
+  const [recDoctorId, setRecDoctorId] = useState('')
+  const [recError, setRecError] = useState('')
 
   const loadAll = useCallback(async () => {
     if (!user) return
@@ -159,6 +192,215 @@ export function SaudePage() {
     folders.find((f) => f.name.toLowerCase().includes('saúd') || f.name.toLowerCase().includes('saud')) ||
     folders[0]
 
+// Médico vinculado em cada formulário: pelo seletor ou pelo nome digitado
+  // que bate exatamente com um cadastro (caixa, acentos e Dr./Dra. ignorados).
+  const consultLinkedDoctor =
+    doctors.find((d) => d.id === consultDoctorId) || findDoctorByName(doctors, consultDoctor)
+  const apptLinkedDoctor =
+    doctors.find((d) => d.id === apptDoctorId) || findDoctorByName(doctors, doctorName)
+  const recLinkedDoctor =
+    doctors.find((d) => d.id === recDoctorId) || findDoctorByName(doctors, recDoctorName)
+
+  const filteredDoctors = useMemo(() => {
+    const q = normalizeDoctorName(doctorSearch)
+    const sorted = [...doctors].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+    if (!q) return sorted
+    return sorted.filter((d) =>
+      normalizeDoctorName(
+        [
+          d.name,
+          d.specialty || '',
+          doctorConditions(d),
+          doctorClinic(d),
+          doctorAddress(d),
+          doctorPhone(d),
+          d.insurance_info || '',
+          d.notes || '',
+        ].join(' ')
+      ).includes(q)
+    )
+  }, [doctors, doctorSearch])
+
+  function openNewDoctorModal() {
+    setEditingDoctorId(null)
+    setDocFormName('')
+    setDocFormSpecialty('')
+    setDocFormConditions('')
+    setDocFormClinic('')
+    setDocFormAddress('')
+    setDocFormPhone('')
+    setDocFormInsurance('')
+    setDocFormNotes('')
+    setDoctorFormError('')
+    setShowDoctorModal(true)
+  }
+
+  function openEditDoctorModal(doctor: HealthDoctor) {
+    setEditingDoctorId(doctor.id)
+    setDocFormName(doctor.name)
+    setDocFormSpecialty(doctor.specialty || '')
+    setDocFormConditions(doctorConditions(doctor))
+    setDocFormClinic(doctorClinic(doctor))
+    setDocFormAddress(doctorAddress(doctor))
+    setDocFormPhone(doctorPhone(doctor))
+    setDocFormInsurance(doctor.insurance_info || '')
+    setDocFormNotes(doctor.notes || '')
+    setDoctorFormError('')
+    setShowDoctorModal(true)
+  }
+
+  async function handleSaveDoctor(e: FormEvent) {
+    e.preventDefault()
+    if (!user || savingDoctor) return
+    if (!docFormName.trim()) {
+      setDoctorFormError('Informe o nome do médico.')
+      return
+    }
+    setSavingDoctor(true)
+    setDoctorFormError('')
+    try {
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: editingDoctorId ? 'update_doctor' : 'create_doctor',
+          userId: user.id,
+          payload: {
+            id: editingDoctorId || undefined,
+            name: docFormName.trim(),
+            specialty: docFormSpecialty.trim() || null,
+            conditions: docFormConditions.trim() || null,
+            clinic: docFormClinic.trim() || null,
+            address: docFormAddress.trim() || null,
+            phone: docFormPhone.trim() || null,
+            insurance_info: docFormInsurance.trim() || null,
+            notes: docFormNotes.trim() || null,
+          },
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.row) {
+        setDoctorFormError(json?.error || 'Não foi possível salvar o médico. Tente novamente.')
+        return
+      }
+      const saved = json.row as HealthDoctor
+      setDoctors((prev) =>
+        editingDoctorId
+          ? prev.map((d) => (d.id === saved.id ? saved : d))
+          : [...prev, saved]
+      )
+      setShowDoctorModal(false)
+      setEditingDoctorId(null)
+    } catch {
+      setDoctorFormError('Erro de conexão ao salvar o médico. Verifique sua internet e tente de novo.')
+    } finally {
+      setSavingDoctor(false)
+    }
+  }
+
+  async function handleDeleteDoctor(doctor: HealthDoctor) {
+    if (!user || deletingDoctorId) return
+    const confirmed = window.confirm(
+      `Excluir o cadastro de ${doctor.name}? As consultas e registros já lançados não serão apagados.`
+    )
+    if (!confirmed) return
+    setDeletingDoctorId(doctor.id)
+    setDoctorListError('')
+    try {
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_doctor',
+          userId: user.id,
+          payload: { id: doctor.id },
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        setDoctorListError(json?.error || 'Não foi possível excluir o médico. Tente novamente.')
+        return
+      }
+      setDoctors((prev) => prev.filter((d) => d.id !== doctor.id))
+      if (consultDoctorId === doctor.id) setConsultDoctorId('')
+      if (apptDoctorId === doctor.id) setApptDoctorId('')
+      if (recDoctorId === doctor.id) setRecDoctorId('')
+    } catch {
+      setDoctorListError('Erro de conexão ao excluir o médico. Verifique sua internet e tente de novo.')
+    } finally {
+      setDeletingDoctorId(null)
+    }
+  }
+
+  // Ao digitar/escolher um nome que bate com cadastro, preenche só o que
+  // estiver vazio, sem apagar o que ela já digitou.
+  function handleConsultDoctorNameChange(value: string) {
+    setConsultDoctor(value)
+    const match = findDoctorByName(doctors, value)
+    setConsultDoctorId(match?.id || '')
+    if (match) {
+      if (!consultSpecialty.trim() && match.specialty) setConsultSpecialty(match.specialty)
+      if (!consultClinic.trim() && doctorClinic(match)) setConsultClinic(doctorClinic(match))
+      if (!consultAddress.trim() && doctorAddress(match)) setConsultAddress(doctorAddress(match))
+    }
+  }
+
+  function handleSelectConsultDoctor(doctorId: string) {
+    setConsultDoctorId(doctorId)
+    const doc = doctors.find((d) => d.id === doctorId)
+    if (!doc) return
+    setConsultDoctor(doc.name)
+    if (doc.specialty) setConsultSpecialty(doc.specialty)
+    if (doctorClinic(doc)) setConsultClinic(doctorClinic(doc))
+    if (doctorAddress(doc)) setConsultAddress(doctorAddress(doc))
+  }
+
+  function handleApptDoctorNameChange(value: string) {
+    setDoctorName(value)
+    const match = findDoctorByName(doctors, value)
+    setApptDoctorId(match?.id || '')
+    if (match) {
+      if (!specialty.trim() && match.specialty) setSpecialty(match.specialty)
+      if (!location.trim() && doctorLocationText(match)) setLocation(doctorLocationText(match))
+    }
+  }
+
+  function handleSelectApptDoctor(doctorId: string) {
+    setApptDoctorId(doctorId)
+    const doc = doctors.find((d) => d.id === doctorId)
+    if (!doc) return
+    setDoctorName(doc.name)
+    if (doc.specialty) setSpecialty(doc.specialty)
+    if (doctorLocationText(doc)) setLocation(doctorLocationText(doc))
+  }
+
+  function handleRecDoctorNameChange(value: string) {
+    setRecDoctorName(value)
+    const match = findDoctorByName(doctors, value)
+    setRecDoctorId(match?.id || '')
+  }
+
+  function handleSelectRecDoctor(doctorId: string) {
+    setRecDoctorId(doctorId)
+    const doc = doctors.find((d) => d.id === doctorId)
+    if (doc) setRecDoctorName(doc.name)
+  }
+
+  // Nome extraído por e-mail/foto que bate com cadastro: completa
+  // especialidade/local vazios a partir do cadastro.
+  function applyExtractedDoctor(data: {
+    doctor_name?: string
+    specialty?: string
+    location?: string
+  }) {
+    const extractedName = data.doctor_name || ''
+    const match = findDoctorByName(doctors, extractedName)
+    setDoctorName(extractedName)
+    setApptDoctorId(match?.id || '')
+    setSpecialty(data.specialty || match?.specialty || '')
+    setLocation(data.location || (match ? doctorLocationText(match) : ''))
+  }
+
   const visibleHealthAgendaItems = useMemo(() => {
     if (!healthFolder) return []
     return healthAgendaItems.filter((item) => item.folder_id === healthFolder.id)
@@ -169,6 +411,7 @@ export function SaudePage() {
     setEditingConsultId(null)
     setConsultTitle('')
     setConsultDoctor('')
+    setConsultDoctorId('')
     setConsultSpecialty('')
     setConsultClinic('')
     setConsultDate('')
@@ -185,9 +428,13 @@ export function SaudePage() {
     setShowCreateMenu(false)
     setEditingConsultId(item.id)
     setConsultTitle(item.title)
-    setConsultDoctor('')
-    setConsultSpecialty('')
-    setConsultClinic('')
+    // Interpreta as linhas estruturadas da descrição de volta para os
+    // campos, para não duplicar ao salvar a edição.
+    const parsed = parseConsultDescription(item.description)
+    setConsultDoctor(parsed.doctor)
+    setConsultDoctorId(findDoctorByName(doctors, parsed.doctor)?.id || '')
+    setConsultSpecialty(parsed.specialty)
+    setConsultClinic(parsed.clinic)
     const isList = item.source_type === 'list'
     if (isList) {
       setConsultDate('')
@@ -203,9 +450,16 @@ export function SaudePage() {
       )
       setConsultAllDay(Boolean(item.all_day))
     }
-    setConsultAddress(item.location || '')
-    setConsultPrep('')
-    setConsultNotes(item.description || '')
+    const rawLocation = item.location || ''
+    setConsultAddress(
+      parsed.clinic && rawLocation.startsWith(`${parsed.clinic} — `)
+        ? rawLocation.slice(parsed.clinic.length + 3)
+        : parsed.clinic && rawLocation === parsed.clinic
+          ? ''
+          : rawLocation
+    )
+    setConsultPrep(parsed.prep)
+    setConsultNotes(parsed.notes)
     setConsultError('')
     setShowConsultModal(true)
   }
@@ -223,16 +477,29 @@ export function SaudePage() {
 
     setSavingConsult(true)
     try {
+      const linked = consultLinkedDoctor
+      const effectiveDoctor = consultDoctor.trim() || linked?.name || ''
+      const effectiveSpecialty = consultSpecialty.trim() || linked?.specialty?.trim() || ''
+      const effectiveClinic =
+        consultClinic.trim() || (linked ? doctorClinic(linked) : '')
+      const effectiveAddress =
+        consultAddress.trim() || (linked ? doctorAddress(linked) : '')
       const detailsParts: string[] = []
-      if (consultDoctor.trim()) detailsParts.push(`Profissional: ${consultDoctor.trim()}`)
-      if (consultSpecialty.trim()) detailsParts.push(`Especialidade: ${consultSpecialty.trim()}`)
-      if (consultClinic.trim()) detailsParts.push(`Clínica/Lab: ${consultClinic.trim()}`)
+      if (effectiveDoctor) detailsParts.push(`Profissional: ${effectiveDoctor}`)
+      if (effectiveSpecialty) detailsParts.push(`Especialidade: ${effectiveSpecialty}`)
+      if (effectiveClinic) detailsParts.push(`Clínica/Lab: ${effectiveClinic}`)
+      if (linked && doctorConditions(linked)) {
+        detailsParts.push(`Condições acompanhadas: ${doctorConditions(linked)}`)
+      }
+      if (linked && doctorPhone(linked)) {
+        detailsParts.push(`Telefone: ${doctorPhone(linked)}`)
+      }
       if (consultPrep.trim()) detailsParts.push(`Preparo: ${consultPrep.trim()}`)
       if (consultNotes.trim()) detailsParts.push(consultNotes.trim())
       const fullDescription = detailsParts.join('\n') || null
 
       const fullLocation =
-        [consultClinic.trim(), consultAddress.trim()].filter(Boolean).join(' — ') || null
+        [effectiveClinic, effectiveAddress].filter(Boolean).join(' — ') || null
 
       // Situação C: Sem data e sem horário -> Listas (source_type: 'list')
       // Situação B: Somente data ou Dia inteiro -> Agenda Dia inteiro
@@ -329,9 +596,7 @@ export function SaudePage() {
       })
       if (!res.ok) throw new Error('Falha ao extrair dados do e-mail.')
       const data = await res.json()
-      setDoctorName(data.doctor_name || '')
-      setSpecialty(data.specialty || '')
-      setLocation(data.location || '')
+      applyExtractedDoctor(data)
       if (data.appointment_at) {
         const d = new Date(data.appointment_at)
         if (!isNaN(d.getTime())) {
@@ -376,9 +641,7 @@ export function SaudePage() {
       })
       if (!res.ok) throw new Error('Falha ao ler imagem.')
       const data = await res.json()
-      setDoctorName(data.doctor_name || '')
-      setSpecialty(data.specialty || '')
-      setLocation(data.location || '')
+      applyExtractedDoctor(data)
       if (data.appointment_at) {
         const d = new Date(data.appointment_at)
         if (!isNaN(d.getTime())) {
@@ -400,6 +663,21 @@ export function SaudePage() {
   async function handleCreateAppointment(e: FormEvent) {
     e.preventDefault()
     if (!user || !doctorName.trim()) return
+    setApptError('')
+
+    const linked = apptLinkedDoctor
+    const effectiveSpecialty = specialty.trim() || linked?.specialty?.trim() || ''
+    const effectiveLocation =
+      location.trim() || (linked ? doctorLocationText(linked) : '')
+    const prepParts = [prepNotes.trim()]
+    if (linked && doctorConditions(linked)) {
+      prepParts.push(`Condições acompanhadas: ${doctorConditions(linked)}`)
+    }
+    if (linked && doctorPhone(linked)) {
+      prepParts.push(`Telefone: ${doctorPhone(linked)}`)
+    }
+    const effectivePrep =
+      prepParts.filter(Boolean).join('\n') || null
 
     const res = await fetch('/api/db', {
       method: 'POST',
@@ -411,10 +689,10 @@ export function SaudePage() {
           family_member_id: null,
           folder_id: healthFolder?.id || null,
           doctor_name: doctorName.trim(),
-          specialty: specialty.trim() || null,
-          location: location.trim() || null,
+          specialty: effectiveSpecialty || null,
+          location: effectiveLocation || null,
           appointment_at: new Date(appointmentAt).toISOString(),
-          preparation_notes: prepNotes.trim() || null,
+          preparation_notes: effectivePrep,
           reimbursement_eligible: reimbEligible,
           reimbursement_amount: reimbEligible ? parseMoneyInput(reimbAmount) : null,
           reimbursement_status: reimbEligible ? reimbStatus : 'pending',
@@ -446,6 +724,7 @@ export function SaudePage() {
       })
       setAppointments((prev) => [...prev, appt])
       setDoctorName('')
+      setApptDoctorId('')
       setSpecialty('')
       setLocation('')
       setPrepNotes('')
@@ -454,6 +733,8 @@ export function SaudePage() {
       setReimbReceiptUrl('')
       setEmailRaw('')
       setShowApptModal(false)
+    } else {
+      setApptError(resJson?.error || 'Não foi possível salvar a consulta. Tente novamente.')
     }
   }
 
@@ -537,6 +818,22 @@ export function SaudePage() {
   async function handleCreateRecord(e: FormEvent) {
     e.preventDefault()
     if (!user || !recTitle.trim()) return
+    setRecError('')
+
+    const linked = recLinkedDoctor
+    const doctorLabel = recDoctorName.trim() || linked?.name || ''
+    const descParts: string[] = []
+    if (doctorLabel) {
+      descParts.push(
+        linked?.specialty
+          ? `Médico: ${doctorLabel} (${linked.specialty})`
+          : `Médico: ${doctorLabel}`
+      )
+    }
+    if (linked && doctorConditions(linked)) {
+      descParts.push(`Condições acompanhadas: ${doctorConditions(linked)}`)
+    }
+    if (recDesc.trim()) descParts.push(recDesc.trim())
 
     const res = await fetch('/api/db', {
       method: 'POST',
@@ -548,7 +845,7 @@ export function SaudePage() {
           family_member_id: null,
           record_type: recordType,
           title: recTitle.trim(),
-          description: recDesc.trim() || null,
+          description: descParts.join('\n') || null,
           file_url: recFileUrl.trim() || null,
           record_date: recDate,
         },
@@ -560,7 +857,11 @@ export function SaudePage() {
       setRecTitle('')
       setRecDesc('')
       setRecFileUrl('')
+      setRecDoctorName('')
+      setRecDoctorId('')
       setShowRecordModal(false)
+    } else {
+      setRecError(resJson?.error || 'Não foi possível salvar o registro. Tente novamente.')
     }
   }
 
@@ -620,6 +921,7 @@ export function SaudePage() {
               ?.id || null
           }
           existingTitles={[...records.map((r) => r.title), ...appointments.map((a) => a.doctor_name)]}
+          doctors={doctors}
           onSaved={loadAll}
           onOpenManualAppointment={() => {
             setAppointmentAt(getLocalDateTimeString(new Date()))
@@ -693,6 +995,18 @@ export function SaudePage() {
         >
           <Stethoscope className="h-3.5 w-3.5" strokeWidth={1.9} />
           <span>Consultas e Exames</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('doctors')}
+          className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer ${
+            activeTab === 'doctors'
+              ? 'chrome-pill-active text-[#08090B]'
+              : 'text-[#B8BBC1] hover:text-[#F4F4F4] hover:bg-white/5'
+          }`}
+        >
+          <Stethoscope className="h-3.5 w-3.5" strokeWidth={1.9} />
+          <span>Médicos</span>
         </button>
         <button
           type="button"
@@ -944,6 +1258,138 @@ export function SaudePage() {
             </>
           )}
         </div>
+      ) : activeTab === 'doctors' ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#B8BBC1]">
+              Médicos cadastrados ({doctors.length})
+            </p>
+            <button
+              type="button"
+              onClick={openNewDoctorModal}
+              className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold tracking-wide text-[#08090B] hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+              <span>Adicionar médico</span>
+            </button>
+          </div>
+
+          <div className="relative w-full sm:w-96">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858991]" />
+            <input
+              type="search"
+              value={doctorSearch}
+              onChange={(e) => setDoctorSearch(e.target.value)}
+              placeholder="Buscar por nome, especialidade, condição ou clínica..."
+              className="chrome-input w-full h-10 rounded-xl pl-9 pr-3 text-xs sm:text-sm text-[#F4F4F4] placeholder:text-[#858991]"
+            />
+          </div>
+
+          {doctorListError && (
+            <p className="rounded-xl border border-[#FF334F]/50 bg-[#FF334F]/15 px-3 py-2 text-xs font-medium text-[#F4F4F4]">
+              {doctorListError}
+            </p>
+          )}
+
+          {doctors.length === 0 ? (
+            <div className="chrome-card rounded-2xl p-8 text-center space-y-3">
+              <p className="text-sm font-semibold text-[#F4F4F4]">
+                Nenhum médico cadastrado ainda.
+              </p>
+              <p className="text-xs text-[#B8BBC1] max-w-md mx-auto">
+                Cadastre seus médicos com especialidade, condições que acompanham, clínica e
+                telefone. Ao agendar uma consulta, exame ou lançar uma receita, o cadastro é
+                reconhecido pelo nome e preenche os dados automaticamente.
+              </p>
+              <button
+                type="button"
+                onClick={openNewDoctorModal}
+                className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold tracking-wide text-[#08090B] cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                <span>Cadastrar o primeiro médico</span>
+              </button>
+            </div>
+          ) : filteredDoctors.length === 0 ? (
+            <div className="chrome-card rounded-2xl p-8 text-center text-sm text-[#B8BBC1]">
+              Nenhum médico encontrado para essa busca.
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {filteredDoctors.map((doctor) => (
+                <div
+                  key={doctor.id}
+                  className="chrome-card rounded-2xl p-4 space-y-2"
+                  style={{ borderLeft: '3px solid #00E5FF' }}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#F4F4F4]">{doctor.name}</p>
+                      {doctor.specialty && (
+                        <span className="mt-1 inline-block rounded-full border border-[#FF35B8]/50 bg-[#FF35B8]/15 px-2.5 py-0.5 text-xs font-medium text-[#FF9CE0]">
+                          {doctor.specialty}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditDoctorModal(doctor)}
+                        title="Editar médico"
+                        className="chrome-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Editar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDoctor(doctor)}
+                        disabled={deletingDoctorId === doctor.id}
+                        title="Excluir médico"
+                        className="chrome-btn-secondary inline-flex h-8 w-8 items-center justify-center rounded-full text-[#E8E8E8] disabled:opacity-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {doctorConditions(doctor) && (
+                    <p className="text-xs text-[#B8BBC1]">
+                      <span className="font-semibold text-[#E8E8E8]">Condições que acompanha: </span>
+                      {doctorConditions(doctor)}
+                    </p>
+                  )}
+                  {doctorClinic(doctor) && (
+                    <p className="flex items-center gap-1.5 text-xs text-[#B8BBC1]">
+                      <Building2 className="h-3.5 w-3.5 shrink-0 text-[#858991]" />
+                      <span>{doctorClinic(doctor)}</span>
+                    </p>
+                  )}
+                  {doctorAddress(doctor) && (
+                    <p className="flex items-center gap-1.5 text-xs text-[#B8BBC1]">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#858991]" />
+                      <span>{doctorAddress(doctor)}</span>
+                    </p>
+                  )}
+                  {doctorPhone(doctor) && (
+                    <p className="flex items-center gap-1.5 text-xs text-[#B8BBC1]">
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-[#858991]" />
+                      <span>{doctorPhone(doctor)}</span>
+                    </p>
+                  )}
+                  {doctor.insurance_info && (
+                    <p className="text-xs text-[#B8BBC1]">
+                      <span className="font-semibold text-[#E8E8E8]">Convênio: </span>
+                      {doctor.insurance_info}
+                    </p>
+                  )}
+                  {doctor.notes && (
+                    <p className="text-xs text-[#858991] whitespace-pre-line">{doctor.notes}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : activeTab === 'medications' ? (
         <div className="space-y-3">
           <div className="flex justify-end">
@@ -1088,6 +1534,9 @@ export function SaudePage() {
               type="button"
               onClick={() => {
                 setRecDate(getLocalDateString())
+                setRecDoctorName('')
+                setRecDoctorId('')
+                setRecError('')
                 setShowRecordModal(true)
               }}
               className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-[#08090B] cursor-pointer"
@@ -1232,18 +1681,11 @@ export function SaudePage() {
               </select>
               {doctors.length > 0 && (
                 <select
-                  onChange={(e) => {
-                    const doc = doctors.find((d) => d.id === e.target.value)
-                    if (doc) {
-                      setDoctorName(doc.name)
-                      setSpecialty(doc.specialty || '')
-                      setLocation(doc.phone_or_location || '')
-                    }
-                  }}
-                  defaultValue=""
+                  value={apptDoctorId}
+                  onChange={(e) => handleSelectApptDoctor(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 >
-                  <option value="">Preencher de médico frequente (opcional)</option>
+                  <option value="">Médico cadastrado (opcional)</option>
                   {doctors.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name} {d.specialty ? `(${d.specialty})` : ''}
@@ -1256,9 +1698,28 @@ export function SaudePage() {
                 required
                 placeholder="Médico ou Clínica"
                 value={doctorName}
-                onChange={(e) => setDoctorName(e.target.value)}
+                onChange={(e) => handleApptDoctorNameChange(e.target.value)}
+                list="appt-doctors-list"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
+              <datalist id="appt-doctors-list">
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.name} label={d.specialty || undefined} />
+                ))}
+              </datalist>
+              {apptLinkedDoctor && (
+                <p className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                  Vinculado ao cadastro de <strong>{apptLinkedDoctor.name}</strong>
+                  {doctorConditions(apptLinkedDoctor)
+                    ? ` — Condições acompanhadas: ${doctorConditions(apptLinkedDoctor)}`
+                    : ''}
+                </p>
+              )}
+              {apptError && (
+                <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {apptError}
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <input
                   type="text"
@@ -1494,6 +1955,46 @@ export function SaudePage() {
                 onChange={(e) => setRecTitle(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
+              {doctors.length > 0 && (
+                <select
+                  value={recDoctorId}
+                  onChange={(e) => handleSelectRecDoctor(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="">Médico cadastrado (opcional)</option>
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} {d.specialty ? `(${d.specialty})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input
+                type="text"
+                placeholder="Médico / profissional (opcional)"
+                value={recDoctorName}
+                onChange={(e) => handleRecDoctorNameChange(e.target.value)}
+                list="record-doctors-list"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <datalist id="record-doctors-list">
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.name} label={d.specialty || undefined} />
+                ))}
+              </datalist>
+              {recLinkedDoctor && (
+                <p className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                  Vinculado ao cadastro de <strong>{recLinkedDoctor.name}</strong>
+                  {doctorConditions(recLinkedDoctor)
+                    ? ` — Condições acompanhadas: ${doctorConditions(recLinkedDoctor)}`
+                    : ''}
+                </p>
+              )}
+              {recError && (
+                <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {recError}
+                </p>
+              )}
               <DatePicker
                 required
                 value={recDate}
@@ -1555,6 +2056,163 @@ export function SaudePage() {
         </div>
       )}
 
+      {/* Modal Médico cadastrado (chrome) */}
+      {showDoctorModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3"
+          onClick={() => setShowDoctorModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-[520px] rounded-2xl sm:rounded-3xl p-4 text-[#F4F4F4] max-h-[92dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <span className="chrome-pill-active flex h-8 w-8 items-center justify-center rounded-xl">
+                  <Stethoscope className="h-4 w-4 text-[#08090B]" strokeWidth={2.2} />
+                </span>
+                <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-[#F4F4F4]">
+                  {editingDoctorId ? 'Editar médico' : 'Adicionar médico'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDoctorModal(false)}
+                className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDoctor} className="mt-3 space-y-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Nome do médico *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={docFormName}
+                  onChange={(e) => setDocFormName(e.target.value)}
+                  placeholder="Ex: Dra. Ana Silva"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs sm:text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Especialidade
+                </label>
+                <input
+                  type="text"
+                  value={docFormSpecialty}
+                  onChange={(e) => setDocFormSpecialty(e.target.value)}
+                  placeholder="Ex: Gastroenterologia"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Condições que acompanha
+                </label>
+                <textarea
+                  rows={2}
+                  value={docFormConditions}
+                  onChange={(e) => setDocFormConditions(e.target.value)}
+                  placeholder="Ex: Doença de Crohn, hipertensão"
+                  className="chrome-input w-full rounded-lg px-3 py-2 text-xs resize-y"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Clínica / Hospital / Laboratório
+                  </label>
+                  <input
+                    type="text"
+                    value={docFormClinic}
+                    onChange={(e) => setDocFormClinic(e.target.value)}
+                    placeholder="Nome do local"
+                    className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Telefone / WhatsApp
+                  </label>
+                  <input
+                    type="tel"
+                    value={docFormPhone}
+                    onChange={(e) => setDocFormPhone(e.target.value)}
+                    placeholder="Ex: (11) 99999-9999"
+                    className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Endereço
+                </label>
+                <input
+                  type="text"
+                  value={docFormAddress}
+                  onChange={(e) => setDocFormAddress(e.target.value)}
+                  placeholder="Rua, número, bairro, cidade"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Convênio
+                </label>
+                <input
+                  type="text"
+                  value={docFormInsurance}
+                  onChange={(e) => setDocFormInsurance(e.target.value)}
+                  placeholder="Ex: Aceita meu plano / só particular"
+                  className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                  Observações
+                </label>
+                <textarea
+                  rows={2}
+                  value={docFormNotes}
+                  onChange={(e) => setDocFormNotes(e.target.value)}
+                  placeholder="Informações adicionais..."
+                  className="chrome-input w-full rounded-lg px-3 py-2 text-xs resize-y"
+                />
+              </div>
+
+              {doctorFormError && (
+                <p className="rounded-lg border border-[#FF334F]/50 bg-[#FF334F]/15 px-3 py-1.5 text-xs font-medium text-[#F4F4F4]">
+                  {doctorFormError}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowDoctorModal(false)}
+                  className="chrome-btn-secondary h-9 rounded-full text-xs font-bold uppercase cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingDoctor}
+                  className="chrome-pill-active h-9 rounded-full text-xs font-extrabold uppercase text-[#08090B] disabled:opacity-60 cursor-pointer"
+                >
+                  {savingDoctor ? 'Salvando...' : 'Salvar médico'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal Consulta e Exame (Black Glass Chrome + Categoria Saúde automática) */}
       {showConsultModal && (
         <div
@@ -1599,6 +2257,29 @@ export function SaudePage() {
                 />
               </div>
 
+              {doctors.length > 0 && (
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+                    Médico cadastrado (opcional)
+                  </label>
+                  <select
+                    value={consultDoctorId}
+                    onChange={(e) => handleSelectConsultDoctor(e.target.value)}
+                    className="chrome-input w-full h-9 rounded-lg px-3 text-xs bg-[#0D0E11]"
+                  >
+                    <option value="" className="bg-[#0D0E11] text-[#F4F4F4]">
+                      Selecionar da lista de médicos
+                    </option>
+                    {doctors.map((d) => (
+                      <option key={d.id} value={d.id} className="bg-[#0D0E11] text-[#F4F4F4]">
+                        {d.name}
+                        {d.specialty ? ` (${d.specialty})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
@@ -1607,10 +2288,16 @@ export function SaudePage() {
                   <input
                     type="text"
                     value={consultDoctor}
-                    onChange={(e) => setConsultDoctor(e.target.value)}
+                    onChange={(e) => handleConsultDoctorNameChange(e.target.value)}
                     placeholder="Nome do profissional"
+                    list="consult-doctors-list"
                     className="chrome-input w-full h-9 rounded-lg px-3 text-xs"
                   />
+                  <datalist id="consult-doctors-list">
+                    {doctors.map((d) => (
+                      <option key={d.id} value={d.name} label={d.specialty || undefined} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
@@ -1625,6 +2312,15 @@ export function SaudePage() {
                   />
                 </div>
               </div>
+
+              {consultLinkedDoctor && (
+                <p className="rounded-lg border border-[#00FF88]/40 bg-[#00FF88]/10 px-3 py-1.5 text-xs text-[#F4F4F4]">
+                  Vinculado ao cadastro de <strong>{consultLinkedDoctor.name}</strong>
+                  {doctorConditions(consultLinkedDoctor)
+                    ? ` — Condições acompanhadas: ${doctorConditions(consultLinkedDoctor)}`
+                    : ''}
+                </p>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>

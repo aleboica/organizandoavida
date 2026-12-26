@@ -48,6 +48,42 @@ function parseMoneyValue(value: unknown): number | null {
   return Object.is(rounded, -0) ? 0 : rounded
 }
 
+function cleanText(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  const text = String(value).trim()
+  return text || null
+}
+
+/**
+ * Garante a tabela de médicos e as colunas novas (condições, clínica,
+ * endereço, telefone) sem quebrar registros existentes.
+ */
+async function ensureHealthDoctorsTable(sql: any) {
+  await sql`
+    CREATE TABLE IF NOT EXISTS public.health_doctors (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      specialty TEXT,
+      phone_or_location TEXT,
+      insurance_info TEXT,
+      notes TEXT,
+      conditions TEXT,
+      clinic TEXT,
+      address TEXT,
+      phone TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  await sql`
+    ALTER TABLE public.health_doctors
+    ADD COLUMN IF NOT EXISTS conditions TEXT,
+    ADD COLUMN IF NOT EXISTS clinic TEXT,
+    ADD COLUMN IF NOT EXISTS address TEXT,
+    ADD COLUMN IF NOT EXISTS phone TEXT
+  `
+}
+
 const SUPPORTED_SHARE_DESTINATIONS: Record<string, string[]> = {
   agenda: ['event'],
   listas: ['task'],
@@ -609,12 +645,86 @@ export async function handleDbRequest(body: any) {
     }
 
     if (action === 'load_doctors') {
+      await ensureHealthDoctorsTable(sql)
       const rows = await sql`
         SELECT * FROM public.health_doctors
         WHERE user_id = ${userId}
         ORDER BY name ASC
       `
       return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_doctor') {
+      await ensureHealthDoctorsTable(sql)
+      const name = cleanText(payload?.name)
+      if (!name) {
+        return { status: 400, data: { error: 'Informe o nome do médico.' } }
+      }
+      const phone = cleanText(payload.phone)
+      const clinic = cleanText(payload.clinic)
+      const address = cleanText(payload.address)
+      const [row] = await sql`
+        INSERT INTO public.health_doctors (
+          user_id, name, specialty, phone_or_location, insurance_info, notes,
+          conditions, clinic, address, phone
+        ) VALUES (
+          ${userId}, ${name}, ${cleanText(payload.specialty)},
+          ${cleanText(payload.phone_or_location) || phone || address || clinic},
+          ${cleanText(payload.insurance_info)}, ${cleanText(payload.notes)},
+          ${cleanText(payload.conditions)}, ${clinic}, ${address}, ${phone}
+        )
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'update_doctor') {
+      await ensureHealthDoctorsTable(sql)
+      const name = cleanText(payload?.name)
+      if (!payload?.id) {
+        return { status: 400, data: { error: 'Médico não identificado para edição.' } }
+      }
+      if (!name) {
+        return { status: 400, data: { error: 'Informe o nome do médico.' } }
+      }
+      const phone = cleanText(payload.phone)
+      const clinic = cleanText(payload.clinic)
+      const address = cleanText(payload.address)
+      const [row] = await sql`
+        UPDATE public.health_doctors
+        SET
+          name = ${name},
+          specialty = ${cleanText(payload.specialty)},
+          phone_or_location = ${cleanText(payload.phone_or_location) || phone || address || clinic},
+          insurance_info = ${cleanText(payload.insurance_info)},
+          notes = ${cleanText(payload.notes)},
+          conditions = ${cleanText(payload.conditions)},
+          clinic = ${clinic},
+          address = ${address},
+          phone = ${phone}
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      if (!row) {
+        return { status: 404, data: { error: 'Médico não encontrado.' } }
+      }
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_doctor') {
+      await ensureHealthDoctorsTable(sql)
+      if (!payload?.id) {
+        return { status: 400, data: { error: 'Médico não identificado para exclusão.' } }
+      }
+      const rows = await sql`
+        DELETE FROM public.health_doctors
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING id
+      `
+      if (!rows.length) {
+        return { status: 404, data: { error: 'Médico não encontrado.' } }
+      }
+      return { status: 200, data: { ok: true } }
     }
 
     if (action === 'load_documents') {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Calculator, CheckCircle2, CreditCard as CreditCardIcon, FileSpreadsheet, Pencil, Plus, Power, Save, Trash2, Upload, X } from 'lucide-react'
 import { DatePicker } from './ui/DatePicker'
+import { MoneyInput } from './ui/MoneyInput'
+import { formatBRL, formatMoneyInput, parseMoneyInput, roundMoney } from '../lib/money'
 import { computeCardMetrics, type CreditCard } from '../lib/creditCardCycle'
 import { neon } from '../lib/neon'
 import { useAuth } from '../contexts/AuthContext'
@@ -10,6 +12,8 @@ export interface BudgetTransaction {
   date: string
   description: string
   amount: number
+  // Texto do campo enquanto edita a fatura importada (ex: "1.234,56")
+  amount_input?: string
   account_type: 'credit' | 'debit'
   category: string
   subcategory: string
@@ -19,8 +23,8 @@ export function BudgetModule() {
   const { user } = useAuth()
 
   // Calculadora de Limite Diário
-  const [limitTotal, setLimitTotal] = useState<string>(() => localStorage.getItem('hub_budget_limit') || '3000')
-  const [spentTotal, setSpentTotal] = useState<string>(() => localStorage.getItem('hub_budget_spent') || '0')
+  const [limitTotal, setLimitTotal] = useState<string>(() => formatMoneyInput(localStorage.getItem('hub_budget_limit') || '3000') || '3.000,00')
+  const [spentTotal, setSpentTotal] = useState<string>(() => formatMoneyInput(localStorage.getItem('hub_budget_spent') || '0') || '0,00')
   const [quickSpend, setQuickSpend] = useState('')
   const [cycleEndDate, setCycleEndDate] = useState(() => {
     const now = new Date()
@@ -70,11 +74,11 @@ export function BudgetModule() {
     setEditingCardId(null)
     setCardName('')
     setCardBank('')
-    setCardLimit(cards.length === 0 ? limitTotal : '5000')
+    setCardLimit(cards.length === 0 ? limitTotal : formatMoneyInput(5000))
     setCardClosingDay('5')
     setCardDueDay('16')
-    setCardSpentClosed('0')
-    setCardSpentOpen(cards.length === 0 ? spentTotal : '0')
+    setCardSpentClosed(formatMoneyInput(0))
+    setCardSpentOpen(cards.length === 0 ? spentTotal : formatMoneyInput(0))
     setShowCardModal(true)
   }
 
@@ -82,11 +86,11 @@ export function BudgetModule() {
     setEditingCardId(card.id)
     setCardName(card.name)
     setCardBank(card.bank || '')
-    setCardLimit(String(card.limit_total))
+    setCardLimit(formatMoneyInput(card.limit_total))
     setCardClosingDay(String(card.closing_day))
     setCardDueDay(String(card.due_day))
-    setCardSpentClosed(String(card.spent_closed))
-    setCardSpentOpen(String(card.spent_open))
+    setCardSpentClosed(formatMoneyInput(card.spent_closed))
+    setCardSpentOpen(formatMoneyInput(card.spent_open))
     setShowCardModal(true)
   }
 
@@ -105,11 +109,11 @@ export function BudgetModule() {
             id: editingCardId || undefined,
             name: cardName.trim(),
             bank: cardBank.trim() || null,
-            limit_total: Number(cardLimit) || 0,
+            limit_total: parseMoneyInput(cardLimit) ?? 0,
             closing_day: Math.max(1, Math.min(31, Number(cardClosingDay) || 5)),
             due_day: Math.max(1, Math.min(31, Number(cardDueDay) || 16)),
-            spent_closed: Number(cardSpentClosed) || 0,
-            spent_open: Number(cardSpentOpen) || 0,
+            spent_closed: parseMoneyInput(cardSpentClosed) ?? 0,
+            spent_open: parseMoneyInput(cardSpentOpen) ?? 0,
           },
         }),
       })
@@ -127,9 +131,9 @@ export function BudgetModule() {
   async function handleCardAddSpend(card: CreditCard, e: FormEvent) {
     e.preventDefault()
     if (!user) return
-    const val = Number(cardQuickSpend.replace(',', '.'))
-    if (isNaN(val) || val <= 0) return
-    const nextOpen = Number(card.spent_open || 0) + val
+    const val = parseMoneyInput(cardQuickSpend)
+    if (val === null || val <= 0) return
+    const nextOpen = roundMoney((parseMoneyInput(card.spent_open) ?? 0) + val)
     const res = await fetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -148,9 +152,9 @@ export function BudgetModule() {
   async function handleCardRegisterPayment(card: CreditCard, e: FormEvent) {
     e.preventDefault()
     if (!user) return
-    const val = Number(cardQuickPay.replace(',', '.'))
-    if (isNaN(val) || val <= 0) return
-    const nextPaid = Number(card.paid_amount || 0) + val
+    const val = parseMoneyInput(cardQuickPay)
+    if (val === null || val <= 0) return
+    const nextPaid = roundMoney((parseMoneyInput(card.paid_amount) ?? 0) + val)
     const res = await fetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -168,7 +172,7 @@ export function BudgetModule() {
 
   async function handleCloseCardCycle(card: CreditCard) {
     if (!user) return
-    const nextClosed = Number(card.spent_closed || 0) + Number(card.spent_open || 0)
+    const nextClosed = roundMoney((parseMoneyInput(card.spent_closed) ?? 0) + (parseMoneyInput(card.spent_open) ?? 0))
     const res = await fetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -241,9 +245,9 @@ export function BudgetModule() {
   }, [limitTotal, spentTotal])
 
   const calc = useMemo(() => {
-    const limit = Number(limitTotal) || 0
-    const spent = Number(spentTotal) || 0
-    const available = limit - spent
+    const limit = parseMoneyInput(limitTotal) ?? 0
+    const spent = parseMoneyInput(spentTotal) ?? 0
+    const available = roundMoney(limit - spent)
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     const end = new Date(cycleEndDate + 'T12:00:00')
@@ -254,9 +258,9 @@ export function BudgetModule() {
 
   function handleAddQuickSpend(e: FormEvent) {
     e.preventDefault()
-    const val = Number(quickSpend)
-    if (!val || val <= 0) return
-    setSpentTotal(String((Number(spentTotal) || 0) + val))
+    const val = parseMoneyInput(quickSpend)
+    if (val === null || val <= 0) return
+    setSpentTotal(formatMoneyInput(roundMoney((parseMoneyInput(spentTotal) ?? 0) + val)))
     setQuickSpend('')
   }
 
@@ -291,7 +295,8 @@ export function BudgetModule() {
       const items: BudgetTransaction[] = (data.items || []).map((it: any) => ({
         date: it.date || new Date().toISOString().slice(0, 10),
         description: it.description || 'Lançamento',
-        amount: Number(it.amount) || 0,
+        amount: parseMoneyInput(it.amount) ?? 0,
+        amount_input: formatMoneyInput(it.amount),
         account_type: it.account_type === 'debit' ? 'debit' : 'credit',
         category: it.category || 'Outros',
         subcategory: it.subcategory || 'Geral',
@@ -312,7 +317,12 @@ export function BudgetModule() {
       body: JSON.stringify({
         action: 'save_budget',
         userId: user.id,
-        payload: { items: draftItems },
+        payload: {
+          items: draftItems.map(({ amount_input, ...item }) => ({
+            ...item,
+            amount: parseMoneyInput(amount_input ?? item.amount) ?? 0,
+          })),
+        },
       }),
     })
     const data = await res.json()
@@ -329,12 +339,13 @@ export function BudgetModule() {
   )
   const filteredList = useMemo(
     () =>
-      displayList.filter((i) => categoryFilter === 'all' || i.category === categoryFilter),
+      displayList
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => categoryFilter === 'all' || item.category === categoryFilter),
     [displayList, categoryFilter]
   )
 
-  const fmt = (v: number) =>
-    v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const fmt = formatBRL
 
   return (
     <div className="space-y-5">
@@ -583,13 +594,12 @@ export function BudgetModule() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <form onSubmit={(e) => handleCardAddSpend(card, e)} className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="Gasto hoje (R$)"
+                      <MoneyInput
+                        placeholder="Gasto hoje (R$) ex: 45,90"
+                        ariaLabel="Gasto de hoje em reais, com centavos"
                         value={cardQuickSpend}
-                        onChange={(e) => setCardQuickSpend(e.target.value)}
-                        className="chrome-input h-8 w-32 rounded-lg px-2.5 text-xs tabular-nums"
+                        onChange={setCardQuickSpend}
+                        className="chrome-input h-8 w-36 rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#858991]"
                       />
                       <button
                         type="submit"
@@ -599,13 +609,12 @@ export function BudgetModule() {
                       </button>
                     </form>
                     <form onSubmit={(e) => handleCardRegisterPayment(card, e)} className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="Pagar fatura (R$)"
+                      <MoneyInput
+                        placeholder="Pagar fatura (R$) ex: 500,75"
+                        ariaLabel="Pagamento da fatura em reais, com centavos"
                         value={cardQuickPay}
-                        onChange={(e) => setCardQuickPay(e.target.value)}
-                        className="chrome-input h-8 w-32 rounded-lg px-2.5 text-xs tabular-nums"
+                        onChange={setCardQuickPay}
+                        className="chrome-input h-8 w-40 rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#858991]"
                       />
                       <button
                         type="submit"
@@ -673,13 +682,13 @@ export function BudgetModule() {
                   <label className="block text-[10px] font-bold uppercase text-[#B8BBC1] mb-1">
                     Limite (R$)
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
+                  <MoneyInput
                     required
+                    placeholder="Ex: 5.000,00"
+                    ariaLabel="Limite do cartão em reais, com centavos"
                     value={cardLimit}
-                    onChange={(e) => setCardLimit(e.target.value)}
-                    className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                    onChange={setCardLimit}
+                    className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#858991]"
                   />
                 </div>
                 <div>
@@ -716,24 +725,24 @@ export function BudgetModule() {
                   <label className="block text-[10px] font-bold uppercase text-[#B8BBC1] mb-1">
                     Fatura fechada (R$)
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
+                  <MoneyInput
+                    placeholder="Ex: 1.234,56"
+                    ariaLabel="Fatura fechada em reais, com centavos"
                     value={cardSpentClosed}
-                    onChange={(e) => setCardSpentClosed(e.target.value)}
-                    className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                    onChange={setCardSpentClosed}
+                    className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#858991]"
                   />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-[#B8BBC1] mb-1">
                     Gastos ciclo atual (R$)
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
+                  <MoneyInput
+                    placeholder="Ex: 789,10"
+                    ariaLabel="Gastos do ciclo atual em reais, com centavos"
                     value={cardSpentOpen}
-                    onChange={(e) => setCardSpentOpen(e.target.value)}
-                    className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums"
+                    onChange={setCardSpentOpen}
+                    className="chrome-input w-full h-9 rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#858991]"
                   />
                 </div>
               </div>
@@ -774,24 +783,24 @@ export function BudgetModule() {
             <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
               Limite total (R$)
             </label>
-            <input
-              type="number"
-              step="0.01"
+            <MoneyInput
+              placeholder="Ex: 3.000,00"
+              ariaLabel="Limite total em reais, com centavos"
               value={limitTotal}
-              onChange={(e) => setLimitTotal(e.target.value)}
-              className="chrome-input w-full h-9 rounded-lg px-3 text-sm tabular-nums"
+              onChange={setLimitTotal}
+              className="chrome-input w-full h-9 rounded-lg px-3 text-sm tabular-nums placeholder:text-[#858991]"
             />
           </div>
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
               Já gasto (R$)
             </label>
-            <input
-              type="number"
-              step="0.01"
+            <MoneyInput
+              placeholder="Ex: 1.250,75"
+              ariaLabel="Já gasto em reais, com centavos"
               value={spentTotal}
-              onChange={(e) => setSpentTotal(e.target.value)}
-              className="chrome-input w-full h-9 rounded-lg px-3 text-sm tabular-nums"
+              onChange={setSpentTotal}
+              className="chrome-input w-full h-9 rounded-lg px-3 text-sm tabular-nums placeholder:text-[#858991]"
             />
           </div>
           <div>
@@ -807,13 +816,12 @@ export function BudgetModule() {
         </div>
 
         <form onSubmit={handleAddQuickSpend} className="flex flex-wrap items-center gap-2">
-          <input
-            type="number"
-            step="0.01"
-            placeholder="Adicionar gasto hoje (R$)"
+          <MoneyInput
+            placeholder="Adicionar gasto hoje (R$) ex: 45,90"
+            ariaLabel="Gasto de hoje em reais, com centavos"
             value={quickSpend}
-            onChange={(e) => setQuickSpend(e.target.value)}
-            className="chrome-input h-9 w-52 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
+            onChange={setQuickSpend}
+            className="chrome-input h-9 w-60 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
           />
           <button
             type="submit"
@@ -936,7 +944,7 @@ export function BudgetModule() {
           </p>
         ) : (
           <div className="divide-y divide-white/10">
-            {filteredList.map((item, idx) => (
+            {filteredList.map(({ item, idx }) => (
               <div key={item.id || idx} className="py-2.5 flex flex-wrap items-center gap-2 text-xs">
                 <div className="w-36 shrink-0">
                   <DatePicker
@@ -990,9 +998,26 @@ export function BudgetModule() {
                   className="chrome-input w-28 h-8 rounded-lg px-2.5"
                   placeholder="Subcategoria"
                 />
-                <span className="font-bold tabular-nums text-[#F4F4F4] w-24 text-right">
-                  {fmt(Number(item.amount))}
-                </span>
+                {draftItems.length > 0 ? (
+                  <MoneyInput
+                    ariaLabel="Valor do lançamento em reais, com centavos"
+                    value={item.amount_input ?? formatMoneyInput(item.amount)}
+                    onChange={(value) =>
+                      setDraftItems((prev) =>
+                        prev.map((d, i) =>
+                          i === idx
+                            ? { ...d, amount_input: value, amount: parseMoneyInput(value) ?? 0 }
+                            : d
+                        )
+                      )
+                    }
+                    className="chrome-input w-28 h-8 rounded-lg px-2.5 text-right font-bold tabular-nums"
+                  />
+                ) : (
+                  <span className="font-bold tabular-nums text-[#F4F4F4] w-24 text-right">
+                    {fmt(item.amount)}
+                  </span>
+                )}
                 {draftItems.length > 0 && (
                   <button
                     type="button"

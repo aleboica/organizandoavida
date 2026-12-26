@@ -9,6 +9,45 @@ function deterministicUuid(email: string): string {
   )}-${hash.slice(20, 32)}`
 }
 
+/**
+ * Valor em reais com centavos, aceitando vírgula ou ponto
+ * ("1.234,56", "1234.56", 1234.56). Devolve o número já
+ * arredondado para centavos, ou null se não for um valor.
+ * Mesma regra do campo de valor na tela (src/lib/money.ts).
+ */
+function parseMoneyValue(value: unknown): number | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? Math.round((value + Number.EPSILON) * 100) / 100 : null
+  }
+  const cleaned = String(value).replace(/R\$/gi, '').replace(/\s+/g, '').trim()
+  if (!cleaned || !/^-?[\d.,]+$/.test(cleaned)) return null
+  const negative = cleaned.startsWith('-')
+  const digits = negative ? cleaned.slice(1) : cleaned
+  if (!/\d/.test(digits)) return null
+  const lastComma = digits.lastIndexOf(',')
+  const lastDot = digits.lastIndexOf('.')
+  let normalized: string
+  if (lastComma >= 0 && lastDot >= 0) {
+    normalized =
+      lastComma > lastDot
+        ? digits.replace(/\./g, '').replace(',', '.')
+        : digits.replace(/,/g, '')
+  } else if (lastComma >= 0) {
+    normalized = digits.replace(/,/g, (match, offset: number) =>
+      offset === lastComma ? '.' : ''
+    )
+  } else if (lastDot >= 0 && digits.split('.').length > 2) {
+    normalized = digits.replace(/\./g, '')
+  } else {
+    normalized = digits
+  }
+  const parsed = Number(normalized)
+  if (!Number.isFinite(parsed)) return null
+  const rounded = Math.round(((negative ? -parsed : parsed) + Number.EPSILON) * 100) / 100
+  return Object.is(rounded, -0) ? 0 : rounded
+}
+
 const SUPPORTED_SHARE_DESTINATIONS: Record<string, string[]> = {
   agenda: ['event'],
   listas: ['task'],
@@ -62,12 +101,12 @@ export async function handleDbRequest(body: any) {
           ${userId},
           ${payload.name},
           ${payload.bank || null},
-          ${Number(payload.limit_total) || 0},
+          ${parseMoneyValue(payload.limit_total) ?? 0},
           ${Math.max(1, Math.min(31, Number(payload.closing_day) || 5))},
           ${Math.max(1, Math.min(31, Number(payload.due_day) || 16))},
-          ${Number(payload.spent_closed) || 0},
-          ${Number(payload.spent_open) || 0},
-          ${Number(payload.paid_amount) || 0},
+          ${parseMoneyValue(payload.spent_closed) ?? 0},
+          ${parseMoneyValue(payload.spent_open) ?? 0},
+          ${parseMoneyValue(payload.paid_amount) ?? 0},
           true
         )
         RETURNING *
@@ -81,12 +120,12 @@ export async function handleDbRequest(body: any) {
         SET
           name = COALESCE(${payload.name ?? null}, name),
           bank = ${payload.bank !== undefined ? payload.bank || null : null},
-          limit_total = COALESCE(${payload.limit_total !== undefined ? Number(payload.limit_total) : null}, limit_total),
+          limit_total = COALESCE(${payload.limit_total !== undefined ? parseMoneyValue(payload.limit_total) : null}, limit_total),
           closing_day = COALESCE(${payload.closing_day !== undefined ? Math.max(1, Math.min(31, Number(payload.closing_day))) : null}, closing_day),
           due_day = COALESCE(${payload.due_day !== undefined ? Math.max(1, Math.min(31, Number(payload.due_day))) : null}, due_day),
-          spent_closed = COALESCE(${payload.spent_closed !== undefined ? Number(payload.spent_closed) : null}, spent_closed),
-          spent_open = COALESCE(${payload.spent_open !== undefined ? Number(payload.spent_open) : null}, spent_open),
-          paid_amount = COALESCE(${payload.paid_amount !== undefined ? Number(payload.paid_amount) : null}, paid_amount),
+          spent_closed = COALESCE(${payload.spent_closed !== undefined ? parseMoneyValue(payload.spent_closed) : null}, spent_closed),
+          spent_open = COALESCE(${payload.spent_open !== undefined ? parseMoneyValue(payload.spent_open) : null}, spent_open),
+          paid_amount = COALESCE(${payload.paid_amount !== undefined ? parseMoneyValue(payload.paid_amount) : null}, paid_amount),
           is_active = COALESCE(${payload.is_active !== undefined ? Boolean(payload.is_active) : null}, is_active)
         WHERE id = ${payload.id} AND user_id = ${userId}
         RETURNING *
@@ -396,7 +435,7 @@ export async function handleDbRequest(body: any) {
         ) VALUES (
           ${userId}, ${payload.folder_id || null}, ${payload.agenda_item_id || null},
           ${payload.type}, ${payload.title}, ${payload.beneficiary || null},
-          ${payload.amount}, ${payload.due_date}, 'pending', ${payload.barcode || null},
+          ${parseMoneyValue(payload.amount) ?? 0}, ${payload.due_date}, 'pending', ${payload.barcode || null},
           ${payload.payment_method || 'Boleto'}, ${payload.portal_url || null},
           ${payload.portal_login || null}, ${payload.portal_password || null},
           ${Boolean(payload.recurrence_monthly)}
@@ -437,7 +476,7 @@ export async function handleDbRequest(body: any) {
           INSERT INTO public.budget_transactions (
             user_id, date, description, amount, account_type, category, subcategory
           ) VALUES (
-            ${userId}, ${it.date}, ${it.description}, ${it.amount},
+            ${userId}, ${it.date}, ${it.description}, ${parseMoneyValue(it.amount) ?? 0},
             ${it.account_type || 'credit'}, ${it.category || 'Outros'}, ${it.subcategory || 'Geral'}
           )
           RETURNING *
@@ -463,8 +502,8 @@ export async function handleDbRequest(body: any) {
           condo_amount, iptu_amount, contract_url, notes
         ) VALUES (
           ${userId}, ${payload.name}, ${payload.address || null}, ${payload.tenant_name || null},
-          ${payload.rent_amount || 0}, ${payload.due_day || 5}, ${payload.condo_amount || 0},
-          ${payload.iptu_amount || 0}, ${payload.contract_url || null}, ${payload.notes || null}
+          ${parseMoneyValue(payload.rent_amount) ?? 0}, ${payload.due_day || 5}, ${parseMoneyValue(payload.condo_amount) ?? 0},
+          ${parseMoneyValue(payload.iptu_amount) ?? 0}, ${payload.contract_url || null}, ${payload.notes || null}
         )
         RETURNING *
       `
@@ -492,7 +531,7 @@ export async function handleDbRequest(body: any) {
           INSERT INTO public.budget_transactions (
             user_id, date, description, amount, account_type, category, subcategory
           ) VALUES (
-            ${userId}, ${it.date}, ${it.description}, ${it.amount},
+            ${userId}, ${it.date}, ${it.description}, ${parseMoneyValue(it.amount) ?? 0},
             ${it.account_type || 'credit'}, ${it.category || 'Outros'}, ${it.subcategory || 'Geral'}
           )
           RETURNING *
@@ -518,8 +557,8 @@ export async function handleDbRequest(body: any) {
           condo_amount, iptu_amount, contract_url, notes
         ) VALUES (
           ${userId}, ${payload.name}, ${payload.address || null}, ${payload.tenant_name || null},
-          ${payload.rent_amount || 0}, ${payload.due_day || 5}, ${payload.condo_amount || 0},
-          ${payload.iptu_amount || 0}, ${payload.contract_url || null}, ${payload.notes || null}
+          ${parseMoneyValue(payload.rent_amount) ?? 0}, ${payload.due_day || 5}, ${parseMoneyValue(payload.condo_amount) ?? 0},
+          ${parseMoneyValue(payload.iptu_amount) ?? 0}, ${payload.contract_url || null}, ${payload.notes || null}
         )
         RETURNING *
       `
@@ -550,7 +589,7 @@ export async function handleDbRequest(body: any) {
           ${userId}, ${payload.family_member_id || null}, ${payload.folder_id || null},
           ${payload.doctor_name}, ${payload.specialty || null}, ${payload.location || null},
           ${payload.appointment_at}, ${payload.preparation_notes || null}, 'scheduled',
-          ${Boolean(payload.reimbursement_eligible)}, ${payload.reimbursement_amount ?? null},
+          ${Boolean(payload.reimbursement_eligible)}, ${parseMoneyValue(payload.reimbursement_amount)},
           ${payload.reimbursement_status || 'pending'}, ${payload.reimbursement_receipt_url || null},
           ${payload.source_email_raw || null}
         )
@@ -626,7 +665,7 @@ export async function handleDbRequest(body: any) {
           ${userId}, ${payload.family_member_id || null}, ${payload.folder_id || null},
           ${payload.doctor_name}, ${payload.specialty || null}, ${payload.location || null},
           ${payload.appointment_at}, ${payload.preparation_notes || null}, 'scheduled',
-          ${Boolean(payload.reimbursement_eligible)}, ${payload.reimbursement_amount ?? null},
+          ${Boolean(payload.reimbursement_eligible)}, ${parseMoneyValue(payload.reimbursement_amount)},
           ${payload.reimbursement_status || 'pending'}, ${payload.reimbursement_receipt_url || null},
           ${payload.source_email_raw || null}
         )
@@ -1026,7 +1065,7 @@ export async function handleDbRequest(body: any) {
             ${p.type === 'receivable' ? 'receivable' : 'payable'},
             ${p.title || share.title},
             ${p.beneficiary || null},
-            ${Number(p.amount) || 0},
+            ${parseMoneyValue(p.amount) ?? 0},
             ${dueDate},
             'pending',
             ${p.payment_method || 'Boleto'},

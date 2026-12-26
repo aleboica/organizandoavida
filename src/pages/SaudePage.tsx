@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { CalendarCheck, Camera, FileText, Mail, Pencil, Pill, Plus, Sparkles, Stethoscope, Trash2, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
+import { MoneyInput } from '../components/ui/MoneyInput'
+import { formatBRL, parseMoneyInput } from '../lib/money'
 import { ShareWithFamilyButton } from '../components/FamilyShareModals'
 import { getLocalDateString, getLocalDateTimeString } from '../lib/localDate'
 import { CrohnModule } from '../components/CrohnModule'
@@ -414,7 +416,7 @@ export function SaudePage() {
           appointment_at: new Date(appointmentAt).toISOString(),
           preparation_notes: prepNotes.trim() || null,
           reimbursement_eligible: reimbEligible,
-          reimbursement_amount: reimbEligible && reimbAmount ? Number(reimbAmount) : null,
+          reimbursement_amount: reimbEligible ? parseMoneyInput(reimbAmount) : null,
           reimbursement_status: reimbEligible ? reimbStatus : 'pending',
           reimbursement_receipt_url:
             reimbEligible && reimbReceiptUrl.trim() ? reimbReceiptUrl.trim() : null,
@@ -900,7 +902,7 @@ export function SaudePage() {
                     {a.reimbursement_eligible && (
                       <p className="mt-1 text-xs text-[#00FF88]">
                         Reembolso: {a.reimbursement_status === 'reimbursed' ? 'Reembolsado' : a.reimbursement_status === 'requested' ? 'Solicitado' : 'Pendente'}
-                        {a.reimbursement_amount ? ` (R$ ${Number(a.reimbursement_amount).toFixed(2)})` : ''}
+                        {a.reimbursement_amount ? ` (${formatBRL(a.reimbursement_amount)})` : ''}
                       </p>
                     )}
                   </div>
@@ -1311,13 +1313,12 @@ export function SaudePage() {
                 </label>
                 {reimbEligible && (
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="Valor pago (R$)"
+                    <MoneyInput
+                      placeholder="Valor pago (R$) ex: 250,90"
+                      ariaLabel="Valor pago em reais, com centavos"
                       value={reimbAmount}
-                      onChange={(e) => setReimbAmount(e.target.value)}
-                      className="rounded border border-zinc-300 px-2.5 py-1.5 text-xs"
+                      onChange={setReimbAmount}
+                      className="rounded border border-zinc-300 px-2.5 py-1.5 text-xs tabular-nums"
                     />
                     <select
                       value={reimbStatus}

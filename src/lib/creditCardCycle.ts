@@ -1,3 +1,5 @@
+import { parseMoneyInput, roundMoney } from './money'
+
 export interface CreditCard {
   id: string
   user_id: string
@@ -36,15 +38,16 @@ export function computeCardMetrics(card: CreditCard, now: Date = new Date()) {
     nextDue = clampDayToMonth(y, m + 1, card.due_day)
   }
 
-  const limitTotal = Number(card.limit_total) || 0
-  const spentClosed = Number(card.spent_closed) || 0
-  const spentOpen = Number(card.spent_open) || 0
-  const paidAmount = Number(card.paid_amount) || 0
+  const limitTotal = parseMoneyInput(card.limit_total) ?? 0
+  const spentClosed = parseMoneyInput(card.spent_closed) ?? 0
+  const spentOpen = parseMoneyInput(card.spent_open) ?? 0
+  const paidAmount = parseMoneyInput(card.paid_amount) ?? 0
 
   // Total utilizado real (fechamento NÃO zera o limite utilizado; somente pagamento reduz)
-  const totalUsed = Math.max(0, spentClosed + spentOpen - paidAmount)
-  const availableLimit = limitTotal - totalUsed
-  const invoiceToPay = Math.max(0, spentClosed - paidAmount)
+  // Contas em centavos: somar/subtrair valores com centavos sem erro de arredondamento.
+  const totalUsed = Math.max(0, roundMoney(spentClosed + spentOpen - paidAmount))
+  const availableLimit = roundMoney(limitTotal - totalUsed)
+  const invoiceToPay = Math.max(0, roundMoney(spentClosed - paidAmount))
 
   const diffDays = Math.max(
     1,

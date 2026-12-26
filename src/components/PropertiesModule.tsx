@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Building2, CalendarPlus, Plus, Trash2 } from 'lucide-react'
+import { MoneyInput } from './ui/MoneyInput'
+import { formatBRL, parseMoneyInput } from '../lib/money'
 import { useAuth } from '../contexts/AuthContext'
 
 export interface PropertyItem {
@@ -58,10 +60,10 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
           name: name.trim(),
           address: address.trim() || null,
           tenant_name: tenantName.trim() || null,
-          rent_amount: Number(rentAmount) || 0,
+          rent_amount: parseMoneyInput(rentAmount) ?? 0,
           due_day: Number(dueDay) || 5,
-          condo_amount: Number(condoAmount) || 0,
-          iptu_amount: Number(iptuAmount) || 0,
+          condo_amount: parseMoneyInput(condoAmount) ?? 0,
+          iptu_amount: parseMoneyInput(iptuAmount) ?? 0,
           contract_url: contractUrl.trim() || null,
           notes: notes.trim() || null,
         },
@@ -98,7 +100,7 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
           type: 'receivable',
           title: `Aluguel: ${prop.name}`,
           beneficiary: prop.tenant_name || null,
-          amount: Number(prop.rent_amount) || 0,
+          amount: parseMoneyInput(prop.rent_amount) ?? 0,
           due_date: dueDateStr,
           payment_method: 'PIX',
           recurrence_monthly: true,
@@ -112,7 +114,7 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
         action: 'create_agenda',
         userId: user.id,
         payload: {
-          title: `Receber Aluguel: ${prop.name} (R$ ${Number(prop.rent_amount).toFixed(2)})`,
+          title: `Receber Aluguel: ${prop.name} (${formatBRL(prop.rent_amount)})`,
           description: prop.tenant_name ? `Inquilino: ${prop.tenant_name}` : null,
           start_at: new Date(`${dueDateStr}T09:00:00`).toISOString(),
           all_day: true,
@@ -134,8 +136,7 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
     })
   }
 
-  const fmt = (v: number) =>
-    v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const fmt = formatBRL
 
   return (
     <div className="space-y-4">
@@ -185,13 +186,12 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
               onChange={(e) => setAddress(e.target.value)}
               className="sm:col-span-2 chrome-input h-9 rounded-lg px-3 text-xs placeholder:text-[#858991]"
             />
-            <input
-              type="number"
-              step="0.01"
+            <MoneyInput
               required
-              placeholder="Valor do aluguel (R$)"
+              placeholder="Valor do aluguel (R$) ex: 1.500,75"
+              ariaLabel="Valor do aluguel em reais, com centavos"
               value={rentAmount}
-              onChange={(e) => setRentAmount(e.target.value)}
+              onChange={setRentAmount}
               className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
             <input
@@ -203,20 +203,18 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
               onChange={(e) => setDueDay(e.target.value)}
               className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
-            <input
-              type="number"
-              step="0.01"
-              placeholder="Condomínio (R$)"
+            <MoneyInput
+              placeholder="Condomínio (R$) ex: 450,90"
+              ariaLabel="Condomínio em reais, com centavos"
               value={condoAmount}
-              onChange={(e) => setCondoAmount(e.target.value)}
+              onChange={setCondoAmount}
               className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
-            <input
-              type="number"
-              step="0.01"
-              placeholder="IPTU (R$)"
+            <MoneyInput
+              placeholder="IPTU (R$) ex: 120,35"
+              ariaLabel="IPTU em reais, com centavos"
               value={iptuAmount}
-              onChange={(e) => setIptuAmount(e.target.value)}
+              onChange={setIptuAmount}
               className="chrome-input h-9 rounded-lg px-3 text-xs tabular-nums placeholder:text-[#858991]"
             />
             <input
@@ -261,9 +259,9 @@ export function PropertiesModule({ onRentGenerated }: { onRentGenerated?: () => 
                 <p className="text-sm font-bold text-[#F4F4F4]">{p.name}</p>
                 <p className="text-xs text-[#B8BBC1]">
                   {p.tenant_name ? `Inquilino: ${p.tenant_name} • ` : ''}
-                  Aluguel: {fmt(Number(p.rent_amount))} (dia {p.due_day})
-                  {Number(p.condo_amount) > 0 ? ` • Cond: ${fmt(Number(p.condo_amount))}` : ''}
-                  {Number(p.iptu_amount) > 0 ? ` • IPTU: ${fmt(Number(p.iptu_amount))}` : ''}
+                  Aluguel: {fmt(p.rent_amount)} (dia {p.due_day})
+                  {(parseMoneyInput(p.condo_amount) ?? 0) > 0 ? ` • Cond: ${fmt(p.condo_amount)}` : ''}
+                  {(parseMoneyInput(p.iptu_amount) ?? 0) > 0 ? ` • IPTU: ${fmt(p.iptu_amount)}` : ''}
                 </p>
                 {p.address && <p className="text-xs text-zinc-400 mt-0.5">{p.address}</p>}
               </div>

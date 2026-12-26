@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, FileText, Plus, Printer, Trash2, Wallet, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
+import { MoneyInput } from '../components/ui/MoneyInput'
+import { formatBRL, formatMoneyInput, parseMoneyInput, roundMoney } from '../lib/money'
 import { ShareWithFamilyButton } from '../components/FamilyShareModals'
 import { motion } from 'framer-motion'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
@@ -84,11 +86,11 @@ export function FinanceiroPage() {
     let toReceive = 0
     for (const e of filteredEntries) {
       if (e.status === 'pending') {
-        if (e.type === 'payable') toPay += Number(e.amount)
-        else toReceive += Number(e.amount)
+        if (e.type === 'payable') toPay += parseMoneyInput(e.amount) ?? 0
+        else toReceive += parseMoneyInput(e.amount) ?? 0
       }
     }
-    return { toPay, toReceive }
+    return { toPay: roundMoney(toPay), toReceive: roundMoney(toReceive) }
   }, [filteredEntries])
 
   function shiftMonth(dir: -1 | 1) {
@@ -99,7 +101,8 @@ export function FinanceiroPage() {
 
   async function handleCreateEntry(e: FormEvent) {
     e.preventDefault()
-    if (!user || !title.trim() || !amount) return
+    const parsedAmount = parseMoneyInput(amount)
+    if (!user || !title.trim() || parsedAmount === null) return
 
     const financeFolder = folders.find((f) => f.name.toLowerCase() === 'financeiro') || folders[0]
     const targetMemberId = memberId || (selectedMemberId !== 'all' ? selectedMemberId : null)
@@ -114,7 +117,7 @@ export function FinanceiroPage() {
           type,
           title: title.trim(),
           beneficiary: beneficiary.trim() || null,
-          amount: Number(amount),
+          amount: parsedAmount,
           due_date: dueDate,
           barcode: barcode.trim() || null,
           payment_method: paymentMethod,
@@ -142,9 +145,7 @@ export function FinanceiroPage() {
           userId: user.id,
           payload: {
             folder_id: financeFolder?.id || null,
-            title: `${type === 'payable' ? 'Pagar' : 'Receber'}: ${entry.title} (R$ ${Number(
-              entry.amount
-            ).toFixed(2)})`,
+            title: `${type === 'payable' ? 'Pagar' : 'Receber'}: ${entry.title} (${formatBRL(entry.amount)})`,
             description: entry.beneficiary ? `Beneficiário: ${entry.beneficiary}` : null,
             start_at: new Date(`${dueDate}T09:00:00`).toISOString(),
             all_day: true,
@@ -312,7 +313,7 @@ export function FinanceiroPage() {
       const data = await res.json()
       if (data.title) setTitle(data.title)
       if (data.beneficiary) setBeneficiary(data.beneficiary)
-      if (data.amount) setAmount(String(data.amount))
+      if (data.amount) setAmount(formatMoneyInput(data.amount))
       if (data.due_date) setDueDate(data.due_date)
       if (data.barcode) setBarcode(data.barcode)
       setShowModal(true)
@@ -324,8 +325,7 @@ export function FinanceiroPage() {
     }
   }
 
-  const fmt = (v: number) =>
-    v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const fmt = formatBRL
 
   return (
     <div className="chrome-stage p-2.5 sm:p-4 space-y-4">
@@ -648,7 +648,7 @@ export function FinanceiroPage() {
 
                 <div className="flex items-center gap-2">
                   <span className="text-base font-extrabold tabular-nums text-[#F4F4F4]">
-                    {fmt(Number(entry.amount))}
+                    {fmt(entry.amount)}
                   </span>
                   <button
                     type="button"
@@ -664,7 +664,7 @@ export function FinanceiroPage() {
                       recordType: 'financial_entry',
                       sourceRecordId: entry.id,
                       title: entry.title,
-                      summary: `${entry.type === 'receivable' ? 'A Receber' : 'A Pagar'}${entry.beneficiary ? ` • ${entry.beneficiary}` : ''} • R$ ${Number(entry.amount).toFixed(2)}`,
+                      summary: `${entry.type === 'receivable' ? 'A Receber' : 'A Pagar'}${entry.beneficiary ? ` • ${entry.beneficiary}` : ''} • ${formatBRL(entry.amount)}`,
                       eventDate: entry.due_date,
                       recordPayload: {
                         type: entry.type,
@@ -774,13 +774,12 @@ export function FinanceiroPage() {
                 className="chrome-input w-full h-9 rounded-lg px-3 text-xs sm:text-sm placeholder:text-[#858991]"
               />
               <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="number"
-                  step="0.01"
+                <MoneyInput
                   required
-                  placeholder="Valor (R$)"
+                  placeholder="Valor (R$) ex: 150,75"
+                  ariaLabel="Valor em reais, com centavos"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={setAmount}
                   className="chrome-input w-full h-9 rounded-lg px-3 text-xs sm:text-sm tabular-nums placeholder:text-[#858991]"
                 />
                 <DatePicker

@@ -122,7 +122,7 @@ Regras rigorosas:
 
     if (tipo === 'boleto') {
       parts.push({
-        text: `Extraia os dados deste boleto ou conta (beneficiário/título, valor numérico, data de vencimento YYYY-MM-DD e linha digitável):${
+        text: `Extraia os dados deste boleto ou conta (beneficiário/título, valor numérico COM CENTAVOS, sem arredondar para inteiro (ex: R$ 1.234,56 vira 1234.56), data de vencimento YYYY-MM-DD e linha digitável):${
           texto ? `\n\n${texto}` : ''
         }`,
       })
@@ -203,7 +203,7 @@ Regras rigorosas:
 
     if (tipo === 'fatura') {
       parts.push({
-        text: `Extraia todos os lançamentos desta fatura de cartão de crédito ou extrato bancário (ignorar pagamento de fatura anterior). Retorne um objeto JSON com o array "items", onde cada item tem: date (YYYY-MM-DD), description, amount (number positivo), account_type ("credit" ou "debit"), category (ex: Alimentação, Saúde, Transporte, Casa, Lazer, Outros) e subcategory:${
+        text: `Extraia todos os lançamentos desta fatura de cartão de crédito ou extrato bancário (ignorar pagamento de fatura anterior). Retorne um objeto JSON com o array "items", onde cada item tem: date (YYYY-MM-DD), description, amount (number positivo COM CENTAVOS, sem arredondar para inteiro; ex: R$ 45,90 vira 45.9), account_type ("credit" ou "debit"), category (ex: Alimentação, Saúde, Transporte, Casa, Lazer, Outros) e subcategory:${
           texto ? `\n\n${texto}` : ''
         }`,
       })

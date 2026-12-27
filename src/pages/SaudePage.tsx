@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Building2, CalendarCheck, Camera, FileText, Mail, MapPin, Pencil, Phone, Pill, Plus, Search, Sparkles, Stethoscope, Trash2, X } from 'lucide-react'
+import { Building2, CalendarCheck, Camera, Check, FileText, Mail, MapPin, Pencil, Phone, Pill, Plus, Search, Sparkles, Stethoscope, Trash2, X } from 'lucide-react'
 import { DatePicker } from '../components/ui/DatePicker'
 import { TimePicker } from '../components/ui/TimePicker'
 import { MoneyInput } from '../components/ui/MoneyInput'
@@ -865,6 +865,29 @@ export function SaudePage() {
     }
   }
 
+  async function handleToggleMedication(m: HealthMedication) {
+    const nextActive = !m.active
+    setMedications((prev) => prev.map((x) => (x.id === m.id ? { ...x, active: nextActive } : x)))
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_medication',
+        userId: user?.id,
+        payload: { id: m.id, active: nextActive },
+      }),
+    })
+  }
+
+  async function handleDeleteMedication(id: string) {
+    setMedications((prev) => prev.filter((x) => x.id !== id))
+    await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_medication', userId: user?.id, payload: { id } }),
+    })
+  }
+
   async function handleDeleteRecord(id: string) {
     setRecords((prev) => prev.filter((r) => r.id !== id))
     await fetch('/api/db', {
@@ -951,7 +974,7 @@ export function SaudePage() {
             Medicações Ativas
           </p>
           <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F4F4]">
-            {medications.length}
+            {medications.filter((m) => m.active).length}
           </p>
         </div>
         <div
@@ -1415,14 +1438,25 @@ export function SaudePage() {
               return (
                 <div
                   key={m.id}
-                  className="chrome-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+                  className={`chrome-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 ${
+                    m.active ? '' : 'opacity-55'
+                  }`}
                   style={{ borderLeft: '3px solid #00FF88' }}
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#F4F4F4]">
+                      <span
+                        className={`font-semibold ${
+                          m.active ? 'text-[#F4F4F4]' : 'line-through text-[#858991]'
+                        }`}
+                      >
                         {m.name} — {m.dosage}
                       </span>
+                      {!m.active && (
+                        <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-[#B8BBC1]">
+                          Concluído
+                        </span>
+                      )}
                       {member && (
                         <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-[#B8BBC1]">
                           {member.name}
@@ -1462,6 +1496,19 @@ export function SaudePage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleMedication(m)}
+                      title={m.active ? 'Marcar como concluído' : 'Reabrir medicação'}
+                      aria-label={m.active ? 'Marcar como concluído' : 'Reabrir medicação'}
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all cursor-pointer ${
+                        m.active
+                          ? 'border-[#C0C0C0]/60 bg-[#0D0E11]/90 text-transparent hover:border-[#E8E8E8]'
+                          : 'border-[#00FF88] bg-[#00FF88]/20 text-[#00FF88] shadow-[0_0_8px_rgba(0,255,136,0.45)]'
+                      }`}
+                    >
+                      {!m.active && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                    </button>
                     <ShareWithFamilyButton
                       item={{
                         sourceModule: 'saude',
@@ -1481,6 +1528,8 @@ export function SaudePage() {
                         },
                       }}
                     />
+                    {m.active && (
+                    <>
                     <button
                       type="button"
                       onClick={() =>
@@ -1507,6 +1556,21 @@ export function SaudePage() {
                       className="chrome-btn-secondary h-8 rounded-xl px-3 text-xs font-medium text-[#F4F4F4] cursor-pointer"
                     >
                       Adiar
+                    </button>
+                    </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Deseja excluir "${m.name}"?`)) {
+                          handleDeleteMedication(m.id)
+                        }
+                      }}
+                      title="Excluir medicação"
+                      aria-label="Excluir medicação"
+                      className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>

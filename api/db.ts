@@ -366,6 +366,21 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { row } }
     }
 
+    if (action === 'update_medication') {
+      const [row] = await sql`
+        UPDATE public.health_medications
+        SET active = ${Boolean(payload.active)}
+        WHERE id = ${payload.id} AND user_id = ${userId}
+        RETURNING *
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_medication') {
+      await sql`DELETE FROM public.health_medications WHERE id = ${payload.id} AND user_id = ${userId}`
+      return { status: 200, data: { ok: true } }
+    }
+
     if (action === 'load_records') {
       const rows = await sql`
         SELECT * FROM public.health_records

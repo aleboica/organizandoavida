@@ -14,7 +14,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const { tipo, texto, imageBase64, mimeType } = req.body || {}
-    const validTypes = ['boleto', 'consulta', 'receita', 'agenda', 'agenda_imagem', 'fatura', 'saude_inteligente']
+    const validTypes = ['boleto', 'consulta', 'receita', 'agenda', 'agenda_imagem', 'fatura', 'saude_inteligente', 'atividade_fisica_imagem']
     if ((!texto && !imageBase64) || !validTypes.includes(tipo)) {
       return res.status(400).json({ error: 'Parâmetros inválidos.' })
     }
@@ -29,6 +29,57 @@ export default async function handler(req: any, res: any) {
           mimeType,
         },
       })
+    }
+
+    if (tipo === 'atividade_fisica_imagem') {
+      parts.push({
+        text: `Analise esta captura de tela, foto ou PDF de histórico de atividades físicas ou check-ins (ex.: Samsung Health, Wellhub/Gympass, TotalPass, Strava ou extrato mensal de treinos).
+
+REGRAS RIGOROSAS:
+1. Extraia TODOS os treinos, aulas ou check-ins individuais claramente visíveis no arquivo dentro do array "workouts".
+2. NUNCA invente datas, horários, durações, calorias ou nomes ausentes. Se um campo não estiver visível, retorne "" (para texto) ou 0 (para números).
+3. Converta datas brasileiras (DD/MM/AAAA ou "27 dez") para YYYY-MM-DD (use o ano visível no print; se não houver ano visível, use o ano atual ${new Date().getFullYear()}). Horários em HH:MM (24h).
+4. Padronize o nome da modalidade em português claro (ex.: "Musculação", "Pilates", "Beach Tennis", "Tênis", "Corrida", "Caminhada", "Pole Dance", "Natação", "Ciclismo", "Yoga"). Se o print for de check-in do Wellhub/Gympass ou TotalPass e mostrar apenas o nome do estúdio/academia, use o tipo de aula se visível ou o nome da atividade/estúdio e coloque o estúdio em "location".
+5. Identifique a origem em "source" usando EXATAMENTE um destes valores: "Samsung Health", "Wellhub (GP)", "TotalPass (TP)" ou "Outro".
+6. Se houver observações como distância (km), frequência cardíaca média ou status do check-in, inclua em "notes".
+7. Se algum item estiver cortado, borrado ou com data incerta, explique brevemente em "uncertain_notes".${
+          texto ? `\n\nDica/contexto adicional informado pelo usuário:\n${texto}` : ''
+        }`,
+      })
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              detected_source: { type: Type.STRING },
+              uncertain_notes: { type: Type.STRING },
+              workouts: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    date: { type: Type.STRING },
+                    time: { type: Type.STRING },
+                    duration_minutes: { type: Type.INTEGER },
+                    calories: { type: Type.INTEGER },
+                    location: { type: Type.STRING },
+                    source: { type: Type.STRING },
+                    notes: { type: Type.STRING },
+                  },
+                  required: ['title', 'date'],
+                },
+              },
+            },
+            required: ['workouts'],
+          },
+        },
+      })
+      const jsonText = (response.text || '{}').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()
+      return res.status(200).json({ data: JSON.parse(jsonText) })
     }
 
     if (tipo === 'agenda_imagem') {

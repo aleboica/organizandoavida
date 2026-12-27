@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Dumbbell, RefreshCw } from 'lucide-react'
+import { Calendar, Dumbbell, RefreshCw, Sparkles } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import { PhysicalActivitySummary } from '../components/PhysicalActivitySummary'
+import { WorkoutImportModal } from '../components/WorkoutImportModal'
 import type { AgendaItem } from '../types/database'
 
 export function AtividadeFisicaPage() {
@@ -12,6 +13,7 @@ export function AtividadeFisicaPage() {
   const [items, setItems] = useState<AgendaItem[]>([])
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
+  const [showImportModal, setShowImportModal] = useState(false)
 
   const loadItems = useCallback(async () => {
     if (!user) return
@@ -69,7 +71,15 @@ export function AtividadeFisicaPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            className="chrome-pill-active inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-[#08090B] cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={2.2} />
+            <span>Importar Print (IA)</span>
+          </button>
           <button
             type="button"
             onClick={loadItems}
@@ -102,6 +112,17 @@ export function AtividadeFisicaPage() {
         </div>
       ) : (
         <PhysicalActivitySummary items={items} folders={folders} />
+      )}
+
+      {user && (
+        <WorkoutImportModal
+          open={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          userId={user.id}
+          folders={folders}
+          existingItems={items}
+          onImported={loadItems}
+        />
       )}
     </div>
   )

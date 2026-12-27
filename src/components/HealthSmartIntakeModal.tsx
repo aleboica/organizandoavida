@@ -216,6 +216,37 @@ export function HealthSmartIntakeModal({
     }
   }
 
+  // Cria o medicamento na lista de medicações (usado por MEDICAMENTO e RECEITA_MEDICA)
+  async function saveMedication(notes: string | null) {
+    const scheduleTimes = frequency
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const medRes = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_medication',
+        userId,
+        payload: {
+          family_member_id: defaultMemberId || null,
+          folder_id: healthFolderId,
+          name: medicationName.trim() || title.trim() || 'Medicamento',
+          dosage: dosage.trim() || '-',
+          schedule_times: scheduleTimes.length > 0 ? scheduleTimes : ['Manhã'],
+          is_continuous: continuousUse,
+          start_date: date || getLocalDateString(),
+          end_date: null,
+          tapering_notes: notes,
+        },
+      }),
+    })
+    const medData = await medRes.json()
+    if (!medRes.ok || !medData.row) {
+      throw new Error(medData.error || 'Erro ao salvar medicamento.')
+    }
+  }
+
   async function handleConfirmAndSave(e: FormEvent) {
     e.preventDefault()
     if (saving) return
@@ -324,36 +355,9 @@ export function HealthSmartIntakeModal({
           })
         }
       } else if (isMed) {
-        const scheduleTimes = frequency
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-        const medRes = await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'create_medication',
-            userId,
-            payload: {
-              family_member_id: defaultMemberId || null,
-              folder_id: healthFolderId,
-              name: medicationName.trim() || title.trim() || 'Medicamento',
-              dosage: dosage.trim() || '-',
-              schedule_times: scheduleTimes.length > 0 ? scheduleTimes : ['Manhã'],
-              is_continuous: continuousUse,
-              start_date: date || getLocalDateString(),
-              end_date: null,
-              tapering_notes:
-                [...doctorDescLines, summary.trim(), prepNotes.trim()]
-                  .filter(Boolean)
-                  .join('\n') || null,
-            },
-          }),
-        })
-        const medData = await medRes.json()
-        if (!medRes.ok || !medData.row) {
-          throw new Error(medData.error || 'Erro ao salvar medicamento.')
-        }
+        await saveMedication(
+          [...doctorDescLines, summary.trim(), prepNotes.trim()].filter(Boolean).join('\n') || null
+        )
       } else {
         const recordTypeMap: Record<HealthDocCategory, HealthRecordType> = {
           RECEITA_MEDICA: 'prescription',
@@ -395,6 +399,13 @@ export function HealthSmartIntakeModal({
         if (!recRes.ok || !recData.row) {
           throw new Error(recData.error || 'Erro ao salvar documento no prontuário.')
         }
+
+        // Receita com medicamento também entra na lista de medicações
+        if (classification === 'RECEITA_MEDICA' && medicationName.trim()) {
+          await saveMedication(
+            [...doctorDescLines, summary.trim(), prepNotes.trim()].filter(Boolean).join('\n') || null
+          )
+        }
       }
 
       await onSaved()
@@ -405,6 +416,54 @@ export function HealthSmartIntakeModal({
       setSaving(false)
     }
   }
+
+  const medFieldsGrid = (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div>
+        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+          Medicamento
+        </label>
+        <input
+          type="text"
+          value={medicationName}
+          onChange={(e) => setMedicationName(e.target.value)}
+          className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
+        />
+      </div>
+      <div>
+        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+          Dosagem
+        </label>
+        <input
+          type="text"
+          value={dosage}
+          onChange={(e) => setDosage(e.target.value)}
+          className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
+        />
+      </div>
+      <div>
+        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
+          Frequência / Horários
+        </label>
+        <input
+          type="text"
+          value={frequency}
+          onChange={(e) => setFrequency(e.target.value)}
+          placeholder="Ex: Manhã, Noite ou 08:00, 20:00"
+          className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
+        />
+      </div>
+      <label className="chrome-btn-secondary inline-flex h-9 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold self-end cursor-pointer">
+        <input
+          type="checkbox"
+          checked={continuousUse}
+          onChange={(e) => setContinuousUse(e.target.checked)}
+          className="accent-[#E8E8E8]"
+        />
+        <span>Uso contínuo</span>
+      </label>
+    </div>
+  )
 
   return (
     <div
@@ -631,51 +690,7 @@ export function HealthSmartIntakeModal({
             </div>
 
             {classification === 'MEDICAMENTO' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
-                    Medicamento
-                  </label>
-                  <input
-                    type="text"
-                    value={medicationName}
-                    onChange={(e) => setMedicationName(e.target.value)}
-                    className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
-                    Dosagem
-                  </label>
-                  <input
-                    type="text"
-                    value={dosage}
-                    onChange={(e) => setDosage(e.target.value)}
-                    className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#B8BBC1] mb-1">
-                    Frequência / Horários
-                  </label>
-                  <input
-                    type="text"
-                    value={frequency}
-                    onChange={(e) => setFrequency(e.target.value)}
-                    placeholder="Ex: Manhã, Noite ou 08:00, 20:00"
-                    className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
-                  />
-                </div>
-                <label className="chrome-btn-secondary inline-flex h-9 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold self-end cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={continuousUse}
-                    onChange={(e) => setContinuousUse(e.target.checked)}
-                    className="accent-[#E8E8E8]"
-                  />
-                  <span>Uso contínuo</span>
-                </label>
-              </div>
+              medFieldsGrid
             ) : (
               <>
                 {doctors.length > 0 && (
@@ -773,6 +788,8 @@ export function HealthSmartIntakeModal({
                     className="chrome-input w-full h-9 rounded-xl px-3 text-xs"
                   />
                 </div>
+
+                {classification === 'RECEITA_MEDICA' && medFieldsGrid}
 
                 {(classification === 'CONSULTA' || classification === 'EXAME') && (
                   <label className="chrome-card flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer">

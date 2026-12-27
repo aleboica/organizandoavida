@@ -8,6 +8,7 @@ import { AppShell } from './components/AppShell'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { AgendaPage } from './pages/AgendaPage'
+import { AtividadeFisicaPage } from './pages/AtividadeFisicaPage'
 import { FinanceiroPage } from './pages/FinanceiroPage'
 import { SaudePage } from './pages/SaudePage'
 import { DocumentosPage } from './pages/DocumentosPage'
@@ -58,6 +59,14 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <FinanceiroPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/atividade-fisica"
+              element={
+                <ProtectedRoute>
+                  <AtividadeFisicaPage />
                 </ProtectedRoute>
               }
             />

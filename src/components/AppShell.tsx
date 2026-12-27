@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Bot, Calendar, Check, FolderLock, HeartPulse, LogOut, Moon, Plus, Sparkles, Sun, User, Users, Wallet, X } from 'lucide-react'
+import { Bell, Bot, Calendar, Check, Dumbbell, FolderLock, HeartPulse, LogOut, Moon, Sparkles, Sun, User, Users, Wallet, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import { useFamilyShare } from '../contexts/FamilyShareContext'
@@ -13,18 +13,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pendingShareCount = receivedPending.length
   const location = useLocation()
   const navigate = useNavigate()
-
-  function handleCentralAdd() {
-    if (
-      location.pathname === '/agenda' ||
-      location.pathname === '/financeiro' ||
-      location.pathname === '/saude'
-    ) {
-      window.dispatchEvent(new CustomEvent('hub:open-create'))
-    } else {
-      navigate('/agenda', { state: { openCreate: true } })
-    }
-  }
 
   const [showFamilyModal, setShowFamilyModal] = useState(false)
   const [showAccountMenu, setShowAccountMenu] = useState(false)
@@ -71,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navItems = [
     { to: '/agenda', label: 'Agenda', icon: Calendar },
     { to: '/financeiro', label: 'Financeiro', icon: Wallet },
+    { to: '/atividade-fisica', label: 'Atividade Física', icon: Dumbbell },
     { to: '/saude', label: 'Saúde', icon: HeartPulse },
     { to: '/documentos', label: 'Cofre', icon: FolderLock },
     { to: '/assistente', label: 'Assistente IA', icon: Bot },
@@ -80,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen text-[#F4F4F4] flex flex-col pb-28 lg:pb-0">
       {/* DESKTOP ONLY (>= 1024px): Cabeçalho Global Black Glass Chrome em 3 áreas */}
       <header className="hidden lg:block sticky top-0 z-30 bg-gradient-to-b from-[#181A20]/95 via-[#0D0E11]/95 to-[#08090B]/95 backdrop-blur-2xl border-b border-[#C0C0C0]/25 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.95),inset_0_-1px_0_rgba(245,246,247,0.18)]">
-        <div className="mx-auto max-w-7xl h-16 px-6 grid grid-cols-[auto_1fr_auto] items-center gap-6">
+        <div className="mx-auto max-w-7xl h-16 px-4 xl:px-6 grid grid-cols-[auto_1fr_auto] items-center gap-3 xl:gap-6">
           {/* ESQUERDA: Identidade tipográfica HUB FAMILIAR */}
           <div className="flex flex-col leading-none select-none">
             <span className="text-lg font-black tracking-[0.14em] bg-gradient-to-b from-[#FFFFFF] via-[#E8E8E8] to-[#8F949D] bg-clip-text text-transparent">
@@ -91,28 +80,28 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          {/* CENTRO: 5 módulos em prata cromada (sem neon) */}
-          <nav aria-label="Navegação principal desktop" className="flex items-center justify-center gap-1.5">
+          {/* CENTRO: 6 módulos em prata cromada (sem neon) */}
+          <nav aria-label="Navegação principal desktop" className="flex items-center justify-center gap-1 xl:gap-1.5 min-w-0">
             {navItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-2 h-9 rounded-full px-3.5 text-xs font-semibold transition-all duration-150 ${
+                  `inline-flex items-center gap-1.5 h-9 rounded-full px-2.5 xl:px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 ${
                     isActive
                       ? 'chrome-pill-active'
                       : 'text-[#C0C0C0] hover:text-[#F5F6F7] hover:bg-white/[0.06]'
                   }`
                 }
               >
-                <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
                 <span>{label}</span>
               </NavLink>
             ))}
           </nav>
 
-          {/* DIREITA: Tema Diurno/Noturno, Modo Simples, Família, Sair */}
-          <div className="flex items-center justify-end gap-2">
+          {/* DIREITA: Tema Diurno/Noturno, Modo Simples, Sino, Família, Sair */}
+          <div className="flex items-center justify-end gap-1.5 xl:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setThemeMode((m) => (m === 'night' ? 'day' : 'night'))}
@@ -128,9 +117,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <NavLink
               to="/simples"
-              className="chrome-btn-secondary inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition-all duration-150"
+              className="chrome-btn-secondary inline-flex h-8 items-center rounded-full px-2.5 xl:px-3 text-xs font-semibold whitespace-nowrap transition-all duration-150"
             >
-              Modo Simples
+              <span className="xl:hidden">Simples</span>
+              <span className="hidden xl:inline">Modo Simples</span>
             </NavLink>
             <button
               type="button"
@@ -357,19 +347,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <nav
           aria-label="Navegação principal mobile"
-          className="chrome-panel pointer-events-auto relative w-full max-w-[460px] rounded-full px-2 pt-1.5 pb-2"
+          className="chrome-panel pointer-events-auto relative w-full max-w-[500px] rounded-full px-1.5 sm:px-2 py-1.5"
         >
           <span
             aria-hidden="true"
             className="pointer-events-none absolute left-10 right-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#F5F6F7]/70 to-transparent"
           />
 
-          <div className="grid grid-cols-5 items-end gap-0.5">
+          <div className="grid grid-cols-[1fr_1.15fr_1.48fr_0.9fr_0.85fr] items-center gap-0.5">
             {/* 1. Agenda */}
             <NavLink
               to="/agenda"
               className={({ isActive }) =>
-                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-0.5 transition-all duration-200 motion-reduce:transition-none ${
                   isActive
                     ? 'bg-white/[0.12] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.34),0_0_14px_-4px_rgba(245,246,247,0.35)]'
                     : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
@@ -384,7 +374,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     }`}
                     strokeWidth={isActive ? 2.1 : 1.8}
                   />
-                  <span className="text-[10px] font-semibold leading-none tracking-tight">
+                  <span className="text-[9.5px] sm:text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap">
                     Agenda
                   </span>
                 </>
@@ -395,7 +385,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NavLink
               to="/financeiro"
               className={({ isActive }) =>
-                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-0.5 transition-all duration-200 motion-reduce:transition-none ${
                   isActive
                     ? 'bg-white/[0.12] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.34),0_0_14px_-4px_rgba(245,246,247,0.35)]'
                     : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
@@ -410,41 +400,44 @@ export function AppShell({ children }: { children: ReactNode }) {
                     }`}
                     strokeWidth={isActive ? 2.1 : 1.8}
                   />
-                  <span className="text-[10px] font-semibold leading-none tracking-tight">
+                  <span className="text-[9.5px] sm:text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap">
                     Financeiro
                   </span>
                 </>
               )}
             </NavLink>
 
-            {/* 3. + Adicionar — Botão Circular Elevado em Prata Cromada Espelhada com + Preto */}
-            <button
-              type="button"
-              onClick={handleCentralAdd}
-              aria-label="Adicionar"
-              className="group relative flex flex-col items-center justify-end gap-1 pb-1.5 cursor-pointer focus-visible:outline-none"
+            {/* 3. Atividade Física — Acesso direto ao compilado */}
+            <NavLink
+              to="/atividade-fisica"
+              className={({ isActive }) =>
+                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-0.5 transition-all duration-200 motion-reduce:transition-none ${
+                  isActive
+                    ? 'bg-white/[0.12] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.34),0_0_14px_-4px_rgba(245,246,247,0.35)]'
+                    : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
+                }`
+              }
             >
-              <span
-                className="-mt-7 flex h-13 w-13 items-center justify-center rounded-full border-2 border-[#FFFFFF] text-[#08090B] transition-all duration-200 group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none motion-reduce:transform-none"
-                style={{
-                  background:
-                    'linear-gradient(155deg, #FFFFFF 0%, #E8E8E8 35%, #B8BBC1 72%, #858991 100%)',
-                  boxShadow:
-                    '0 0 22px rgba(245,246,247,0.42), 0 12px 24px -6px rgba(0,0,0,0.95), inset 0 2px 2px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(25,27,32,0.45)',
-                }}
-              >
-                <Plus className="h-6 w-6 text-[#08090B]" strokeWidth={2.75} />
-              </span>
-              <span className="text-[10px] font-semibold leading-none tracking-tight text-[#E8E8E8]">
-                Adicionar
-              </span>
-            </button>
+              {({ isActive }) => (
+                <>
+                  <Dumbbell
+                    className={`h-5 w-5 transition-all duration-200 ${
+                      isActive ? 'text-[#F5F6F7] scale-105' : 'text-[#C0C0C0] opacity-80'
+                    }`}
+                    strokeWidth={isActive ? 2.1 : 1.8}
+                  />
+                  <span className="text-[9.5px] sm:text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap">
+                    Atividade Física
+                  </span>
+                </>
+              )}
+            </NavLink>
 
             {/* 4. Saúde */}
             <NavLink
               to="/saude"
               className={({ isActive }) =>
-                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 motion-reduce:transition-none ${
+                `group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-0.5 transition-all duration-200 motion-reduce:transition-none ${
                   isActive
                     ? 'bg-white/[0.12] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.34),0_0_14px_-4px_rgba(245,246,247,0.35)]'
                     : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
@@ -459,7 +452,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     }`}
                     strokeWidth={isActive ? 2.1 : 1.8}
                   />
-                  <span className="text-[10px] font-semibold leading-none tracking-tight">
+                  <span className="text-[9.5px] sm:text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap">
                     Saúde
                   </span>
                 </>
@@ -472,7 +465,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setShowAccountMenu((v) => !v)}
               aria-expanded={showAccountMenu}
               aria-haspopup="menu"
-              className={`relative group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-1 transition-all duration-200 cursor-pointer motion-reduce:transition-none ${
+              className={`relative group flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 px-0.5 transition-all duration-200 cursor-pointer motion-reduce:transition-none ${
                 showAccountMenu
                   ? 'bg-white/[0.14] text-[#F5F6F7] shadow-[inset_0_0_0_1px_rgba(245,246,247,0.38),0_0_14px_-4px_rgba(245,246,247,0.4)]'
                   : 'text-[#B8BBC1] hover:text-[#F4F4F4]'
@@ -489,7 +482,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {pendingShareCount}
                 </span>
               )}
-              <span className="text-[10px] font-semibold leading-none tracking-tight">
+              <span className="text-[9.5px] sm:text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap">
                 Conta
               </span>
             </button>
@@ -503,7 +496,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setShowReceivedModal(true)}
           aria-label="Abrir compartilhamentos pendentes"
-          className="lg:hidden fixed top-3 right-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-[#0D0E11]/95 border border-[#00FF88]/70 px-3 py-1.5 text-xs font-extrabold text-[#00FF88] shadow-[0_0_18px_rgba(0,255,136,0.4)] backdrop-blur-md cursor-pointer"
+          style={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom))' }}
+          className="lg:hidden fixed right-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-[#0D0E11]/95 border border-[#00FF88]/70 px-3 py-1.5 text-xs font-extrabold text-[#00FF88] shadow-[0_0_18px_rgba(0,255,136,0.4)] backdrop-blur-md cursor-pointer"
         >
           <Bell className="h-3.5 w-3.5" />
           <span>{pendingShareCount}</span>

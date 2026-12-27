@@ -2071,9 +2071,9 @@ export function AgendaPage() {
                 '0 18px 42px -16px rgba(0,0,0,0.96), 0 0 24px -10px rgba(245,246,247,0.22), inset 0 1px 1px rgba(245,246,247,0.4)',
             }}
           >
-            {/* ==================== CABEÇALHO MOBILE (MÁXIMO 2 LINHAS, SEM BOTÃO CRIAR) ==================== */}
+            {/* ==================== CABEÇALHO MOBILE (MÁXIMO 2 LINHAS) ==================== */}
             <div className="md:hidden space-y-2">
-              {/* Linha 1: Ícone + Agenda + Contador discreto | Sync Google */}
+              {/* Linha 1: Ícone + Agenda + Contador discreto | Sync Google + Criar */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -2102,26 +2102,37 @@ export function AgendaPage() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGoogleSyncMsg('')
-                    setShowGoogleModal(true)
-                  }}
-                  title="Sincronizar Google Agenda"
-                  aria-label="Sincronizar Google Agenda"
-                  className="chrome-btn-secondary relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span
-                    aria-hidden="true"
-                    className={`absolute top-0 right-0 h-2 w-2 rounded-full border border-[#08090B] ${
-                      googleConnected
-                        ? 'bg-[#00FF88] shadow-[0_0_6px_#00FF88]'
-                        : 'bg-[#E8E8E8]'
-                    }`}
-                  />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGoogleSyncMsg('')
+                      setShowGoogleModal(true)
+                    }}
+                    title="Sincronizar Google Agenda"
+                    aria-label="Sincronizar Google Agenda"
+                    className="chrome-btn-secondary relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E8E8E8] cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-0 right-0 h-2 w-2 rounded-full border border-[#08090B] ${
+                        googleConnected
+                          ? 'bg-[#00FF88] shadow-[0_0_6px_#00FF88]'
+                          : 'bg-[#E8E8E8]'
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openQuickCreateForDate(new Date())}
+                    aria-label="Criar compromisso ou tarefa"
+                    className="chrome-pill-active inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-extrabold text-[#08090B] cursor-pointer"
+                  >
+                    <span className="text-sm leading-none">+</span>
+                    <span>Criar</span>
+                  </button>
+                </div>
               </div>
 
               {/* Linha 2: < Mês/Ano > | Semana/Mês | Ícone Categorias e Listas */}

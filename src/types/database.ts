@@ -153,6 +153,7 @@ export interface HealthMedication {
   start_date: string
   end_date: string | null
   tapering_notes: string | null
+  file_url?: string | null
   active: boolean
   created_at: string
 }

@@ -218,6 +218,7 @@ export function HealthSmartIntakeModal({
 
   // Cria o medicamento na lista de medicações (usado por MEDICAMENTO e RECEITA_MEDICA)
   async function saveMedication(notes: string | null) {
+    // Arquivo original (receita/foto) fica anexado ao próprio medicamento
     const scheduleTimes = frequency
       .split(',')
       .map((s) => s.trim())
@@ -238,6 +239,7 @@ export function HealthSmartIntakeModal({
           start_date: date || getLocalDateString(),
           end_date: null,
           tapering_notes: notes,
+          file_url: fileDataUrl || null,
         },
       }),
     })
@@ -354,7 +356,8 @@ export function HealthSmartIntakeModal({
             }),
           })
         }
-      } else if (isMed) {
+      } else if (isMed || classification === 'RECEITA_MEDICA') {
+        // Receita e medicamento vão só para a lista de medicações (com o arquivo anexado)
         await saveMedication(
           [...doctorDescLines, summary.trim(), prepNotes.trim()].filter(Boolean).join('\n') || null
         )
@@ -398,13 +401,6 @@ export function HealthSmartIntakeModal({
         const recData = await recRes.json()
         if (!recRes.ok || !recData.row) {
           throw new Error(recData.error || 'Erro ao salvar documento no prontuário.')
-        }
-
-        // Receita com medicamento também entra na lista de medicações
-        if (classification === 'RECEITA_MEDICA' && medicationName.trim()) {
-          await saveMedication(
-            [...doctorDescLines, summary.trim(), prepNotes.trim()].filter(Boolean).join('\n') || null
-          )
         }
       }
 

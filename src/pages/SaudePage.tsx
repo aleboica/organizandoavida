@@ -1446,6 +1446,17 @@ export function SaudePage() {
                     {m.tapering_notes && (
                       <p className="mt-1 text-xs text-[#858991]">{m.tapering_notes}</p>
                     )}
+                    {m.file_url && (
+                      <a
+                        href={m.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        download={m.file_url.startsWith('data:') ? m.name : undefined}
+                        className="mt-1.5 inline-block text-xs font-medium text-[#7DFFBE] hover:underline"
+                      >
+                        Abrir anexo / arquivo
+                      </a>
+                    )}
                     {doseLog[m.id] && (
                       <p className="mt-1 text-xs font-medium text-[#00FF88]">{doseLog[m.id]}</p>
                     )}

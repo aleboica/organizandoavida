@@ -354,12 +354,12 @@ export async function handleDbRequest(body: any) {
       const [row] = await sql`
         INSERT INTO public.health_medications (
           user_id, family_member_id, folder_id, name, dosage, schedule_times,
-          is_continuous, start_date, end_date, tapering_notes, active
+          is_continuous, start_date, end_date, tapering_notes, file_url, active
         ) VALUES (
           ${userId}, ${payload.family_member_id || null}, ${payload.folder_id || null},
           ${payload.name}, ${payload.dosage || '-'}, ${payload.schedule_times || ['Manhã']},
           ${Boolean(payload.is_continuous)}, ${payload.start_date}, ${payload.end_date || null},
-          ${payload.tapering_notes || null}, true
+          ${payload.tapering_notes || null}, ${payload.file_url || null}, true
         )
         RETURNING *
       `

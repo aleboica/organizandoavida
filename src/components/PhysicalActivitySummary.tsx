@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Calendar, CheckCircle2, Clock, Dumbbell, Flame, X } from 'lucide-react'
+import { Activity, Calendar, CheckCircle2, Clock, Dumbbell, Flame, Heart, X } from 'lucide-react'
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { AgendaItem, Folder } from '../types/database'
+import type { AgendaItem, Folder, WorkoutMetric } from '../types/database'
 
 type PeriodKey = 'month' | 'last30' | 'year' | 'all'
 
@@ -12,6 +12,9 @@ interface ActivityGroup {
   count: number
   completedCount: number
   totalCount: number
+  totalMinutes: number
+  totalCalories: number
+  avgHeartRate: number | null
   items: AgendaItem[]
 }
 
@@ -59,12 +62,22 @@ function isInPeriod(dateStr: string, period: PeriodKey, now: Date): boolean {
   return dt >= start && dt <= end
 }
 
+function formatDuration(minutes: number): string {
+  if (minutes <= 0) return '0 min'
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h}h` : `${h}h ${m}m`
+}
+
 export function PhysicalActivitySummary({
   items,
   folders,
+  metrics = [],
 }: {
   items: AgendaItem[]
   folders: Folder[]
+  metrics?: WorkoutMetric[]
 }) {
   const [period, setPeriod] = useState<PeriodKey>('month')
   const [onlyCompleted, setOnlyCompleted] = useState<boolean>(true)
@@ -83,55 +96,119 @@ export function PhysicalActivitySummary({
     return folder?.color || '#2979FF'
   }, [folders, activityFolderIds])
 
-  const { groups, totalShown, totalCompleted, totalScheduled } = useMemo(() => {
-    const now = new Date()
-    const inCategoryAndPeriod = items.filter((item) => {
-      if (item.source_type === 'list') return false
-      if (!item.folder_id || !activityFolderIds.has(item.folder_id)) return false
-      if (!item.start_at) return false
-      return isInPeriod(item.start_at, period, now)
-    })
+  const metricMaps = useMemo(() => {
+    const byEventId = new Map<string, WorkoutMetric>()
+    const byTitleDate = new Map<string, WorkoutMetric>()
+    for (const m of metrics) {
+      if (m.event_id) byEventId.set(m.event_id, m)
+      byTitleDate.set(`${normalizeText(m.activity_name)}::${m.date}`, m)
+    }
+    return { byEventId, byTitleDate }
+  }, [metrics])
 
-    const completedInPeriod = inCategoryAndPeriod.filter((i) => i.is_completed)
-    const activeItems = onlyCompleted ? completedInPeriod : inCategoryAndPeriod
+  const getMetricForEvent = (ev: AgendaItem): WorkoutMetric | undefined => {
+    const direct = metricMaps.byEventId.get(ev.id)
+    if (direct) return direct
+    const dt = new Date(ev.start_at)
+    if (Number.isNaN(dt.getTime())) return undefined
+    const ymd = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+      dt.getDate()
+    ).padStart(2, '0')}`
+    return metricMaps.byTitleDate.get(`${normalizeText(ev.title || '')}::${ymd}`)
+  }
 
-    const map = new Map<string, ActivityGroup>()
-    for (const item of activeItems) {
-      const key = normalizeText(item.title || 'atividade')
-      const existing = map.get(key)
-      if (existing) {
-        existing.count += 1
-        if (item.is_completed) existing.completedCount += 1
-        existing.totalCount += 1
-        existing.items.push(item)
-      } else {
-        map.set(key, {
-          key,
-          label: formatDisplayTitle(item.title || 'Atividade'),
-          count: 1,
-          completedCount: item.is_completed ? 1 : 0,
-          totalCount: 1,
-          items: [item],
-        })
+  const { groups, totalShown, totalCompleted, totalScheduled, totalMinutes, totalCalories, overallAvgHr } =
+    useMemo(() => {
+      const now = new Date()
+      const inCategoryAndPeriod = items.filter((item) => {
+        if (item.source_type === 'list') return false
+        if (!item.folder_id || !activityFolderIds.has(item.folder_id)) return false
+        if (!item.start_at) return false
+        return isInPeriod(item.start_at, period, now)
+      })
+
+      const completedInPeriod = inCategoryAndPeriod.filter((i) => i.is_completed)
+      const activeItems = onlyCompleted ? completedInPeriod : inCategoryAndPeriod
+
+      const map = new Map<
+        string,
+        ActivityGroup & { hrSum: number; hrCount: number }
+      >()
+
+      let sumMin = 0
+      let sumKcal = 0
+      let sumHr = 0
+      let countHr = 0
+
+      for (const item of activeItems) {
+        const key = normalizeText(item.title || 'atividade')
+        const m = getMetricForEvent(item)
+        const dur = m?.duration_minutes || 0
+        const kcal = m?.calories_kcal || 0
+        const hr = m?.avg_heart_rate || null
+
+        sumMin += dur
+        sumKcal += kcal
+        if (hr && hr > 0) {
+          sumHr += hr
+          countHr += 1
+        }
+
+        const existing = map.get(key)
+        if (existing) {
+          existing.count += 1
+          if (item.is_completed) existing.completedCount += 1
+          existing.totalCount += 1
+          existing.totalMinutes += dur
+          existing.totalCalories += kcal
+          if (hr && hr > 0) {
+            existing.hrSum += hr
+            existing.hrCount += 1
+          }
+          existing.items.push(item)
+        } else {
+          map.set(key, {
+            key,
+            label: formatDisplayTitle(item.title || 'Atividade'),
+            count: 1,
+            completedCount: item.is_completed ? 1 : 0,
+            totalCount: 1,
+            totalMinutes: dur,
+            totalCalories: kcal,
+            avgHeartRate: hr,
+            hrSum: hr && hr > 0 ? hr : 0,
+            hrCount: hr && hr > 0 ? 1 : 0,
+            items: [item],
+          })
+        }
       }
-    }
 
-    const sortedGroups = Array.from(map.values())
-      .map((g) => ({
-        ...g,
-        items: [...g.items].sort(
-          (a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime()
-        ),
-      }))
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'))
+      const sortedGroups: ActivityGroup[] = Array.from(map.values())
+        .map((g) => ({
+          key: g.key,
+          label: g.label,
+          count: g.count,
+          completedCount: g.completedCount,
+          totalCount: g.totalCount,
+          totalMinutes: g.totalMinutes,
+          totalCalories: g.totalCalories,
+          avgHeartRate: g.hrCount > 0 ? Math.round(g.hrSum / g.hrCount) : null,
+          items: [...g.items].sort(
+            (a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime()
+          ),
+        }))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'))
 
-    return {
-      groups: sortedGroups,
-      totalShown: activeItems.length,
-      totalCompleted: completedInPeriod.length,
-      totalScheduled: inCategoryAndPeriod.length,
-    }
-  }, [items, activityFolderIds, period, onlyCompleted])
+      return {
+        groups: sortedGroups,
+        totalShown: activeItems.length,
+        totalCompleted: completedInPeriod.length,
+        totalScheduled: inCategoryAndPeriod.length,
+        totalMinutes: sumMin,
+        totalCalories: sumKcal,
+        overallAvgHr: countHr > 0 ? Math.round(sumHr / countHr) : null,
+      }
+    }, [items, activityFolderIds, period, onlyCompleted, metricMaps])
 
   const periodSuffix = PERIOD_OPTIONS.find((p) => p.key === period)?.suffix || ''
   const chartData = useMemo(
@@ -229,8 +306,8 @@ export function PhysicalActivitySummary({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="rounded-xl bg-[#101216]/90 border border-[#C0C0C0]/25 px-3.5 py-2 text-right">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="rounded-xl bg-[#101216]/90 border border-[#C0C0C0]/25 px-3 py-2 text-right">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#8E95A3]">
                 Feitos / Total
               </p>
@@ -239,14 +316,32 @@ export function PhysicalActivitySummary({
                 <span className="text-[#8E95A3]"> / {totalScheduled}</span>
               </p>
             </div>
-            <div className="rounded-xl bg-[#101216]/90 border border-[#C0C0C0]/25 px-3.5 py-2 text-right">
+            <div className="rounded-xl bg-[#101216]/90 border border-[#C0C0C0]/25 px-3 py-2 text-right">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#8E95A3]">
-                Modalidades
+                Tempo
               </p>
-              <p className="text-sm font-extrabold text-[#F5F6F7] tabular-nums">
-                {groups.length}
+              <p className="text-sm font-extrabold text-[#00E5FF] tabular-nums">
+                {formatDuration(totalMinutes)}
               </p>
             </div>
+            <div className="rounded-xl bg-[#101216]/90 border border-[#C0C0C0]/25 px-3 py-2 text-right">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#8E95A3]">
+                Calorias
+              </p>
+              <p className="text-sm font-extrabold text-[#FF6B00] tabular-nums">
+                {totalCalories.toLocaleString('pt-BR')} kcal
+              </p>
+            </div>
+            {overallAvgHr && (
+              <div className="rounded-xl bg-[#101216]/90 border border-[#C0C0C0]/25 px-3 py-2 text-right">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#8E95A3]">
+                  FC Média
+                </p>
+                <p className="text-sm font-extrabold text-[#FF4D6D] tabular-nums">
+                  {overallAvgHr} bpm
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </motion.div>
@@ -358,6 +453,24 @@ export function PhysicalActivitySummary({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      {group.totalMinutes > 0 && (
+                        <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-[#00E5FF] tabular-nums">
+                          <Clock className="h-3 w-3" />
+                          {formatDuration(group.totalMinutes)}
+                        </span>
+                      )}
+                      {group.totalCalories > 0 && (
+                        <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-[#FF6B00] tabular-nums">
+                          <Flame className="h-3 w-3" />
+                          {group.totalCalories} kcal
+                        </span>
+                      )}
+                      {group.avgHeartRate && (
+                        <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-[#FF4D6D] tabular-nums">
+                          <Heart className="h-3 w-3" />
+                          {group.avgHeartRate} bpm
+                        </span>
+                      )}
                       <span className="text-[11px] font-semibold text-[#8E95A3] tabular-nums">
                         {pct}%
                       </span>
@@ -437,6 +550,7 @@ export function PhysicalActivitySummary({
                 const timeLabel = ev.all_day
                   ? 'Dia inteiro'
                   : dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                const m = getMetricForEvent(ev)
                 return (
                   <div
                     key={ev.id}
@@ -447,9 +561,29 @@ export function PhysicalActivitySummary({
                         <Calendar className="h-3.5 w-3.5 text-[#00E5FF] shrink-0" />
                         <span>{dateLabel}</span>
                       </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#9EA4B0]">
-                        <Clock className="h-3 w-3 shrink-0" />
-                        <span>{timeLabel}</span>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#9EA4B0]">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3 shrink-0" />
+                          {timeLabel}
+                        </span>
+                        {m && m.duration_minutes > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[#00E5FF] font-semibold">
+                            <Activity className="h-3 w-3" />
+                            {m.duration_minutes} min
+                          </span>
+                        )}
+                        {m && m.calories_kcal > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[#FF6B00] font-semibold">
+                            <Flame className="h-3 w-3" />
+                            {m.calories_kcal} kcal
+                          </span>
+                        )}
+                        {m && m.avg_heart_rate && (
+                          <span className="inline-flex items-center gap-1 text-[#FF4D6D] font-semibold">
+                            <Heart className="h-3 w-3" />
+                            {m.avg_heart_rate} bpm
+                          </span>
+                        )}
                         {ev.location && <span className="truncate">• {ev.location}</span>}
                       </p>
                     </div>

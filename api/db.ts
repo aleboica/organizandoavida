@@ -1200,6 +1200,84 @@ export async function handleDbRequest(body: any) {
       return { status: 200, data: { row: updated, createdRecordId } }
     }
 
+    if (action === 'load_workout_metrics') {
+      const rows = await sql`
+        SELECT id, owner_id, event_id, external_id, date::text AS date, activity_name,
+               duration_minutes, calories_kcal, avg_heart_rate, source, created_at, updated_at
+        FROM public.workout_metrics
+        WHERE owner_id = ${userId}
+        ORDER BY date DESC, created_at DESC
+      `
+      return { status: 200, data: { rows } }
+    }
+
+    if (action === 'create_workout_metric') {
+      const date = String(payload?.date || '').trim()
+      const activityName = String(payload?.activity_name || '').trim()
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !activityName) {
+        return { status: 400, data: { error: 'Data e modalidade são obrigatórias.' } }
+      }
+      const durationMinutes = Math.max(0, Math.round(Number(payload?.duration_minutes) || 0))
+      const caloriesKcal = Math.max(0, Math.round(Number(payload?.calories_kcal) || 0))
+      const avgHeartRate =
+        payload?.avg_heart_rate !== undefined &&
+        payload?.avg_heart_rate !== null &&
+        payload?.avg_heart_rate !== '' &&
+        Number(payload.avg_heart_rate) > 0
+          ? Math.round(Number(payload.avg_heart_rate))
+          : null
+      const externalId = payload?.external_id ? String(payload.external_id).trim() : null
+      const source = String(payload?.source || 'manual')
+      const eventId = payload?.event_id || null
+
+      if (externalId) {
+        const existing = await sql`
+          SELECT id FROM public.workout_metrics
+          WHERE owner_id = ${userId} AND external_id = ${externalId}
+          LIMIT 1
+        `
+        if (existing.length > 0) {
+          const [row] = await sql`
+            UPDATE public.workout_metrics
+            SET
+              event_id = COALESCE(${eventId}, event_id),
+              date = ${date}::date,
+              activity_name = ${activityName},
+              duration_minutes = ${durationMinutes},
+              calories_kcal = ${caloriesKcal},
+              avg_heart_rate = ${avgHeartRate},
+              source = ${source},
+              updated_at = NOW()
+            WHERE id = ${existing[0].id} AND owner_id = ${userId}
+            RETURNING id, owner_id, event_id, external_id, date::text AS date, activity_name,
+              duration_minutes, calories_kcal, avg_heart_rate, source, created_at, updated_at
+          `
+          return { status: 200, data: { row } }
+        }
+      }
+
+      const [row] = await sql`
+        INSERT INTO public.workout_metrics (
+          owner_id, event_id, external_id, date, activity_name,
+          duration_minutes, calories_kcal, avg_heart_rate, source
+        ) VALUES (
+          ${userId}, ${eventId}, ${externalId}, ${date}::date, ${activityName},
+          ${durationMinutes}, ${caloriesKcal}, ${avgHeartRate}, ${source}
+        )
+        RETURNING id, owner_id, event_id, external_id, date::text AS date, activity_name,
+          duration_minutes, calories_kcal, avg_heart_rate, source, created_at, updated_at
+      `
+      return { status: 200, data: { row } }
+    }
+
+    if (action === 'delete_workout_metric') {
+      await sql`
+        DELETE FROM public.workout_metrics
+        WHERE id = ${payload?.id} AND owner_id = ${userId}
+      `
+      return { status: 200, data: { ok: true } }
+    }
+
     return { status: 400, data: { error: 'Ação desconhecida.' } }
   } catch (err) {
     console.error('Erro em /api/db:', err)

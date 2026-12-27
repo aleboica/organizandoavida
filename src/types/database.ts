@@ -171,3 +171,24 @@ export interface HealthRecord {
   created_at: string
 }
 
+export type WorkoutMetricSource =
+  | 'manual'
+  | 'samsung_health_auto'
+  | 'samsung_health_print'
+  | 'samsung_health_csv'
+
+export interface WorkoutMetric {
+  id: string
+  owner_id: string
+  event_id: string | null
+  external_id: string | null
+  date: string
+  activity_name: string
+  duration_minutes: number
+  calories_kcal: number
+  avg_heart_rate: number | null
+  source: WorkoutMetricSource
+  created_at: string
+  updated_at: string
+}
+

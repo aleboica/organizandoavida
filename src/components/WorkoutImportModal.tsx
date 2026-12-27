@@ -307,6 +307,24 @@ export function WorkoutImportModal({
           })
         }
 
+        await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_workout_metric',
+            userId,
+            payload: {
+              event_id: createData.row.id,
+              date: w.date,
+              activity_name: w.title.trim(),
+              duration_minutes: w.duration_minutes,
+              calories_kcal: w.calories,
+              avg_heart_rate: null,
+              source: w.source === 'Samsung Health' ? 'samsung_health_print' : 'manual',
+            },
+          }),
+        })
+
         importedCount += 1
       }
 
@@ -560,7 +578,7 @@ export function WorkoutImportModal({
                         )}
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <DatePicker
                           value={w.date}
                           onChange={(val) => updateDraft(w.id, { date: val })}
@@ -569,6 +587,32 @@ export function WorkoutImportModal({
                         <TimePicker
                           value={w.time}
                           onChange={(val) => updateDraft(w.id, { time: val })}
+                          className="chrome-input h-8 rounded-lg px-2.5 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={w.duration_minutes || ''}
+                          onChange={(e) =>
+                            updateDraft(w.id, {
+                              duration_minutes: Math.max(0, Number(e.target.value) || 0),
+                            })
+                          }
+                          placeholder="Min (ex: 60)"
+                          aria-label="Duração em minutos"
+                          className="chrome-input h-8 rounded-lg px-2.5 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={w.calories || ''}
+                          onChange={(e) =>
+                            updateDraft(w.id, {
+                              calories: Math.max(0, Number(e.target.value) || 0),
+                            })
+                          }
+                          placeholder="Kcal (ex: 350)"
+                          aria-label="Calorias (kcal)"
                           className="chrome-input h-8 rounded-lg px-2.5 text-xs"
                         />
                       </div>

@@ -1,36 +1,47 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Dumbbell, RefreshCw, Sparkles } from 'lucide-react'
+import { Calendar, Dumbbell, RefreshCw, Sparkles, Webhook, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFamily } from '../contexts/FamilyContext'
 import { PhysicalActivitySummary } from '../components/PhysicalActivitySummary'
 import { WorkoutImportModal } from '../components/WorkoutImportModal'
-import type { AgendaItem } from '../types/database'
+import type { AgendaItem, WorkoutMetric } from '../types/database'
 
 export function AtividadeFisicaPage() {
   const { user } = useAuth()
   const { folders } = useFamily()
   const [items, setItems] = useState<AgendaItem[]>([])
+  const [metrics, setMetrics] = useState<WorkoutMetric[]>([])
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
   const [showImportModal, setShowImportModal] = useState(false)
+  const [showWebhookModal, setShowWebhookModal] = useState(false)
 
   const loadItems = useCallback(async () => {
     if (!user) return
     setLoading(true)
     setErrorMsg('')
     try {
-      const res = await fetch('/api/db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'load_agenda', userId: user.id }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error || 'Erro ao carregar atividades físicas.')
+      const [agendaRes, metricsRes] = await Promise.all([
+        fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'load_agenda', userId: user.id }),
+        }).then(async (r) => ({ ok: r.ok, data: await r.json() })),
+        fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'load_workout_metrics', userId: user.id }),
+        }).then(async (r) => ({ ok: r.ok, data: await r.json() })),
+      ])
+      if (!agendaRes.ok) {
+        throw new Error(agendaRes.data?.error || 'Erro ao carregar atividades físicas.')
       }
-      if (Array.isArray(data.rows)) {
-        setItems(data.rows as AgendaItem[])
+      if (Array.isArray(agendaRes.data?.rows)) {
+        setItems(agendaRes.data.rows as AgendaItem[])
+      }
+      if (metricsRes.ok && Array.isArray(metricsRes.data?.rows)) {
+        setMetrics(metricsRes.data.rows as WorkoutMetric[])
       }
     } catch (err) {
       setErrorMsg(
@@ -82,6 +93,15 @@ export function AtividadeFisicaPage() {
           </button>
           <button
             type="button"
+            onClick={() => setShowWebhookModal(true)}
+            title="Sincronização automática Android (Webhook)"
+            className="chrome-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E8E8E8] cursor-pointer"
+          >
+            <Webhook className="h-3.5 w-3.5 text-[#00FF88]" strokeWidth={2} />
+            <span className="hidden sm:inline">Webhook Auto</span>
+          </button>
+          <button
+            type="button"
             onClick={loadItems}
             disabled={loading}
             title="Atualizar dados"
@@ -111,7 +131,58 @@ export function AtividadeFisicaPage() {
           Carregando seu compilado de atividade física...
         </div>
       ) : (
-        <PhysicalActivitySummary items={items} folders={folders} />
+        <PhysicalActivitySummary items={items} folders={folders} metrics={metrics} />
+      )}
+
+      {showWebhookModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+          onClick={() => setShowWebhookModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chrome-panel w-full max-w-lg rounded-2xl p-5 text-[#F4F4F4] space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <Webhook className="h-4 w-4 text-[#00FF88]" />
+                <h3 className="text-sm font-extrabold text-[#F5F6F7]">
+                  Sincronização Automática (Samsung Health / Android)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWebhookModal(false)}
+                aria-label="Fechar"
+                className="chrome-btn-secondary flex h-7 w-7 items-center justify-center rounded-full cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <p className="text-xs text-[#B8BBC1] leading-relaxed">
+              Configure seu app de automação no Android (MacroDroid, Tasker ou Health Connect) para enviar cada treino finalizado para o endpoint abaixo:
+            </p>
+            <div className="rounded-xl bg-[#101216] border border-[#C0C0C0]/25 p-3 text-[11px] font-mono text-[#00E5FF] break-all">
+              POST {window.location.origin}/api/webhooks/workout-sync
+            </div>
+            <div className="rounded-xl bg-[#101216] border border-[#C0C0C0]/25 p-3 text-[11px] font-mono text-[#D4D8DF] whitespace-pre-wrap">
+{`Authorization: Bearer <WORKOUT_SYNC_TOKEN>
+Content-Type: application/json
+
+{
+  "date": "2026-12-27",
+  "activity_name": "Beach Tennis",
+  "duration_minutes": 80,
+  "calories_kcal": 480,
+  "avg_heart_rate": 142,
+  "external_id": "sh-2026-12-27-beach-tennis-80"
+}`}
+            </div>
+            <p className="text-[11px] text-[#8E95A3]">
+              O envio é idempotente por <code>external_id</code>, cria automaticamente o treino na Agenda e soma duração, calorias e FC média no compilado.
+            </p>
+          </div>
+        </div>
       )}
 
       {user && (

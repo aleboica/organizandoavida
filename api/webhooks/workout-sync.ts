@@ -89,7 +89,28 @@ export default async function handler(req: any, res: any) {
   try {
     const sql = neon(dbUrl)
 
+    // Garante a pasta "Atividade Física": a lista só mostra eventos dentro dela.
+    // Se não existir, é criada; sem isso o treino seria gravado mas ficaria invisível.
+    const folders = await sql`
+      SELECT id, name FROM public.folders
+      WHERE user_id = ${ownerId}
+    `
+    let activityFolder = folders.find((f: any) => {
+      const n = normalizeText(String(f.name || ''))
+      return n === 'atividade fisica' || n.includes('atividade fisica')
+    })
+    if (!activityFolder) {
+      const [created] = await sql`
+        INSERT INTO public.folders (user_id, name, color, is_default)
+        VALUES (${ownerId}, 'Atividade Física', '#2979FF', false)
+        RETURNING id, name
+      `
+      activityFolder = created
+    }
+    const folderId = activityFolder.id
+
     // Idempotência por (owner_id, external_id)
+    let existingMetricId: string | null = null
     if (externalId) {
       const existing = await sql`
         SELECT * FROM public.workout_metrics
@@ -111,21 +132,19 @@ export default async function handler(req: any, res: any) {
           RETURNING id, owner_id, event_id, external_id, date::text AS date, activity_name,
             duration_minutes, calories_kcal, avg_heart_rate, source, created_at, updated_at
         `
-        return res.status(200).json({ ok: true, deduplicated: true, workout: updated })
+        if (existing[0].event_id) {
+          // Reenvio: corrige o evento já criado (pasta errada ou ausente).
+          await sql`
+            UPDATE public.agenda_items
+            SET folder_id = ${folderId}, title = ${activityName}, is_completed = true
+            WHERE id = ${existing[0].event_id} AND user_id = ${ownerId}
+          `
+          return res.status(200).json({ ok: true, deduplicated: true, workout: updated })
+        }
+        // Métrica sem evento vinculado (gravada antes): cria o evento e liga à métrica abaixo.
+        existingMetricId = existing[0].id
       }
     }
-
-    // Localizar categoria "Atividade Física" do usuário
-    const folders = await sql`
-      SELECT id, name FROM public.folders
-      WHERE user_id = ${ownerId}
-    `
-    const activityFolder = folders.find((f: any) => {
-      const n = normalizeText(String(f.name || ''))
-      return n === 'atividade fisica' || n.includes('atividade fisica')
-    })
-    const dotFolder = folders.find((f: any) => String(f.name || '').trim() === '.')
-    const folderId = activityFolder?.id || dotFolder?.id || null
 
     const startD = new Date(`${date}T${timeStr}:00-03:00`)
     const endD = new Date(startD.getTime() + Math.max(durationMinutes, 15) * 60000)
@@ -149,19 +168,27 @@ export default async function handler(req: any, res: any) {
       RETURNING id
     `
 
-    const [workoutRow] = await sql`
-      INSERT INTO public.workout_metrics (
-        owner_id, event_id, external_id, date, activity_name,
-        duration_minutes, calories_kcal, avg_heart_rate, source
-      ) VALUES (
-        ${ownerId}, ${agendaRow?.id || null}, ${externalId}, ${date}::date, ${activityName},
-        ${durationMinutes}, ${caloriesKcal}, ${avgHeartRate}, ${source}
-      )
-      RETURNING id, owner_id, event_id, external_id, date::text AS date, activity_name,
-        duration_minutes, calories_kcal, avg_heart_rate, source, created_at, updated_at
-    `
+    const [workoutRow] = existingMetricId
+      ? await sql`
+          UPDATE public.workout_metrics
+          SET event_id = ${agendaRow?.id || null}, updated_at = NOW()
+          WHERE id = ${existingMetricId} AND owner_id = ${ownerId}
+          RETURNING id, owner_id, event_id, external_id, date::text AS date, activity_name,
+            duration_minutes, calories_kcal, avg_heart_rate, source, created_at, updated_at
+        `
+      : await sql`
+          INSERT INTO public.workout_metrics (
+            owner_id, event_id, external_id, date, activity_name,
+            duration_minutes, calories_kcal, avg_heart_rate, source
+          ) VALUES (
+            ${ownerId}, ${agendaRow?.id || null}, ${externalId}, ${date}::date, ${activityName},
+            ${durationMinutes}, ${caloriesKcal}, ${avgHeartRate}, ${source}
+          )
+          RETURNING id, owner_id, event_id, external_id, date::text AS date, activity_name,
+            duration_minutes, calories_kcal, avg_heart_rate, source, created_at, updated_at
+        `
 
-    return res.status(200).json({ ok: true, deduplicated: false, workout: workoutRow })
+    return res.status(200).json({ ok: true, deduplicated: Boolean(existingMetricId), workout: workoutRow })
   } catch (err) {
     console.error('Erro em /api/webhooks/workout-sync:', err)
     return res.status(500).json({ error: 'Erro interno ao sincronizar treino.' })
